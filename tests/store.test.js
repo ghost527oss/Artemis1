@@ -21,7 +21,7 @@ const valid = () => JSON.parse(JSON.stringify(store.defaults()));
 
 test('defaults start with no exam windows and do not share objects', () => {
   const d = store.defaults();
-  assert.equal(d.version, 1);
+  assert.equal(d.version, 2);
   assert.deepEqual(d.settings.busyPeriods, []);
   d.settings.busyPeriods.push({ start: '2000-01-01', end: '2000-01-02', label: 'x' });
   assert.equal(data.settings.busyPeriods.length, 0);
@@ -124,4 +124,62 @@ test('app scripts never write HTML strings; no remote scripts or network calls',
   }
   const html = fs.readFileSync(path.join(dir, 'index.html'), 'utf8');
   assert.doesNotMatch(html, /type="module"|<script[^>]+src="https?:|<link[^>]+href="https?:/);
+});
+
+test('v1 data migrates: logs, problems, metrics kept; estimated windows dropped; new fields default', () => {
+  const v1 = {
+    version: 1,
+    settings: { planStart: '2026-12-21', capacity: { college: 20, holiday: 38, exam: 3 },
+      busyPeriods: [{ start: '2027-03-08', end: '2027-03-17', label: 'est', estimate: true }, { start: '2027-04-01', end: '2027-04-03', label: 'real' }] },
+    logs: [{ id: 'a', date: '2027-01-02', hours: 2, lane: 'M' }],
+    problems: [{ id: 'p', date: '2027-01-02', result: 'M', tags: ['proof-gap'] }],
+    metrics: [{ id: 'm', kind: 'cf', date: '2027-01-03', value: 1000 }]
+  };
+  const st = store.normalize(v1);
+  assert.equal(st.version, 2);
+  assert.deepEqual(st.settings.busyPeriods.map((p) => p.label), ['real']);
+  assert.equal(st.logs.length, 1);
+  assert.equal(st.problems.length, 1);
+  assert.equal(st.metrics.length, 1);
+  assert.equal(st.settings.capacity.college, 20);
+  assert.deepEqual(st.settings.examWeeks, []);
+  assert.equal(st.settings.rosenEdition, 'unknown');
+  assert.deepEqual(st.progress, {});
+});
+
+test('load migrates the artemis1.v1 key into artemis1.v2 and keeps the old key', () => {
+  mem.clear();
+  mem.set('artemis1.v1', JSON.stringify({ version: 1, logs: [{ id: 'a', date: '2027-01-02', hours: 2 }] }));
+  const st = store.load();
+  assert.equal(st.version, 2);
+  assert.equal(st.logs.length, 1);
+  assert.ok(mem.has('artemis1.v2'));
+  assert.ok(mem.has('artemis1.v1'));
+  mem.set('artemis1.v1', '{broken');
+  mem.delete('artemis1.v2');
+  assert.equal(store.load().logs.length, 0);
+  assert.match(store.lastError, /not migrated/);
+  mem.clear();
+});
+
+test('normalize cleans exam weeks, rosen edition, progress, ticks and log unit fields; export round trip', () => {
+  const raw = valid();
+  raw.settings.examWeeks = [{ start: '2027-03-08', buffer: 1 }, { start: '2027-03-09' }, { start: '2027-03-08' }, 'x', { start: 'bad' }];
+  raw.settings.rosenEdition = '9';
+  raw.progress = { 'ross-1': { pagesRead: '12', mastery: 99, total: '40', pageStart: 'x' }, bad: 'x' };
+  raw.ticks = { a: true, b: 'yes' };
+  raw.logs = [{ id: 'l', date: '2027-01-02', hours: 1, itemId: 5, pages: '9', exercises: -3, problems: 'x' }];
+  const st = store.normalize(raw);
+  assert.deepEqual(st.settings.examWeeks, [{ start: '2027-03-08', buffer: true, label: '' }]);
+  assert.equal(st.settings.rosenEdition, 'unknown');
+  assert.equal(st.progress['ross-1'].pagesRead, 12);
+  assert.equal(st.progress['ross-1'].mastery, '');
+  assert.equal(st.progress['ross-1'].total, 40);
+  assert.equal(st.progress['ross-1'].pageStart, undefined);
+  assert.equal(st.progress.bad, undefined);
+  assert.deepEqual(st.ticks, { a: true });
+  assert.deepEqual(st.logs[0], { id: 'l', date: '2027-01-02', hours: 1, pages: 9 });
+  assert.deepEqual(store.normalize(JSON.parse(JSON.stringify(st))), st);
+  st.settings.rosenEdition = '8';
+  assert.equal(store.importText(JSON.stringify(st)).state.settings.rosenEdition, '8');
 });
