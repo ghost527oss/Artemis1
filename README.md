@@ -16,6 +16,7 @@ The `docs/` folder is the plan. The `app/` folder is an offline planner (timelin
 | [05 Study method](docs/05-study-method.md) | Exercise rules, S/S*/M/T log, mistake tags, mastery rubric, stuck rule |
 | [06 Milestones, reviews, decisions](docs/06-milestones-reviews-decisions.md) | Milestones by year, quarterly review, decision rules |
 | [07 Weekly structure](docs/07-weekly-structure.md) | College, holiday, exam and deload week templates |
+| [10 GATE 2029 fit](docs/10-gate-2029-fit.md) | Does the full plan fit before GATE 2029; what is cut and why |
 
 ## Planner app
 
