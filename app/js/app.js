@@ -88,11 +88,12 @@
     }));
   }
 
-  function table(headers, rows, rowClass) {
-    return el('div', { className: 'wrap' }, el('table', null, [
+  // stack: under 600px each row becomes a block with "Header: value" lines instead of scrolling sideways.
+  function table(headers, rows, rowClass, stack) {
+    return el('div', { className: 'wrap' + (stack ? ' stackwrap' : '') }, el('table', { className: stack ? 'stack' : '' }, [
       el('thead', null, el('tr', null, headers.map(function (h) { return el('th', { text: h }); }))),
       el('tbody', null, rows.map(function (r, i) {
-        return el('tr', { className: rowClass ? rowClass(i) : '' }, r.map(function (c) { return el('td', null, c); }));
+        return el('tr', { className: rowClass ? rowClass(i) : '' }, r.map(function (c, j) { return el('td', stack ? { 'data-label': headers[j] } : null, c); }));
       }))
     ]));
   }
@@ -245,6 +246,7 @@
     return { row: worst, likely: worst.margin.likely, optimistic: Math.min.apply(null, rows.map(function (d) { return d.margin.optimistic; })),
       pessimistic: Math.min.apply(null, rows.map(function (d) { return d.margin.pessimistic; })) };
   }
+  var K_MIN_WEEKS = PC.K.minWeeks;
   function days(n) { return Math.abs(n) + (Math.abs(n) === 1 ? ' day' : ' days'); }
   // Short spans stay in days; long spans read as weeks, months or years so a big number is not alarming nonsense.
   function span(n) {
@@ -254,8 +256,12 @@
     var y = Math.round(a / 36.5) / 10;
     return 'about ' + y + ' years';
   }
-  function fitSentence(g) {
+  function fitSentence(g, p) {
     if (!g) return 'GATE 2029 deadline not found in the plan data.';
+    if (p && p.hours.usingPlan) {
+      return 'Based on the plan default of ' + p.hours.planned + ' h/week until about ' + K_MIN_WEEKS + ' weeks are logged, the plan finishes '
+        + (g.likely >= 0 ? span(g.likely) + ' before' : span(g.likely) + ' after') + ' the GATE 2029 deadline (' + g.row.date + '). This is not your pace yet.';
+    }
     var o = g.optimistic >= 0 ? span(g.optimistic) + ' early' : span(g.optimistic) + ' late';
     var q = g.pessimistic >= 0 ? span(g.pessimistic) + ' early' : span(g.pessimistic) + ' late';
     return (g.likely >= 0 ? 'At your pace the plan finishes ' + span(g.likely) + ' before' : 'At your pace the plan finishes ' + span(g.likely) + ' after')
@@ -264,6 +270,7 @@
   function fitHelp(g, today, p) {
     if (!g || g.likely >= 0) return '';
     var need = PC.hoursNeeded(state, today, 'GATE29', {});
+    if (p.hours.usingPlan) return '';
     var s = 'Why: the whole plan is about 22 h/week for two years, and you are logging ' + round1(p.hours.likely) + ' h/week, so it stretches in proportion. ';
     return s + (need !== null ? 'About ' + need + ' h/week would meet the deadline; the Reports view shows which items to cut if that is not possible.' : 'More hours alone cannot close it; the Reports view shows which items to cut.');
   }
@@ -293,14 +300,14 @@
   function viewDashboard(today) {
     var c = derived(today), p = c.p, g = gate29(today);
     var mon = S.weekStart(today), wt = PC.weeklyTargets(state, mon, today), wr = PC.weeklyReport(state, mon, today);
-    var rs = riskList(today), high = rs.filter(function (r) { return r.severity === 'high'; }).length;
+    var rs = riskList(today), rc = PC.riskCounts(rs), high = rc.high;
     var out = [el('h2', { text: 'Dashboard' }),
       el('p', { className: 'muted mono', text: today + '  |  plan start ' + state.settings.planStart + '  |  scope ' + state.settings.scope })];
 
     var fitCls = !g ? 'info' : g.likely >= 0 && g.pessimistic >= 0 ? 'ok' : g.likely >= 0 ? 'medium' : 'high';
     out.push(card(fitCls, [el('div', { className: 'label mono muted', text: 'GATE 2029 FIT' }),
-      el('div', { className: 'bigfit' }, [g ? chip(g.likely >= 0 ? (g.pessimistic >= 0 ? 'fits' : 'tight') : 'late') : '', ' ', fitSentence(g)]),
-      el('p', { className: 'muted', text: 'Computed from your logged hours and units, not a fixed calendar. Pace: ' + p.hours.source + '.' }),
+      el('div', { className: 'bigfit' }, [g ? chip(g.likely >= 0 ? (g.pessimistic >= 0 ? 'fits' : 'tight') : 'late') : '', ' ', fitSentence(g, p)]),
+      el('p', { className: 'muted', text: 'Computed from hours and units, not a fixed calendar. Pace: ' + p.hours.source + '.' }),
       fitHelp(g, today, p) ? el('p', { text: fitHelp(g, today, p) }) : '',
       el('div', { className: 'row' }, [el('a', { href: '#risks', text: 'See risks' }), el('a', { href: '#timeline', text: 'See timeline' })])]));
     if (!p.exam.entered) {
@@ -314,13 +321,13 @@
       kpi('Hours this week', wr.hours, 'h', 'Target ' + (wt.exam ? 'none (exam week)' : wt.hours + ' h') + (wr.hoursPct !== null ? ', ' + wr.hoursPct + '%' : ''), ''),
       kpi('Weekly pace', round1(p.hours.likely), 'h/wk', 'Range ' + round1(p.hours.pessimistic) + ' to ' + round1(p.hours.optimistic) + ' h; ' + p.hours.weeksLogged + ' week(s) logged'),
       kpi('Week status', wt.status, '', 'Targets: ' + wt.targets.length + ' units, ' + wt.tests.length + ' test(s)'),
-      kpi('Open risks', rs.filter(function (r) { return r.severity !== 'info'; }).length, '', high + ' high severity', high ? 'high' : '')
+      kpi('Open risks', rc.open, '', high + ' high severity', high ? 'high' : '')
     ]));
 
     out.push(el('h3', { text: 'Risks' }));
     var top = rs.filter(function (r) { return r.severity !== 'info'; }).slice(0, 3);
     out.push(top.length ? el('div', { className: 'grid' }, top.map(riskCard)) : card('ok', [el('b', { text: 'No active risks.' }), el('p', { className: 'muted', text: 'Risks come from your logs: pace, sleep, retests and deadline margin.' })]));
-    if (rs.length > top.length) out.push(el('p', null, el('a', { href: '#risks', text: 'All ' + rs.length + ' items' })));
+    if (rc.open > top.length) out.push(el('p', null, el('a', { href: '#risks', text: 'All ' + rc.open + ' open risks' })));
 
     out.push(el('h3', { text: 'Weekly hours, last 8 weeks' }));
     out.push(chartBox(CH.bars(weekBars(today, 8)), 'Bars are logged hours. The red tick is that week\'s target (rises 10% after two good weeks, 0 in exam weeks).'));
@@ -992,7 +999,7 @@
       ])];
     out.push(wt.targets.length ? table(['Status', 'Target', 'Done', 'Goal', 'Rate'], wt.targets.map(function (t) {
       return [chip(t.status), t.text, String(t.done), String(round1(t.units)) + ' ' + t.unit, t.estimate ? flag('estimate') : 'your pace'];
-    })) : empty(wt.exam ? 'Exam week: no unit targets.' : 'No open items to target. Enter missing totals in Syllabus.'));
+    }), null, true) : empty(wt.exam ? 'Exam week: no unit targets.' : 'No open items to target. Enter missing totals in Syllabus.'));
     out.push(el('h4', { text: 'Tests (tick by hand)' }));
     out.push(wt.tests.length ? el('ul', { className: 'clean' }, wt.tests.map(function (t) {
       return el('li', null, el('label', { className: 'check' }, [el('input', { type: 'checkbox', checked: !!state.ticks[t.key], onchange: function (ev) {
@@ -1009,7 +1016,7 @@
         commit();
       } }) : String(m.actual);
       return [chip(m.status), m.text, actual, m.manual ? 'tick' : String(m.target)];
-    })) : empty('No milestone falls in this month.'));
+    }), null, true) : empty('No milestone falls in this month.'));
     return out;
   }
 
@@ -1017,7 +1024,10 @@
     var rs = riskList(today), p = derived(today).p;
     var out = [el('h2', { text: 'Risks' }),
       el('p', { className: 'muted', text: 'Found by arithmetic on your hours, units, sleep, retests and exam weeks. No guessing: each card shows the numbers behind it and a fix. A slow chapter (3 h for 9 pages) is expected: it lowers your rate and moves the dates, it is not hidden.' })];
-    out.push(rs.length ? el('div', { className: 'grid' }, rs.map(riskCard)) : empty('No risks found.'));
+    var open = rs.filter(function (r) { return r.severity !== 'info'; }), notes = rs.filter(function (r) { return r.severity === 'info'; });
+    out.push(el('p', { className: 'muted', text: open.length + ' open risk(s), ' + PC.riskCounts(rs).high + ' high severity.' + (notes.length ? ' ' + notes.length + ' note(s) below are not counted as risks.' : '') }));
+    out.push(open.length ? el('div', { className: 'grid' }, open.map(riskCard)) : empty('No risks found.'));
+    if (notes.length) { out.push(el('h3', { text: 'Notes (not counted as risks)' })); out.push(el('div', { className: 'grid' }, notes.map(riskCard))); }
     out.push(el('h3', { text: 'Does it fit GATE 2029?' }));
     var fr = PC.fitReport(state, today, {});
     out.push(table(['Scope', 'Fits', 'Likely margin', 'Optimistic', 'Pessimistic', 'Checkpoint'], fr.map(function (r) {
@@ -1146,11 +1156,11 @@
   var sheetOpen = false;
 
   function navLink(id, label, route, cls, badge) {
-    return el('a', { href: '#' + id, className: cls, 'aria-current': id === route ? 'page' : false }, [CH.icon(id), label, badge ? el('span', { className: 'badge', text: String(badge) }) : '']);
+    return el('a', { href: '#' + id, className: cls, 'aria-current': id === route ? 'page' : false }, [CH.icon(id), label, badge ? el('span', { className: 'badge', text: String(badge), title: badge + ' high-severity risk(s)', 'aria-label': badge + ' high-severity risk(s)' }) : '']);
   }
   function buildNav(route) {
     var high = 0;
-    try { high = riskList(todayISO()).filter(function (r) { return r.severity === 'high'; }).length; } catch (e) { high = 0; }
+    try { high = PC.riskCounts(riskList(todayISO())).high; } catch (e) { high = 0; }
     var rail = document.getElementById('rail'), tab = document.getElementById('tabbar'), sheet = document.getElementById('sheet');
     rail.textContent = ''; tab.textContent = ''; sheet.textContent = '';
     append(rail, el('div', { className: 'brand' }, [el('span', { className: 'mark' }), el('span', null, ['ARTEMIS1', el('small', { text: 'Study and quant-prep cockpit' })])]));

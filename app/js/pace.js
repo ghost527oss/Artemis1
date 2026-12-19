@@ -52,6 +52,7 @@
   // Every number here is an estimate or an assumption, flagged where it is shown.
   var K = {
     fullWeightSessions: 6,    // logged sessions for an item's book until the default rate is fully replaced
+    minWeeks: 2,              // completed logged weeks before your own hours replace the plan default
     recentWeeks: 4,           // completed non-exam weeks used for the weekly-hours band
     exitHours: 3,             // timed exit test per content block
     hShare: 0.4,              // assumed H-hours share of weekly hours (docs/05 gives no number)
@@ -125,6 +126,22 @@
     var m = {};
     B.items.forEach(function (i) { m[i.id] = i; });
     return m;
+  }
+  // Human-readable name for an item id, e.g. 'Ross Ch 9 Additional Topics in Probability'. Unknown ids come back as-is.
+  function itemLabel(id) {
+    var it = itemById()[id];
+    return it ? BOOK_LABEL[it.book] + ' ' + it.title.replace(/\s*\(.*$/, '') : String(id);
+  }
+  // Up to `max` labels (default 5), then '+N more'.
+  function itemLabels(ids, max) {
+    var m = max === undefined ? 5 : max, names = ids.slice(0, m).map(itemLabel);
+    return names.join(', ') + (ids.length > m ? ' +' + (ids.length - m) + ' more' : '');
+  }
+  // One definition of the risk counts shown in the sidebar, dashboard card and link.
+  // open = every risk except info notes; high = open risks of high severity; info = notes.
+  function riskCounts(list) {
+    var open = list.filter(function (r) { return r.severity !== 'info'; });
+    return { open: open.length, high: open.filter(function (r) { return r.severity === 'high'; }).length, info: list.length - open.length };
   }
   var BOOKS = {};
   B.books.forEach(function (b) { BOOKS[b.id] = b; });
@@ -300,16 +317,18 @@
       }
     }
     var hs = weeks.map(function (w) { return w.hours; });
-    var w = Math.min(1, hs.length / K.recentWeeks);
+    // Fewer than K.minWeeks completed weeks are too noisy: the plan default is used until then.
+    var usingPlan = hs.length < K.minWeeks;
+    var w = usingPlan ? 0 : Math.min(1, hs.length / K.recentWeeks);
     var actual = avg(hs);
-    var likely = actual === null ? planned : w * actual + (1 - w) * planned;
+    var likely = usingPlan ? planned : w * actual + (1 - w) * planned;
     var spread = hs.length >= 2 ? Math.max(sd(hs), 0.1 * likely) : 0.2 * planned;
     return {
       planned: planned, likely: likely,
       optimistic: Math.max(likely, Math.min(likely + spread, planned * 1.1)),
       pessimistic: Math.min(likely, Math.max(likely - spread, likely * 0.5)),
-      weeksLogged: hs.length, sd: spread, weight: w,
-      source: hs.length ? 'blend of ' + planned + ' h plan and your last ' + hs.length + ' week(s): ' + round1(actual) + ' h/week' : 'plan only (no completed logged weeks yet)'
+      weeksLogged: hs.length, usingPlan: usingPlan, sd: spread, weight: w,
+      source: usingPlan ? 'plan default of ' + planned + ' h/week until about ' + K.minWeeks + ' completed weeks are logged (' + hs.length + ' so far)' : 'blend of ' + planned + ' h plan and your last ' + hs.length + ' week(s): ' + round1(actual) + ' h/week'
     };
   }
 
@@ -438,9 +457,9 @@
   function notices(state, ctx, exam) {
     var out = [], st = state.settings || {};
     var assumed = ctx.items.filter(function (i) { return i.assumedTotal && i.included; });
-    if (assumed.length) out.push('Page totals assumed (equal share of the book total) for ' + assumed.length + ' item(s): ' + assumed.map(function (i) { return i.id; }).join(', ') + '. Enter the real pages from your copy.');
+    if (assumed.length) out.push('Page totals assumed (equal share of the book total) for ' + assumed.length + ' item(s): ' + itemLabels(assumed.map(function (i) { return i.id; })) + '. Enter the real pages from your copy.');
     var unknown = ctx.items.filter(function (i) { return i.excludedUnknown && i.tag !== 'optional'; });
-    if (unknown.length) out.push('No known total, left out of projections: ' + unknown.map(function (i) { return i.id; }).join(', ') + '. Enter a total to include them.');
+    if (unknown.length) out.push('No known total, left out of projections: ' + itemLabels(unknown.map(function (i) { return i.id; })) + '. Enter a total to include them.');
     if (!exam.entered) out.push('No exam weeks entered: dates are optimistic. A typical year adds about ' + Math.round(K.examDayShare * 100) + '% extra calendar days (' + exam.typicalAddedDays + ' days to the end of lane M).');
     else if (exam.typicalAddedDays > 0) out.push('Exam weeks are entered up to ' + exam.coveredUntil + '. Later exam weeks are still unknown, so a typical allowance of about ' + exam.typicalAddedDays + ' days is added after that to the end of lane M in the "with typical exams" margins.');
     if (st.rosenEdition !== '7' && st.rosenEdition !== '8') out.push('Rosen edition not set. Chapter titles are verified for the 7th edition only; 60 pages per chapter is assumed.');
@@ -582,7 +601,7 @@
       var drop = d.margin.likely < 0 ? dropToFit(state, today, d.deadlineId, { scope: 'core' }) : null;
       var fix = d.margin.likely >= 0 ? 'Margin is thin: keep at least ' + round1(p.hours.likely) + ' h/week and log every session so the estimate tightens.'
         : (need !== null ? 'About ' + need + ' h/week (now ' + round1(p.hours.likely) + ') would close it' : 'More hours alone cannot close it')
-          + (drop && drop.dropped.length ? '; or drop ' + drop.dropped.length + ' stretch/optional item(s): ' + drop.dropped.slice(0, 6).join(', ') + (drop.fits ? '' : ' (still not enough)') : '.');
+          + (drop && drop.dropped.length ? '; or drop ' + drop.dropped.length + ' stretch/optional item(s): ' + itemLabels(drop.dropped) + (drop.fits ? '' : ' (still not enough)') : '.');
       add('deadline-' + key, sev, d.blockId + ' vs ' + d.title,
         d.blockId + ' likely ends ' + d.end.likely + ' (range ' + d.end.optimistic + ' to ' + d.end.pessimistic + '), deadline ' + d.date + (d.margin.likely - d.marginWithTypicalExams <= 0 ? '' : (p.exam.entered ? '; exam weeks not yet entered after ' + p.exam.coveredUntil : '; without exam weeks') + ', typical exam time adds about ' + (d.margin.likely - d.marginWithTypicalExams) + ' days'),
         d.margin.likely, fix);
@@ -641,7 +660,7 @@
       add('retests-due', due.length > 5 || worstLate > 7 ? 'medium' : 'low', due.length + ' retest(s) due', 'Oldest ' + worstLate + ' day(s) overdue', -worstLate, 'Re-solve them unaided (+3 and +14 day rule) before new material.');
     }
     var lowM = Object.keys(state.progress || {}).filter(function (k) { var v = num((state.progress[k] || {}).mastery, null); return v !== null && v < D.masteryThresholds.revise; });
-    if (lowM.length) add('low-mastery', 'low', lowM.length + ' item(s) below ' + D.masteryThresholds.revise + '/12 mastery', lowM.slice(0, 6).join(', '), undefined, 'Stay on them (max +3 weeks, docs/06) and retest.');
+    if (lowM.length) add('low-mastery', 'low', lowM.length + ' item(s) below ' + D.masteryThresholds.revise + '/12 mastery', itemLabels(lowM), undefined, 'Stay on them (max +3 weeks, docs/06) and retest.');
     // Recurring mistake tags.
     S.topTags(state.problems || [], today, 28, 2).forEach(function (t) {
       if (t.count >= 3) add('tag-' + t.tag, 'low', 'Recurring mistake: ' + t.tag, t.count + ' problems tagged ' + t.tag + ' in 28 days', undefined, 'Write a one-line check against it before each submit; re-solve the tagged problems.');
@@ -649,7 +668,7 @@
     // Missing set-up.
     if (!(st.examWeeks && st.examWeeks.length)) add('no-exam-weeks', 'low', 'No exam weeks entered', 'All projections ignore exam time; a typical year adds about ' + Math.round(K.examDayShare * 100) + '% extra days', undefined, 'Use "Add exam week" for each exam week; the plan shifts at once.');
     var unk = p.items.filter(function (i) { return i.excludedUnknown && i.tag !== 'optional'; });
-    if (unk.length) add('unknown-totals', 'info', unk.length + ' item(s) without a known total', unk.map(function (i) { return i.id; }).join(', '), undefined, 'Enter the total (open-ended practice stays out of projections).');
+    if (unk.length) add('unknown-totals', 'info', unk.length + ' item(s) without a known total', itemLabels(unk.map(function (i) { return i.id; })), undefined, 'Enter the total (open-ended practice stays out of projections).');
     var ass = p.items.filter(function (i) { return i.assumedTotal && i.included; });
     if (ass.length) add('assumed-pages', 'info', ass.length + ' chapter page total(s) are assumed', 'Ross and Strang chapter pages are unverified: equal share of the book total used', undefined, 'Enter chapter pages from your copy (item edit).');
     out.sort(function (a, b) { return SEV[a.severity] - SEV[b.severity]; });
@@ -838,7 +857,7 @@
     mondayOf: mondayOf, addExamWeek: addExamWeek, removeExamWeek: removeExamWeek, examBusy: examBusy, allBusy: allBusy,
     statusFor: statusFor, checkpointDate: checkpointDate, itemList: itemList, rateFor: rateFor, weeklyHoursBand: weeklyHoursBand,
     project: project, gate2030Checkpoint: gate2030Checkpoint, hoursNeeded: hoursNeeded, dropToFit: dropToFit, fitReport: fitReport,
-    risks: risks, weeklyReport: weeklyReport, monthlyReport: monthlyReport, loadProgression: loadProgression,
+    risks: risks, riskCounts: riskCounts, itemLabel: itemLabel, itemLabels: itemLabels, weeklyReport: weeklyReport, monthlyReport: monthlyReport, loadProgression: loadProgression,
     weeklyTargets: weeklyTargets, monthlyMilestones: monthlyMilestones, monthEnd: monthEnd
   };
 

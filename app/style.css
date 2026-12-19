@@ -172,3 +172,14 @@ svg.spark { width: 120px; height: 28px; vertical-align: middle; }
 .tracker td input[type="date"] { width: 9.5em; }
 @media (max-width: 480px) { .bigfit { font-size: 17px; } table { font-size: 13px; } th, td { padding: 6px 7px; } }
 svg.chart.bars { max-height: 260px; }
+
+/* narrow screens: stacked rows for tables flagged .stack (no sideways scroll, nothing clipped) */
+@media (max-width: 599px) {
+  .stackwrap { overflow-x: visible; border: 0; background: transparent; }
+  table.stack, table.stack tbody, table.stack tr, table.stack td { display: block; width: 100%; }
+  table.stack thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  table.stack tr { margin: 0 0 10px; border: 1px solid var(--rule); border-radius: 4px; background: var(--panel); }
+  table.stack td { display: flex; gap: 10px; justify-content: space-between; align-items: baseline; border-bottom: 1px solid var(--rule2); overflow-wrap: anywhere; }
+  table.stack td::before { content: attr(data-label); flex: 0 0 auto; font: 600 11px var(--mono); text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+  table.stack td:last-child { border-bottom: 0; }
+}

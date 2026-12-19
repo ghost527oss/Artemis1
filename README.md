@@ -42,7 +42,7 @@ Open [app/index.html](app/index.html). No install, no internet, no account, no n
 | ![Timeline](docs/screenshots/desktop-timeline.jpg) | ![Syllabus](docs/screenshots/desktop-syllabus.jpg) |
 | ![Study log](docs/screenshots/desktop-study-log.jpg) | ![Mobile dashboard](docs/screenshots/mobile-dashboard.jpg) |
 
-Screenshots use seeded sample logs dated around 2027-02-10, not real data.
+Screenshots show a fresh install with no logs, so every pace figure is the plan default of 22 h per week. The GATE 2029 card says so until about 2 weeks are logged.
 
 ### Reading the GATE 2029 line
 

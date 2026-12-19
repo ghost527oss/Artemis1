@@ -357,3 +357,46 @@ test('monthly milestones are pro-rated inside the current month', () => {
   const late = P.monthlyMilestones(st, '2027-03', '2027-03-30').find((x) => /Contests/.test(x.text));
   assert.equal(late.status, 'behind');
 });
+
+test('risk counts: one definition for badge, card and link; info notes are not open risks', () => {
+  const st = mk({ settings: Object.assign(mk().settings, { scope: 'all' }) });
+  for (let w = 0; w < 4; w++) st.logs.push({ id: 'c' + w, date: S.addDays('2027-01-04', 7 * w), hours: 8.8, hHours: 3, itemId: 'rosen-logic', pages: 20 });
+  const rs = P.risks(st, '2027-02-10');
+  const c = P.riskCounts(rs);
+  assert.equal(c.open, rs.filter((r) => r.severity !== 'info').length);
+  assert.equal(c.high, rs.filter((r) => r.severity === 'high').length);
+  assert.equal(c.info, rs.filter((r) => r.severity === 'info').length);
+  assert.equal(c.open + c.info, rs.length);
+  assert.ok(c.high > 0 && c.high <= c.open, 'high ' + c.high + ' open ' + c.open);
+  assert.ok(c.info > 0, 'sample has info notes that must not inflate the open count');
+});
+
+test('risk text names chapters, not item ids, and caps the list', () => {
+  assert.equal(P.itemLabel('ross-9'), 'Ross Ch 9 Additional Topics in Probability');
+  assert.equal(P.itemLabel('rosen-boolean'), 'Rosen Boolean algebra and modeling computation');
+  assert.equal(P.itemLabel('nope'), 'nope');
+  const ids = ['rosen-boolean', 'ross-9', 'strang-7', 'o1801-u4', 'o1806-u3', 'cph-17', 'cph-18'];
+  const txt = P.itemLabels(ids);
+  assert.match(txt, /\+2 more$/);
+  assert.equal(txt.split(',').length, 5);
+  assert.equal(P.itemLabels(ids.slice(0, 2)).includes('more'), false);
+  const st = mk({ settings: Object.assign(mk().settings, { scope: 'all' }) });
+  for (let w = 0; w < 4; w++) st.logs.push({ id: 'c' + w, date: S.addDays('2027-01-04', 7 * w), hours: 8.8, hHours: 3, itemId: 'rosen-logic', pages: 20 });
+  const all = P.risks(st, '2027-02-10').map((r) => r.fix + ' ' + r.evidence).join(' ');
+  for (const id of ['rosen-boolean', 'ross-9', 'strang-7', 'o1801-u4', 'o1806-u3', 'cph-17']) assert.equal(all.includes(id), false, id);
+});
+
+test('fewer than 2 completed logged weeks: the plan default is used and labelled', () => {
+  const none = P.weeklyHoursBand(mk(), TODAY);
+  assert.equal(none.usingPlan, true);
+  assert.match(none.source, /plan default of 22 h\/week/);
+  const one = mk({ logs: [{ id: 'a', date: '2027-01-04', hours: 3, hHours: 1 }] });
+  const b1 = P.weeklyHoursBand(one, '2027-01-11');
+  assert.equal(b1.weeksLogged, 1);
+  assert.equal(b1.usingPlan, true);
+  assert.equal(b1.likely, 22);
+  one.logs.push({ id: 'b', date: '2027-01-11', hours: 3, hHours: 1 });
+  const b2 = P.weeklyHoursBand(one, '2027-01-18');
+  assert.equal(b2.usingPlan, false);
+  assert.ok(b2.likely < 22);
+});
