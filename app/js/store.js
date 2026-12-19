@@ -6,7 +6,8 @@
  * data falls back to defaults (and reports it via lastError).
  *
  * State shape (version 1)
- *   settings: {planStart, capacity: {college, holiday, exam}, busyPeriods: [{start, end, label}]}
+ *   settings: {planStart, capacity: {college, holiday, exam},
+ *              busyPeriods: [{start, end, label, estimate}]}   defaults: A1.data estimates
  *   blocksDone: {blockId: iso}            actual end dates (schedule actualEnds)
  *   syllabus: {itemId: {status: 'todo'|'doing'|'done', doneDate, mastery}}
  *   planner: {tasks: {iso: [{id, text, done}]}, checks: {'iso|key': true}}
@@ -30,6 +31,11 @@
 
   function isObj(v) { return v !== null && typeof v === 'object' && !Array.isArray(v); }
   function num(v, d) { var n = Number(v); return isFinite(n) ? n : d; }
+  function copyPeriod(p) { return { start: p.start, end: p.end, label: String(p.label || ''), estimate: !!p.estimate }; }
+  // Keep only keys whose value passes ok().
+  function filterValues(obj, ok) {
+    Object.keys(obj).forEach(function (k) { if (!ok(obj[k])) delete obj[k]; });
+  }
 
   function defaults() {
     var s = A1.data.settings;
@@ -38,7 +44,7 @@
       settings: {
         planStart: s.planStart,
         capacity: { college: s.capacity.college, holiday: s.capacity.holiday, exam: s.capacity.exam },
-        busyPeriods: s.busyPeriods.slice()
+        busyPeriods: s.busyPeriods.map(copyPeriod)
       },
       blocksDone: {},
       syllabus: {},
@@ -68,7 +74,7 @@
     if (Array.isArray(rs.busyPeriods)) {
       st.settings.busyPeriods = rs.busyPeriods.filter(function (p) {
         return isObj(p) && S.isISO(p.start) && S.isISO(p.end) && p.start <= p.end;
-      }).map(function (p) { return { start: p.start, end: p.end, label: String(p.label || '') }; });
+      }).map(copyPeriod);
     }
     ARRAYS.forEach(function (k) {
       if (Array.isArray(raw[k])) st[k] = raw[k].filter(isObj);
@@ -76,9 +82,18 @@
     OBJECTS.forEach(function (k) {
       if (isObj(raw[k])) st[k] = raw[k];
     });
-    Object.keys(st.blocksDone).forEach(function (k) {
-      if (!S.isISO(st.blocksDone[k])) delete st.blocksDone[k];
+    filterValues(st.blocksDone, S.isISO);
+    filterValues(st.syllabus, isObj);
+    Object.keys(st.syllabus).forEach(function (k) {
+      var s = st.syllabus[k], m = Number(s.mastery);
+      st.syllabus[k] = {
+        status: ['todo', 'doing', 'done'].indexOf(s.status) >= 0 ? s.status : 'todo',
+        doneDate: S.isISO(s.doneDate) ? s.doneDate : '',
+        mastery: s.mastery !== '' && s.mastery !== null && isFinite(m) && m >= 0 && m <= 12 ? m : ''
+      };
     });
+    filterValues(st.deadlines, isObj);
+    filterValues(st.milestones, function (v) { return typeof v === 'string'; });
     st.problems = st.problems.filter(function (p) { return S.isISO(p.date); }).map(function (p) {
       p.tags = Array.isArray(p.tags) ? p.tags.map(String) : [];
       p.resolveDone = Array.isArray(p.resolveDone) ? [!!p.resolveDone[0], !!p.resolveDone[1]] : [false, false];

@@ -9,7 +9,7 @@ The `docs/` folder is the plan. The `app/` folder is an offline planner (timelin
 | File | Contents |
 |---|---|
 | [00 Assessment and strategy](docs/00-assessment-and-strategy.md) | Starting point, odds, routes A-E ranked by realism |
-| [01 Roadmap and timeline](docs/01-roadmap-timeline.md) | Blocks M1-M13 and P1-P10 with dates, feeder deadlines, years 3-4 outline |
+| [01 Roadmap and timeline](docs/01-roadmap-timeline.md) | Estimated exam windows, blocks M1-M16 and P1-P13 with dates, slip tolerance, feeder deadlines, outline after Feb 2029 |
 | [02 Syllabus](docs/02-syllabus.md) | Item-by-item syllabus per block with sources and targets |
 | [03 Resources](docs/03-resources.md) | Core, GATE and optional resources, spending |
 | [04 Competitions, applications, deadlines](docs/04-competitions-deadlines.md) | Contests, programs, internships, GATE, with links |
@@ -39,9 +39,10 @@ Open [app/index.html](app/index.html). No install, no internet, no account. Plai
 
 ### First steps in the app
 
-1. Settings: check the plan start date and add your semester exam dates as busy periods. Projected block dates move; deadlines do not.
-2. Timeline: tick a block as done when its exit test is passed.
-3. Log every study session (Study log) and every problem (Problems). M results get re-solve dates at +3 and +14 days.
+1. Settings: check the plan start date. The app starts with 8 estimated exam windows; replace each with your real exam dates when the timetable is out. Projected block dates move; deadlines do not.
+2. Settings: after 4 weeks of logs, set college-week hours to your real average. Fewer than 22 h stretches every projected block.
+3. Timeline: tick a block as done when its exit test is passed. An unticked block past its end is extended to today, so the Conflicts table shows when you are late for a deadline.
+4. Log every study session (Study log) and every problem (Problems). M results get re-solve dates at +3 and +14 days.
 
 ### Your data
 
@@ -55,4 +56,4 @@ Dates and resources marked `verify` or `[VERIFY]` come from past cycles or estim
 
 ## Tests
 
-`node --test tests/` checks the schedule logic and that app data matches the docs tables.
+`node --test tests/` checks the schedule logic, the storage and import validation, deadline margins of the default plan, and that app data matches the docs tables.

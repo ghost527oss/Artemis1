@@ -4,7 +4,8 @@ Capacity figures are starting estimates. Edit them in the app (Settings) after 4
 
 ## Rules
 
-- Max 2 main subjects at any time: the current Lane M block and the current Lane P block ([01-roadmap-timeline.md](01-roadmap-timeline.md)).
+- Max 2 main subjects at any time: the current Lane M block and the current Lane P block ([01-roadmap-timeline.md](01-roadmap-timeline.md)). Two-part blocks run their parts in order, never in parallel.
+- Block lengths assume 22 h in a college week. In the app, the college-week hours set the pace: 18 h stretches every projected block by 22/18. Holiday and exam hours are shown only; finish blocks early in holidays and tick them done, and later blocks move earlier.
 - Hard subject first in each session; H-hours before easy hours.
 - Sessions of 60-90 min with a break.
 
@@ -16,8 +17,9 @@ Capacity figures are starting estimates. Edit them in the app (Settings) after 4
 | Lane P | 8-10 | Includes 1-2 contests (CF and/or AtCoder ABC on weekends) |
 | Daily drills | ~3 (25 min/day) | Zetamac 10 min + Anki 15 min, phone is fine |
 | Sunday review | 1 | Log totals, top 2 mistake tags, opportunity check on clist and job boards |
+| GATE General Aptitude, from 3 Sep 2028 | 0.75 | One timed GA section from a past paper on Sunday, inside the Lane P hours |
 
-Example:
+Example (the app's Planner suggests this pattern):
 
 | Day | Lane M | Lane P | Drills |
 |---|---|---|---|
@@ -46,7 +48,7 @@ Use holidays to finish blocks early or clear the revision queue, not to add a th
 |---|---|
 | Anki + mental maths only | 0-5 |
 
-Starts 2 weeks before college exams. Add the period in the app so blocks shift.
+Starts 1 week before mid-sems and 2 weeks before end-sems. The app holds estimated windows; replace them with the real dates so blocks shift correctly.
 
 ## Deload week (every 6-8 weeks, ~60% of normal)
 

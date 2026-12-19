@@ -13,8 +13,8 @@
  *   blocks: [{id, lane, title, weeks, notBefore|null, sources, exitTest,
  *             dependsDeadline: [deadlineId], note?}]
  *     In lane order. Default dates come from schedule.computeSchedule(blocks,
- *     settings.planStart, settings.busyPeriods). Expected defaults are in
- *     docs/01-roadmap-timeline.md.
+ *     settings.planStart, settings.busyPeriods): docs/01-roadmap-timeline.md
+ *     lists these projected dates (estimated exam windows included).
  *   outline: [{period, laneM, laneP, notes}]   years 3-4, not scheduled
  *   syllabus: [{id, blockId, title, source, guidance, target}]   docs/02
  *   exerciseRules: [{source, rule}]
@@ -32,7 +32,12 @@
  *   stuckRule: [{type, alone, then}]
  *   weekly: [{kind: 'college'|'holiday'|'exam'|'deload', hours, items: [{item, hours}]}]
  *   resources: {core: [...], gate: [...], optional: [...]}   docs/03
- *   settings: {planStart, capacity: {college, holiday, exam}, busyPeriods: []}
+ *   collegeDays: [{day, M, P}]                 docs/07 example week; planner uses it
+ *   gaFrom: iso                                weekly GA set on Sundays until GATE29
+ *   planHoursPerWeek: number                   college-week hours the block weeks assume
+ *   settings: {planStart, capacity: {college, holiday, exam},
+ *              busyPeriods: [{start, end, label, estimate}]}
+ *     busyPeriods default to estimated exam windows (docs/01, estimate: true).
  */
 (function (root) {
   'use strict';
@@ -64,32 +69,36 @@
       { id: 'M1', lane: 'M', title: 'Proofs: recap Rosen 1.1-1.5, then 1.6-1.8', weeks: 5, notBefore: null, sources: 'Rosen', exitTest: 'Ch 1 Supplementary Exercises timed, >=70%; mastery >=9/12', dependsDeadline: [] },
       { id: 'M2', lane: 'M', title: 'Calculus I: differentiation and its applications', weeks: 5, notBefore: null, sources: '18.01SC Units 1-2', exitTest: 'Unit 1 and Unit 2 exams timed, >=70%', dependsDeadline: [] },
       { id: 'M3', lane: 'M', title: 'Calculus II: definite integral, techniques of integration', weeks: 5, notBefore: null, sources: '18.01SC Units 3-4', exitTest: 'Unit 3 and Unit 4 exams timed, >=70%', dependsDeadline: [] },
-      { id: 'M4', lane: 'M', title: 'Sets, functions, sums, induction, counting', weeks: 5, notBefore: null, sources: 'Rosen 2.1-2.4, 5.1-5.3, 6.1-6.5', exitTest: 'Ch 2, 5, 6 Supplementary sets timed, >=70% each', dependsDeadline: [] },
+      { id: 'M4', lane: 'M', title: 'Sets, functions, sums, induction, counting', weeks: 6, notBefore: null, sources: 'Rosen 2.1-2.4, 5.1-5.3, 6.1-6.5', exitTest: 'Ch 2, 5, 6 Supplementary sets timed, >=70% each', dependsDeadline: [] },
       { id: 'M5', lane: 'M', title: 'Probability I', weeks: 6, notBefore: null, sources: 'B&H ch 1-4, Stat 110', exitTest: 'Stat 110 past exam questions on ch 1-4, timed, >=70%', dependsDeadline: ['QF27'] },
       { id: 'M6', lane: 'M', title: 'Calculus III (series, Taylor; 2 wk) then Probability II (4 wk)', weeks: 6, notBefore: null, sources: '18.01SC Unit 5; B&H ch 5-7', exitTest: '18.01SC final exam (3 h) >=70%; B&H ch 5-7 exam questions >=65%', dependsDeadline: [] },
       { id: 'M7', lane: 'M', title: 'Linear algebra I', weeks: 6, notBefore: null, sources: 'Strang ch 1-4, 18.06SC Unit I + start of Unit II', exitTest: '18.06SC Unit I exam timed, >=70%', dependsDeadline: [] },
       { id: 'M8', lane: 'M', title: 'Linear algebra II', weeks: 6, notBefore: null, sources: 'Strang ch 5-7, 18.06SC Units II-III', exitTest: 'Unit II and Unit III exams timed, >=70%', dependsDeadline: [] },
       { id: 'M9', lane: 'M', title: 'Probability III', weeks: 5, notBefore: null, sources: 'B&H ch 8-10, Stat 110', exitTest: 'Stat 110 final-exam questions timed, >=65%', dependsDeadline: ['PROS28'] },
-      { id: 'M10', lane: 'M', title: 'GATE discrete maths completion', weeks: 6, notBefore: '2028-01-03', sources: 'Rosen 8, 9, 10, 11.1; GATE Overflow PYQs', exitTest: 'GATE DM PYQ set timed, >=70%', dependsDeadline: [GATE], note: 'Slack before: retests, college exams, deload' },
-      { id: 'M11', lane: 'M', title: 'Multivariable (selective) + GATE engineering maths PYQs', weeks: 4, notBefore: null, sources: '18.02SC Unit 2, Unit 3 Part A', exitTest: 'GATE engineering-maths PYQ set timed, >=70%', dependsDeadline: [GATE] },
+      { id: 'M10', lane: 'M', title: 'GATE discrete maths completion', weeks: 6, notBefore: null, sources: 'Rosen 8, 9, 10, 11.1; GATE Overflow PYQs', exitTest: 'GATE DM PYQ set timed, >=70%', dependsDeadline: [GATE] },
+      { id: 'M11', lane: 'M', title: 'Multivariable, selective (2 wk), then GATE engineering maths PYQs (2 wk)', weeks: 4, notBefore: null, sources: '18.02SC Unit 2, Unit 3 Part A; GATE Overflow', exitTest: 'GATE engineering-maths PYQ set timed, >=70%', dependsDeadline: [GATE] },
       { id: 'M12', lane: 'M', title: 'Quant probability I (entry: M9 done, Stat 110 topics >=9/12)', weeks: 6, notBefore: null, sources: 'Brainstellar, Mosteller', exitTest: '20 unseen Brainstellar medium in 3 h, >=60%', dependsDeadline: [] },
-      { id: 'M13', lane: 'M', title: 'TOC for GATE (5 wk), then Zhou probability and brain teasers (4 wk)', weeks: 9, notBefore: '2028-05-29', sources: 'Sipser or Linz; Zhou', exitTest: 'GATE TOC PYQ set timed >=70%; 15 unseen Zhou problems >=60%', dependsDeadline: [GATE], note: 'Slack before: college exams, retests' },
+      { id: 'M13', lane: 'M', title: 'TOC for GATE', weeks: 5, notBefore: null, sources: 'Sipser or Linz; GATE Overflow', exitTest: 'GATE TOC PYQ set timed, >=70%', dependsDeadline: [GATE] },
+      { id: 'M14', lane: 'M', title: 'Quant interview set: Zhou (3 wk), then Brainstellar hard and timed mental maths (2 wk)', weeks: 5, notBefore: null, sources: 'Zhou; Brainstellar; Zetamac', exitTest: '15 unseen Zhou problems >=60%; Zetamac >=40', dependsDeadline: [] },
+      { id: 'M15', lane: 'M', title: 'Compilers for GATE', weeks: 4, notBefore: null, sources: 'Aho et al.; GATE Overflow', exitTest: 'GATE compilers PYQ set timed, >=70%', dependsDeadline: [GATE] },
+      { id: 'M16', lane: 'M', title: 'GATE revision: maths, DM, TOC, compilers (4 wk), then GA and weak topics (1 wk)', weeks: 5, notBefore: '2028-12-21', sources: 'GATE Overflow; own error log', exitTest: 'Mixed timed PYQ sets >=75%', dependsDeadline: [GATE], note: 'Slack before: GATE mixed PYQ sets, retests, end-sem exams' },
 
       { id: 'P1', lane: 'P', title: 'C++ foundations', weeks: 5, notBefore: null, sources: 'learncpp (selected), CSES Introductory', exitTest: '10 CSES solved; 3 unseen easy problems in C++ in 90 min', dependsDeadline: [] },
       { id: 'P2', lane: 'P', title: 'STL and complexity', weeks: 6, notBefore: null, sources: 'CPH ch 1-4, CSES Introductory + Sorting and Searching', exitTest: 'CSES total ~34; 2 CF Div 4/3 contests with >=3 solves', dependsDeadline: [] },
-      { id: 'P3', lane: 'P', title: 'Complete search, greedy, binary search, two pointers, prefix sums', weeks: 8, notBefore: null, sources: 'CPH ch 5-6, 3.3, 8.1, 9.1; CSES S&S', exitTest: 'CSES total ~44; CF rating trend up over last 4 contests', dependsDeadline: [] },
+      { id: 'P3', lane: 'P', title: 'Complete search, greedy, binary search, two pointers, prefix sums', weeks: 7, notBefore: null, sources: 'CPH ch 5-6, 3.3, 8.1, 9.1; CSES S&S', exitTest: 'CSES total ~44; CF rating trend up over last 4 contests', dependsDeadline: [] },
       { id: 'P4', lane: 'P', title: 'Recursion, backtracking, DP intro', weeks: 6, notBefore: null, sources: 'CPH 5.3, ch 7; CSES DP', exitTest: '8 CSES DP solved; 2 unseen DP problems in 60 min', dependsDeadline: [] },
       { id: 'P5', lane: 'P', title: 'Graphs, number theory basics', weeks: 7, notBefore: null, sources: 'CPH ch 11-13, ch 21; CSES Graph, Mathematics; AtCoder ABC', exitTest: 'CSES total >=60; ABC A-C in 60 min', dependsDeadline: ['ICPC27'] },
-      { id: 'P6', lane: 'P', title: 'GATE Programming and DS + Algorithms; trees, DSU, MST, segment tree', weeks: 16, notBefore: null, sources: 'CLRS (selected), CPH ch 14-15, 9.2-9.3; CF Div 2', exitTest: 'GATE DS + Algo PYQ set timed >=70%', dependsDeadline: [GATE] },
-      { id: 'P7', lane: 'P', title: 'GATE Digital Logic + Computer Organization', weeks: 10, notBefore: '2028-01-03', sources: 'Morris Mano; Hamacher or Patterson and Hennessy; PYQs', exitTest: 'DL and COA PYQ sets timed >=70%', dependsDeadline: [GATE], note: 'Slack before: ICPC prelim window, college exams' },
-      { id: 'P8', lane: 'P', title: 'GATE OS + C++ concurrency basics + Project 1 (limit order book / matching engine)', weeks: 14, notBefore: null, sources: 'OSTEP, learncpp, cppreference', exitTest: 'OS PYQs >=70%; Project 1 public with tests and latency benchmarks', dependsDeadline: ['HFT28', GATE] },
-      { id: 'P9', lane: 'P', title: 'Interview sprint: DSA patterns + mock interviews', weeks: 11, notBefore: '2028-07-31', sources: 'NeetCode 150', exitTest: '150 done; 6 mock interviews logged', dependsDeadline: [], note: 'Slack before: Project 1 polish, HFT applications open' },
-      { id: 'P10', lane: 'P', title: 'GATE DBMS, Networks, Compilers, then full mocks', weeks: 15, notBefore: '2028-10-16', sources: 'Korth, Kurose and Ross, Aho; mock series', exitTest: '10 full mocks; last 3 averaging the target rank band', dependsDeadline: [GATE] }
+      { id: 'P6', lane: 'P', title: 'GATE Programming and DS + Algorithms (10 wk), then trees, DSU, MST, segment tree (4 wk)', weeks: 14, notBefore: null, sources: 'CLRS (selected), GATE Overflow; CPH ch 14-15, 9.2-9.3; CF Div 2', exitTest: 'GATE DS + Algo PYQ set timed >=70%', dependsDeadline: [GATE] },
+      { id: 'P7', lane: 'P', title: 'Project 1 MVP: C++ limit order book and matching engine (single-threaded)', weeks: 6, notBefore: null, sources: 'learncpp, cppreference', exitTest: 'Public repo with unit tests, replay test and latency benchmark (median, p99)', dependsDeadline: ['HFT28'] },
+      { id: 'P8', lane: 'P', title: 'GATE Digital Logic', weeks: 4, notBefore: null, sources: 'Morris Mano; GATE Overflow', exitTest: 'DL PYQ set timed >=70%', dependsDeadline: [GATE] },
+      { id: 'P9', lane: 'P', title: 'GATE Computer Organization and Architecture', weeks: 6, notBefore: null, sources: 'Hamacher or Patterson and Hennessy; GATE Overflow', exitTest: 'COA PYQ set timed >=70%', dependsDeadline: [GATE] },
+      { id: 'P10', lane: 'P', title: 'Interview sprint: timed OA sets, C++ questions, mock interviews', weeks: 4, notBefore: null, sources: 'CF virtual contests; NeetCode 150 (missed patterns only); learncpp', exitTest: '8 timed OA-style sets; 4 mock interviews logged', dependsDeadline: [] },
+      { id: 'P11', lane: 'P', title: 'GATE OS (5 wk), then Project 1 v2: threads and a lock-free queue (2 wk)', weeks: 7, notBefore: null, sources: 'OSTEP; cppreference (std::thread, std::atomic)', exitTest: 'OS PYQ set timed >=70%; v2 benchmark published', dependsDeadline: [GATE] },
+      { id: 'P12', lane: 'P', title: 'GATE DBMS (4 wk), then Computer Networks (5 wk)', weeks: 9, notBefore: null, sources: 'Korth; Kurose and Ross; GATE Overflow', exitTest: 'DBMS and CN PYQ sets timed >=70%', dependsDeadline: [GATE] },
+      { id: 'P13', lane: 'P', title: 'GATE full mocks and CS revision', weeks: 5, notBefore: '2028-12-21', sources: 'Paid mock series (only spend); own error log', exitTest: '8 full mocks; last 3 in the target rank band', dependsDeadline: [GATE], note: 'Slack before: GATE mixed PYQ sets, retests, end-sem exams' }
     ],
 
     outline: [
-      { period: 'Aug-Oct 2028', laneM: 'Quant interview set: Zhou, Brainstellar hard, mental maths', laneP: 'P9', notes: 'Apply to every eligible HFT/quant/SWE intern posting within 72 h' },
-      { period: 'Oct 2028-Feb 2029', laneM: 'GATE maths, DM, TOC revision', laneP: 'P10', notes: 'Full mocks weekly from Dec 2028' },
       { period: 'Feb 2029', laneM: 'GATE 2029 (attempt 1)', laneP: '', notes: '' },
       { period: 'Mar-Jul 2029', laneM: 'Statistics (18.650), ML depth (ISLP), market microstructure basics', laneP: 'Project 2 or open-source work', notes: 'Summer 2029 internship if obtained' },
       { period: 'Aug 2029-Jun 2030', laneM: 'Full-time recruiting', laneP: '', notes: 'GATE 2030 (attempt 2) only if attempt 1 is weak; M.Tech counselling ~Mar-Jun 2030' }
@@ -115,7 +124,7 @@
 
       { id: 'M4-a', blockId: 'M4', title: '2.1 Sets, 2.2 Set operations, 2.3 Functions, 2.4 Sequences and summations', source: 'Rosen', guidance: 'Family rule; focus: sum formulas', target: '10-15 problems per section' },
       { id: 'M4-b', blockId: 'M4', title: '5.1 Mathematical induction, 5.2 Strong induction and well-ordering, 5.3 Recursive definitions and structural induction', source: 'Rosen', guidance: 'Family rule; focus: induction proofs', target: '10-15 problems per section' },
-      { id: 'M4-c', blockId: 'M4', title: '6.1 Basics of counting, 6.2 Pigeonhole principle, 6.3 Permutations and combinations, 6.4 Binomial coefficients and identities, 6.5 Generalized permutations and combinations', source: 'Rosen', guidance: 'Family rule; focus: counting with and without repetition, pigeonhole. 12 sections in 5 weeks is tight: mastery rule (+3 weeks max) if needed', target: '10-15 problems per section' },
+      { id: 'M4-c', blockId: 'M4', title: '6.1 Basics of counting, 6.2 Pigeonhole principle, 6.3 Permutations and combinations, 6.4 Binomial coefficients and identities, 6.5 Generalized permutations and combinations', source: 'Rosen', guidance: 'Family rule; focus: counting with and without repetition, pigeonhole. 12 sections in 6 weeks: about 2 per week', target: '10-15 problems per section' },
 
       { id: 'M5-a', blockId: 'M5', title: 'B&H 1 Probability and counting, 2 Conditional probability, 3 Random variables and their distributions, 4 Expectation (indicators, linearity)', source: 'B&H + Stat 110 lectures', guidance: 'Strategic practice + HW per chapter, then past exam questions timed', target: 'Exam questions >=70%' },
 
@@ -135,14 +144,21 @@
       { id: 'M10-c', blockId: 'M10', title: 'Rosen 10.1-10.8 Graphs (connectivity, Euler and Hamilton paths, planarity, colouring); 11.1 Introduction to trees', source: 'Rosen', guidance: 'Book for concepts, then GATE PYQs', target: 'GATE PYQ topics' },
       { id: 'M10-d', blockId: 'M10', title: 'Groups, monoids, semigroups', source: 'GATE Overflow material', guidance: 'PYQs topic-wise', target: 'GATE DM PYQ set >=70%' },
 
-      { id: 'M11-a', blockId: 'M11', title: '18.02SC Unit 2 Partial Derivatives; Unit 3 Part A double integrals', source: '18.02SC', guidance: 'Partial derivatives, gradient, Lagrange multipliers, double integrals only. Skip line/surface integrals', target: 'Problem sets done' },
-      { id: 'M11-b', blockId: 'M11', title: 'GATE engineering maths PYQs', source: 'GATE Overflow', guidance: 'Topic-wise, then timed set', target: 'PYQ set >=70%' },
+      { id: 'M11-a', blockId: 'M11', title: '18.02SC Unit 2 Partial Derivatives; Unit 3 Part A double integrals (weeks 1-2)', source: '18.02SC', guidance: 'Partial derivatives, gradient, Lagrange multipliers, double integrals only. Skip line/surface integrals', target: 'Problem sets done' },
+      { id: 'M11-b', blockId: 'M11', title: 'GATE engineering maths PYQs (weeks 3-4)', source: 'GATE Overflow', guidance: 'Topic-wise, then timed set', target: 'PYQ set >=70%' },
 
       { id: 'M12-a', blockId: 'M12', title: 'Brainstellar Easy then Medium and Probability albums', source: 'Brainstellar', guidance: 'Entry: M9 done and Stat 110 topics >=9/12', target: '20 unseen medium in 3 h >=60%' },
       { id: 'M12-b', blockId: 'M12', title: 'Mosteller, Fifty Challenging Problems in Probability', source: 'Mosteller', guidance: 'Unaided; if no copy, more Brainstellar', target: '30 problems unaided' },
 
-      { id: 'M13-a', blockId: 'M13', title: 'TOC for GATE (5 weeks)', source: 'Sipser or Linz', guidance: 'Book for concepts, then GATE PYQs', target: 'TOC PYQ set >=70%' },
-      { id: 'M13-b', blockId: 'M13', title: 'Zhou brain teaser and probability chapters (4 weeks)', source: 'Zhou (verify chapter titles in your edition)', guidance: 'Unseen problems, timed', target: '15 unseen problems >=60%' },
+      { id: 'M13-a', blockId: 'M13', title: 'TOC: regular languages, context-free languages, Turing machines and undecidability', source: 'Sipser or Linz', guidance: 'Book for concepts, then GATE PYQs', target: 'TOC PYQ set >=70%' },
+
+      { id: 'M14-a', blockId: 'M14', title: 'Zhou brain teaser and probability chapters (weeks 1-3)', source: 'Zhou (verify chapter titles in your edition)', guidance: 'Unseen problems, timed; entry: M12 exit test passed', target: '15 unseen problems >=60%' },
+      { id: 'M14-b', blockId: 'M14', title: 'Brainstellar hard; timed mental maths (weeks 4-5)', source: 'Brainstellar, Zetamac', guidance: 'Talk through each solution aloud as in an interview', target: 'Zetamac >=40' },
+
+      { id: 'M15-a', blockId: 'M15', title: 'Compilers: lexical analysis, parsing (LL, LR), syntax-directed translation, runtime environments, intermediate code, local optimisation, data flow', source: 'Aho et al.', guidance: 'Book for concepts, then GATE PYQs. Uses M13 (TOC)', target: 'Compilers PYQ set >=70%' },
+
+      { id: 'M16-a', blockId: 'M16', title: 'Revision: engineering maths, DM, TOC, compilers (weeks 1-4)', source: 'GATE Overflow; own error log', guidance: 'Mixed timed PYQ sets; redo every M-tagged problem', target: 'Mixed sets >=75%' },
+      { id: 'M16-b', blockId: 'M16', title: 'General Aptitude (15 marks) and weak topics (week 5)', source: 'GATE Overflow GA PYQs', guidance: 'Timed GA sections from past papers', target: 'GA >=11/15' },
 
       { id: 'P1-a', blockId: 'P1', title: 'learncpp ch 0-2, 4-8 (skim what C covers; std::string in ch 5), ch 12 References and Pointers, ch 16 std::vector, ch 17 std::array', source: 'learncpp (numbering as of 19 Dec 2026)', guidance: 'Code every example', target: 'Chapters read' },
       { id: 'P1-b', blockId: 'P1', title: 'CSES Introductory, first 10', source: 'CSES', guidance: 'List order; stuck rule', target: 'CSES total 10' },
@@ -159,23 +175,26 @@
       { id: 'P5-a', blockId: 'P5', title: 'CPH ch 11 Basics of graphs, 12 Graph traversal, 13 Shortest paths; ch 21 Number theory', source: 'CPH', guidance: 'Read, then CSES', target: 'Chapters read' },
       { id: 'P5-b', blockId: 'P5', title: 'CSES Graph Algorithms 10, CSES Mathematics 6; AtCoder ABC weekly', source: 'CSES, AtCoder', guidance: 'List order', target: 'CSES total >=60 (min path 68)' },
 
-      { id: 'P6-a', blockId: 'P6', title: 'CLRS selected: asymptotics, recurrences, sorting, heaps, DP, greedy, graph algorithms', source: 'CLRS (chapter numbers differ between 3rd and 4th ed; verify)', guidance: 'Book for concepts, then GATE PYQs', target: 'Topics covered' },
-      { id: 'P6-b', blockId: 'P6', title: 'CPH ch 14 Tree algorithms, 15 Spanning trees (union-find), 9.2-9.3 BIT and segment tree', source: 'CPH', guidance: 'Read, then CF Div 2 problems', target: 'Chapters read' },
-      { id: 'P6-c', blockId: 'P6', title: 'GATE PYQs: Programming and DS, Algorithms', source: 'GATE Overflow', guidance: 'Topic-wise, then timed set', target: 'PYQ set >=70%' },
+      { id: 'P6-a', blockId: 'P6', title: 'CLRS selected: asymptotics, recurrences, sorting, heaps, DP, greedy, graph algorithms (weeks 1-7)', source: 'CLRS (chapter numbers differ between 3rd and 4th ed; verify)', guidance: 'Book for concepts, then GATE PYQs', target: 'Topics covered' },
+      { id: 'P6-b', blockId: 'P6', title: 'GATE PYQs: Programming and DS, Algorithms (weeks 8-10)', source: 'GATE Overflow', guidance: 'Topic-wise, then timed set', target: 'PYQ set >=70%' },
+      { id: 'P6-c', blockId: 'P6', title: 'CPH ch 14 Tree algorithms, 15 Spanning trees (union-find), 9.2-9.3 BIT and segment tree (weeks 11-14)', source: 'CPH', guidance: 'Read, then CF Div 2 problems', target: 'Chapters read' },
 
-      { id: 'P7-a', blockId: 'P7', title: 'Digital logic', source: 'Morris Mano', guidance: 'Book, then GATE PYQs', target: 'DL PYQ set >=70%' },
-      { id: 'P7-b', blockId: 'P7', title: 'Computer organization', source: 'Hamacher or Patterson and Hennessy', guidance: 'Book, then GATE PYQs', target: 'COA PYQ set >=70%' },
+      { id: 'P7-a', blockId: 'P7', title: 'Project 1 MVP: C++ limit order book and matching engine', source: 'Own project; learncpp, cppreference', guidance: 'Single-threaded. Price-time priority; add/cancel/modify; unit tests; replay of a synthetic order stream; latency benchmark (median, p99); README with what you measured and optimised. Ship by the block end, not polish', target: 'Public repo with tests and benchmarks' },
 
-      { id: 'P8-a', blockId: 'P8', title: 'Operating systems', source: 'OSTEP', guidance: 'Book, then GATE OS PYQs', target: 'OS PYQs >=70%' },
-      { id: 'P8-b', blockId: 'P8', title: 'C++ threads and atomics basics', source: 'learncpp, cppreference', guidance: 'Small programs', target: 'Used in Project 1' },
-      { id: 'P8-c', blockId: 'P8', title: 'Project 1: C++ limit order book and matching engine', source: 'Own project', guidance: 'Price-time priority; add/cancel/modify; unit tests; replay of a synthetic order stream; latency benchmark (median, p99); write-up of what you optimised', target: 'Public repo with tests and benchmarks' },
+      { id: 'P8-a', blockId: 'P8', title: 'Digital logic: Boolean algebra, minimisation, combinational and sequential circuits, number representation', source: 'Morris Mano', guidance: 'Book, then GATE PYQs', target: 'DL PYQ set >=70%' },
 
-      { id: 'P9-a', blockId: 'P9', title: 'NeetCode 150 list + mock interviews', source: 'NeetCode', guidance: 'Pattern by pattern', target: '150 done; 6 mocks logged' },
+      { id: 'P9-a', blockId: 'P9', title: 'Computer organization: machine instructions, addressing, ALU, pipelining, memory hierarchy, cache, I/O', source: 'Hamacher or Patterson and Hennessy', guidance: 'Book, then GATE PYQs', target: 'COA PYQ set >=70%' },
 
-      { id: 'P10-a', blockId: 'P10', title: 'DBMS', source: 'Korth', guidance: 'Book, then GATE PYQs', target: 'PYQ set >=70%' },
-      { id: 'P10-b', blockId: 'P10', title: 'Computer networks', source: 'Kurose and Ross', guidance: 'Book, then GATE PYQs', target: 'PYQ set >=70%' },
-      { id: 'P10-c', blockId: 'P10', title: 'Compilers', source: 'Aho et al.', guidance: 'Book, then GATE PYQs', target: 'PYQ set >=70%' },
-      { id: 'P10-d', blockId: 'P10', title: 'Full-length GATE mocks', source: 'Paid mock series (only spend)', guidance: 'Weekly from Dec 2028', target: '10 full mocks' }
+      { id: 'P10-a', blockId: 'P10', title: 'Timed OA-style sets (CF Div 2 virtuals); missed NeetCode patterns; C++ questions (memory, STL internals, move semantics)', source: 'Codeforces, NeetCode, learncpp', guidance: 'Run alongside applications; see the 72 h rule in docs/06', target: '8 sets; 4 mocks logged' },
+
+      { id: 'P11-a', blockId: 'P11', title: 'Operating systems (weeks 1-5)', source: 'OSTEP', guidance: 'Book, then GATE OS PYQs', target: 'OS PYQs >=70%' },
+      { id: 'P11-b', blockId: 'P11', title: 'Project 1 v2: feed thread + matching thread over a lock-free SPSC queue; benchmark again (weeks 6-7)', source: 'cppreference (std::thread, std::atomic)', guidance: 'Uses the OS concurrency chapters just finished', target: 'v2 benchmark in the README' },
+
+      { id: 'P12-a', blockId: 'P12', title: 'DBMS (weeks 1-4)', source: 'Korth', guidance: 'Book, then GATE PYQs', target: 'PYQ set >=70%' },
+      { id: 'P12-b', blockId: 'P12', title: 'Computer networks (weeks 5-9)', source: 'Kurose and Ross', guidance: 'Book, then GATE PYQs', target: 'PYQ set >=70%' },
+
+      { id: 'P13-a', blockId: 'P13', title: 'Full-length GATE mocks, 2 per week, each reviewed the next day', source: 'Paid mock series (only spend)', guidance: 'Include the GA section every time', target: '8 full mocks' },
+      { id: 'P13-b', blockId: 'P13', title: 'CS subject revision from the mock error log', source: 'Own error log; GATE Overflow', guidance: 'Weakest 2 subjects each week', target: 'Last 3 mocks in the target band' }
     ],
 
     targets: [
@@ -248,7 +267,8 @@
       { trigger: 'Interview invite', rule: '1-2 week sprint; about 70% of study time on it' },
       { trigger: 'Probability weak', rule: 'No quant interview prep until Stat 110 topics score >=9/12' },
       { trigger: 'CF rating flat for 2 quarters', rule: 'Change the practice method first (problem band, upsolving, timing), not the hours' },
-      { trigger: 'College exams', rule: '2 weeks before: drop to Anki + mental maths only. Add the period in the app' },
+      { trigger: 'College exams', rule: 'Drills only (Anki + mental maths) from 1 week before mid-sems and 2 weeks before end-sems until the last paper. Replace the estimated window in the app with the real dates' },
+      { trigger: 'Checkpoint, 1 Sep 2028', rule: 'If any GATE 2029 conflict shows, or M16/P13 project past 2029-01-24: make GATE 2030 the main attempt and sit GATE 2029 as practice' },
       { trigger: 'Block fails its exit test', rule: 'Mastery rule: max +3 weeks, then advance and carry the topic as weak' },
       { trigger: 'Strong GATE rank vs average SWE offer', rule: 'M.Tech at IISc / top IIT is likely better' },
       { trigger: 'Elite quant offer', rule: 'Take it' }
@@ -287,7 +307,7 @@
     weekly: [
       { kind: 'college', hours: '~22', items: [{ item: 'Lane M', hours: '10-12' }, { item: 'Lane P (incl. 1-2 contests)', hours: '8-10' }, { item: 'Daily drills: Zetamac 10 min + Anki 15 min', hours: '~3' }, { item: 'Sunday review', hours: '1' }] },
       { kind: 'holiday', hours: '35-40', items: [{ item: 'Lane M', hours: '16-18' }, { item: 'Lane P (incl. 2 contests)', hours: '14-16' }, { item: 'Drills', hours: '~3' }, { item: 'Sunday review', hours: '1' }] },
-      { kind: 'exam', hours: '0-5', items: [{ item: 'Anki + mental maths only (starts 2 weeks before exams)', hours: '0-5' }] },
+      { kind: 'exam', hours: '0-5', items: [{ item: 'Anki + mental maths only (from 1 week before mid-sems, 2 weeks before end-sems)', hours: '0-5' }] },
       { kind: 'deload', hours: '~60% of normal', items: [{ item: 'No new material; retests and revision queue', hours: '' }, { item: 'Contests optional', hours: '' }] }
     ],
 
@@ -299,26 +319,27 @@
         { subject: 'Probability', name: 'Blitzstein and Hwang, Introduction to Probability + Harvard Stat 110', cost: 'Free', links: [{ label: 'probabilitybook.net', url: 'http://probabilitybook.net/' }, { label: 'stat110.net (unverified)', url: 'https://www.stat110.net/' }, { label: 'Stat 110 lectures', url: 'https://www.youtube.com/playlist?list=PL2SOU6wwxB0uwwH80KTQ6ht66KWxbzTIo' }], blocks: 'M5, M6, M9' },
         { subject: 'Multivariable (selective)', name: 'MIT 18.02SC Multivariable Calculus', cost: 'Free', links: [{ label: 'OCW 18.02SC', url: 'https://ocw.mit.edu/courses/18-02sc-multivariable-calculus-fall-2010/' }], blocks: 'M11' },
         { subject: 'Statistics', name: 'MIT 18.650 Statistics for Applications', cost: 'Free', links: [{ label: 'OCW 18.650', url: 'https://ocw.mit.edu/courses/18-650-statistics-for-applications-fall-2016/' }], blocks: 'Year 3' },
-        { subject: 'C++', name: 'learncpp.com (selected chapters) + cppreference', cost: 'Free', links: [{ label: 'learncpp.com', url: 'https://www.learncpp.com/' }, { label: 'cppreference (unverified)', url: 'https://en.cppreference.com/' }], blocks: 'P1, P8' },
+        { subject: 'C++', name: 'learncpp.com (selected chapters) + cppreference', cost: 'Free', links: [{ label: 'learncpp.com', url: 'https://www.learncpp.com/' }, { label: 'cppreference (unverified)', url: 'https://en.cppreference.com/' }], blocks: 'P1, P7, P11' },
         { subject: 'CP / DSA', name: 'Laaksonen, Competitive Programmer\'s Handbook (CPH)', cost: 'Free', links: [{ label: 'CPH PDF', url: 'https://cses.fi/book/book.pdf' }], blocks: 'P2-P6' },
         { subject: 'CP practice', name: 'CSES Problem Set, Codeforces, AtCoder ABC', cost: 'Free', links: [{ label: 'CSES', url: 'https://cses.fi/problemset/' }, { label: 'Codeforces', url: 'https://codeforces.com/' }, { label: 'AtCoder', url: 'https://atcoder.jp/' }], blocks: 'P1-P6, ongoing' },
         { subject: 'Contest calendar', name: 'clist.by', cost: 'Free', links: [{ label: 'clist.by', url: 'https://clist.by/' }], blocks: 'Sunday check' },
-        { subject: 'GATE PYQs', name: 'GATE Overflow', cost: 'Free', links: [{ label: 'gateoverflow.in (unverified)', url: 'https://gateoverflow.in/' }], blocks: 'M10, M11, M13, P6-P10' },
-        { subject: 'Quant puzzles', name: 'Brainstellar', cost: 'Free', links: [{ label: 'brainstellar.com', url: 'https://brainstellar.com/' }], blocks: 'M12' },
+        { subject: 'GATE PYQs', name: 'GATE Overflow', cost: 'Free', links: [{ label: 'gateoverflow.in (unverified)', url: 'https://gateoverflow.in/' }], blocks: 'M10, M11, M13, M15, M16, P6, P8, P9, P11-P13' },
+        { subject: 'Quant puzzles', name: 'Brainstellar', cost: 'Free', links: [{ label: 'brainstellar.com', url: 'https://brainstellar.com/' }], blocks: 'M12, M14' },
         { subject: 'Mental maths', name: 'Zetamac', cost: 'Free', links: [{ label: 'arithmetic.zetamac.com', url: 'https://arithmetic.zetamac.com/' }], blocks: 'Daily' },
         { subject: 'Flashcards', name: 'Anki', cost: 'Free (desktop, Android)', links: [{ label: 'apps.ankiweb.net', url: 'https://apps.ankiweb.net/' }], blocks: 'Daily' },
-        { subject: 'Interview DSA', name: 'NeetCode 150 list', cost: 'Free', links: [{ label: 'neetcode.io/practice', url: 'https://neetcode.io/practice' }], blocks: 'P9' },
+        { subject: 'Interview DSA', name: 'NeetCode 150 list', cost: 'Free', links: [{ label: 'neetcode.io/practice', url: 'https://neetcode.io/practice' }], blocks: 'P10' },
         { subject: 'ML', name: 'ISLP, An Introduction to Statistical Learning with Python', cost: 'Free', links: [{ label: 'statlearning.com', url: 'https://www.statlearning.com/' }], blocks: 'Year 2-3' }
       ],
       gate: [
         { subject: 'Algorithms', name: 'CLRS, Introduction to Algorithms', links: [], blocks: 'P6' },
-        { subject: 'Digital logic', name: 'Morris Mano, Digital Design', links: [], blocks: 'P7' },
-        { subject: 'Computer organization', name: 'Hamacher, Computer Organization, or Patterson and Hennessy, Computer Organization and Design', links: [], blocks: 'P7' },
-        { subject: 'Operating systems', name: 'OSTEP, Operating Systems: Three Easy Pieces', links: [{ label: 'OSTEP', url: 'https://pages.cs.wisc.edu/~remzi/OSTEP/' }], blocks: 'P8' },
-        { subject: 'DBMS', name: 'Korth, Database System Concepts', links: [], blocks: 'P10' },
-        { subject: 'Networks', name: 'Kurose and Ross, Computer Networking: A Top-Down Approach', links: [], blocks: 'P10' },
+        { subject: 'Digital logic', name: 'Morris Mano, Digital Design', links: [], blocks: 'P8' },
+        { subject: 'Computer organization', name: 'Hamacher, Computer Organization, or Patterson and Hennessy, Computer Organization and Design', links: [], blocks: 'P9' },
+        { subject: 'Operating systems', name: 'OSTEP, Operating Systems: Three Easy Pieces', links: [{ label: 'OSTEP', url: 'https://pages.cs.wisc.edu/~remzi/OSTEP/' }], blocks: 'P11' },
+        { subject: 'DBMS', name: 'Korth, Database System Concepts', links: [], blocks: 'P12' },
+        { subject: 'Networks', name: 'Kurose and Ross, Computer Networking: A Top-Down Approach', links: [], blocks: 'P12' },
         { subject: 'TOC', name: 'Sipser, Introduction to the Theory of Computation, or Linz', links: [], blocks: 'M13' },
-        { subject: 'Compilers', name: 'Aho et al., Compilers', links: [], blocks: 'P10' },
+        { subject: 'Compilers', name: 'Aho et al., Compilers', links: [], blocks: 'M15' },
+        { subject: 'General Aptitude', name: 'GATE Overflow GA past-paper sections', links: [], blocks: 'Sundays from Sep 2028, M16' },
         { subject: 'Lectures', name: 'NPTEL (optional, per subject)', links: [], blocks: 'any' }
       ],
       optional: [
@@ -326,17 +347,43 @@
         { name: '3Blue1Brown, Essence of Linear Algebra', use: 'Intuition before M7', links: [{ label: '3b1b linear algebra', url: 'https://www.3blue1brown.com/topics/linear-algebra' }] },
         { name: 'Strang, Calculus (free textbook)', use: 'Second explanation for 18.01SC', links: [{ label: 'OCW RES.18-001', url: 'https://ocw.mit.edu/courses/res-18-001-calculus-fall-2023/' }] },
         { name: 'Mosteller, Fifty Challenging Problems in Probability', use: 'M12; if no copy, more Brainstellar', links: [] },
-        { name: 'Xinfeng Zhou, A Practical Guide to Quantitative Finance Interviews', use: 'M13, year 3', links: [] },
+        { name: 'Xinfeng Zhou, A Practical Guide to Quantitative Finance Interviews', use: 'M14, year 3', links: [] },
         { name: 'Harris, Trading and Exchanges', use: 'Microstructure, year 3', links: [] },
         { name: 'CodeChef', use: 'Extra contests', links: [{ label: 'codechef.com', url: 'https://www.codechef.com/' }] }
       ],
-      spending: 'Only recommended spend: one paid GATE full-length mock series in 2028-29 (P10). Everything else is free, owned, or from the library.'
+      spending: 'Only recommended spend: one paid GATE full-length mock series in 2028-29 (P13). Everything else is free, owned, or from the library.'
     },
+
+    // docs/07 college-week example. Planner suggestions follow it.
+    collegeDays: [
+      { day: 'Mon', M: '2 h', P: '' },
+      { day: 'Tue', M: '', P: '2 h' },
+      { day: 'Wed', M: '2 h', P: '' },
+      { day: 'Thu', M: '', P: '1.5 h' },
+      { day: 'Fri', M: '2 h', P: '' },
+      { day: 'Sat', M: '2 h', P: '2.5 h (contest + upsolve)' },
+      { day: 'Sun', M: '2 h', P: '2 h + 1 h review' }
+    ],
+    // Weekly GATE General Aptitude set on Sundays from this date until GATE29.
+    gaFrom: '2028-09-03',
+
+    // Block weeks assume this many hours in a college week (pace 1).
+    planHoursPerWeek: 22,
 
     settings: {
       planStart: '2026-12-21',
       capacity: { college: 22, holiday: 38, exam: 3 },
-      busyPeriods: []
+      // Estimated college exam windows (docs/01). Replace with real dates.
+      busyPeriods: [
+        { start: '2027-03-08', end: '2027-03-17', label: 'Estimate: sem 2 mid-sems', estimate: true },
+        { start: '2027-05-10', end: '2027-06-02', label: 'Estimate: sem 2 end-sems', estimate: true },
+        { start: '2027-09-27', end: '2027-10-06', label: 'Estimate: sem 3 mid-sems', estimate: true },
+        { start: '2027-11-29', end: '2027-12-22', label: 'Estimate: sem 3 end-sems', estimate: true },
+        { start: '2028-03-06', end: '2028-03-15', label: 'Estimate: sem 4 mid-sems', estimate: true },
+        { start: '2028-05-08', end: '2028-05-31', label: 'Estimate: sem 4 end-sems', estimate: true },
+        { start: '2028-09-25', end: '2028-10-04', label: 'Estimate: sem 5 mid-sems', estimate: true },
+        { start: '2028-11-27', end: '2028-12-20', label: 'Estimate: sem 5 end-sems', estimate: true }
+      ]
     }
   };
 

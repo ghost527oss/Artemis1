@@ -37,7 +37,7 @@ Block ids and dates: [01-roadmap-timeline.md](01-roadmap-timeline.md).
 
 | Rank | Route | Odds | Control | What it needs |
 |---|---|---|---|---|
-| A | GATE (Feb 2029) -> IISc/IIT M.Tech -> campus quant placement | Best | High | GATE rank in the top few hundred; placement outcomes not verified, check each institute's report |
+| A | GATE (Feb 2029; Feb 2030 if the Sep 2028 checkpoint says so) -> IISc/IIT M.Tech -> campus quant placement | Best | High | GATE rank in the top few hundred; placement outcomes not verified, check each institute's report |
 | B | Strong CP + C++ systems project -> off-campus quant dev/SWE intern at an Indian HFT or [Optiver Mumbai](https://www.optiver.com/join-us/locations/mumbai/) | Medium-low | Medium | CF 1800+ or ICPC regional result, Project 1, fast applications ([Quadeye](https://builtin.com/job/intern-quant-strategist-2028-batch/10816278), [Tower](https://tower-research.com/internships/)) |
 | C | SWE at a strong company -> lateral move to quant dev after 1-3 years | Medium | Medium | Same CP/DSA base; evidence is anecdotal |
 | D | Off-campus quant trader intern | Low | Low | Probability depth, mental maths, Prosperity/QuantFest ranks; applying is cheap |
@@ -48,7 +48,7 @@ Run A as the base plan. B and D are parallel bets that reuse the same work.
 ## What a recruiter can check without knowing your college (in order)
 
 1. Competition ranks: Codeforces rating, ICPC regional, IICPC CodeFest/QuantFest, IMC Prosperity.
-2. One deep C++ performance project with tests and latency benchmarks (P8, Project 1).
+2. One deep C++ performance project with tests and latency benchmarks (Project 1: MVP in P7, v2 in P11).
 3. A referral (contest communities, open source, alumni of programs you attend).
 4. CGPA. Used as a filter; many programs state cutoffs (often 8.0 or higher). Keep it high.
 

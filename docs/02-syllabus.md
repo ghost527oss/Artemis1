@@ -20,7 +20,7 @@ Subject -> block -> sections. Block dates and exit tests: [01-roadmap-timeline.m
 | M4 | 2.1 Sets, 2.2 Set operations, 2.3 Functions, 2.4 Sequences and summations; 5.1 Mathematical induction, 5.2 Strong induction and well-ordering, 5.3 Recursive definitions and structural induction; 6.1 Basics of counting, 6.2 Pigeonhole principle, 6.3 Permutations and combinations, 6.4 Binomial coefficients and identities, 6.5 Generalized permutations and combinations | Induction proofs, sum formulas, counting with and without repetition, pigeonhole |
 | M10 | 8.1 Applications of recurrence relations, 8.2 Solving linear recurrence relations, generating functions (8.4 in 7th and 8th ed; verify in your edition); 9.1 Relations and their properties, 9.5 Equivalence relations, 9.6 Partial orderings (incl. lattices); 10.1-10.8 Graphs (connectivity, Euler and Hamilton paths, planarity, colouring); 11.1 Introduction to trees; groups, monoids, semigroups from GATE Overflow material | GATE PYQ topics |
 
-M4 is 12 sections in 5 weeks: tight. Use the mastery rule (+3 weeks max) if needed.
+M4 is 12 sections in 6 weeks: about 2 per week.
 
 ## Calculus (from scratch)
 
@@ -32,8 +32,8 @@ Prerequisite: high-school algebra and trigonometry (18.01SC states this). In wee
 | M2 | Unit 2 Applications of Differentiation | A Approximation and curve sketching; B Optimization, related rates, Newton's method; C Mean value theorem, antiderivatives, differential equations; Exam 2 |
 | M3 | Unit 3 The Definite Integral and its Applications | A Definite integral and first fundamental theorem; B Second fundamental theorem, areas, volumes; C Average value, probability, numerical integration; Exam 3 |
 | M3 | Unit 4 Techniques of Integration | A Trig powers, trig substitution, completing the square; B Partial fractions, integration by parts, arc length, surface area; C Parametric equations and polar coordinates; Exam 4 |
-| M6 | Unit 5 Exploring the Infinite | A L'Hospital's rule and improper integrals; B Taylor series; final exam (3 h) |
-| M11 | 18.02SC Unit 2 Partial Derivatives; Unit 3 Part A double integrals | Partial derivatives, gradient, Lagrange multipliers, double integrals only. Skip line/surface integrals. |
+| M6 (first 2 wk) | Unit 5 Exploring the Infinite | A L'Hospital's rule and improper integrals; B Taylor series; final exam (3 h) |
+| M11 (first 2 wk) | 18.02SC Unit 2 Partial Derivatives; Unit 3 Part A double integrals | Partial derivatives, gradient, Lagrange multipliers, double integrals only. Skip line/surface integrals. Then 2 wk of GATE engineering maths PYQs. |
 
 Note: B&H ch 7 (continuous joint distributions, in M6) uses double integrals before M11. Learn just enough from 18.02SC Unit 3 Part A when you reach it, or do the discrete parts of ch 7 first and revisit the continuous parts after M11.
 
@@ -54,7 +54,8 @@ Watch 3Blue1Brown "Essence of Linear Algebra" in week 1 of M7 if vectors feel ab
 | M6 | B&H + Stat 110 | 5 Continuous random variables, 6 Moments, 7 Joint distributions |
 | M9 | B&H + Stat 110 | 8 Transformations, 9 Conditional expectation, 10 Inequalities and limit theorems |
 | M12 | Brainstellar, Mosteller | Brainstellar Easy then Medium and Probability albums; Mosteller, 30 problems unaided |
-| M13 (last 4 wk) | Zhou | Brain teaser and probability chapters (verify chapter titles in your edition) |
+| M14 (wk 1-3) | Zhou | Brain teaser and probability chapters (verify chapter titles in your edition). Entry: M12 exit test passed |
+| M14 (wk 4-5) | Brainstellar, Zetamac | Hard problems, solved aloud as in an interview; timed mental maths to >=40 |
 | Year 3 | MIT 18.650 | Estimation, hypothesis tests, regression |
 | Year 2-3 | ISLP | Linear regression, classification, resampling, regularisation chapters |
 
@@ -67,13 +68,27 @@ Watch 3Blue1Brown "Essence of Linear Algebra" in week 1 of M7 if vectors feel ab
 | P3 | CPH ch 5 Complete search, 6 Greedy, 3.3 Binary search, 8.1 Two pointers, 9.1 Static array queries (prefix sums) | CSES Sorting and Searching to ~20; CF weekly |
 | P4 | CPH 5.3 Backtracking (revisit), ch 7 Dynamic programming | CSES Dynamic Programming, 8 |
 | P5 | CPH ch 11 Basics of graphs, 12 Graph traversal, 13 Shortest paths; ch 21 Number theory | CSES Graph Algorithms 10, CSES Mathematics 6; AtCoder ABC weekly |
-| P6 | CLRS selected: asymptotics, recurrences, sorting, heaps, DP, greedy, graph algorithms (chapter numbers differ between 3rd and 4th ed; verify); CPH ch 14 Tree algorithms, 15 Spanning trees (union-find), 9.2-9.3 BIT and segment tree | GATE PYQs: Programming and DS, Algorithms; CF Div 2 |
-| P7 | Morris Mano (digital logic); Hamacher or Patterson and Hennessy (COA) | GATE PYQs |
-| P8 | OSTEP; learncpp/cppreference for threads and atomics | GATE OS PYQs; Project 1 |
-| P9 | NeetCode 150 list | 150 problems; mocks |
-| P10 | Korth (DBMS), Kurose and Ross (networks), Aho (compilers) | GATE PYQs; full mocks |
+| P6 | Wk 1-7: CLRS selected: asymptotics, recurrences, sorting, heaps, DP, greedy, graph algorithms (chapter numbers differ between 3rd and 4th ed; verify). Wk 11-14: CPH ch 14 Tree algorithms, 15 Spanning trees (union-find), 9.2-9.3 BIT and segment tree | Wk 8-10: GATE PYQs, Programming and DS, Algorithms. Wk 11-14: CF Div 2 |
+| P7 | learncpp/cppreference as needed | Project 1 MVP (scope below) |
+| P8 | Morris Mano (digital logic) | GATE PYQs |
+| P9 | Hamacher or Patterson and Hennessy (COA) | GATE PYQs |
+| P10 | NeetCode 150 (only patterns you miss); learncpp for C++ questions | 8 timed OA-style sets (CF Div 2 virtuals); 4 mock interviews |
+| P11 | Wk 1-5: OSTEP. Wk 6-7: cppreference std::thread, std::atomic | GATE OS PYQs; Project 1 v2 |
+| P12 | Wk 1-4: Korth (DBMS). Wk 5-9: Kurose and Ross (networks) | GATE PYQs |
+| P13 | Own error log | 8 full mocks (2 per week), each reviewed the next day |
 
-Project 1 scope (P8): C++ limit order book and matching engine; price-time priority; add/cancel/modify; unit tests; replay of a synthetic order stream; latency benchmark (median and p99) with a short write-up of what you optimised.
+Project 1 MVP scope (P7, 6 weeks, single-threaded): C++ limit order book and matching engine; price-time priority; add/cancel/modify; unit tests; replay of a synthetic order stream; latency benchmark (median and p99); README with what you measured and optimised. Ship at the block end even if rough: it must be public before HFT28 postings open.
+
+Project 1 v2 (last 2 weeks of P11, after OS concurrency): feed thread and matching thread over a lock-free single-producer single-consumer queue; benchmark again and add the numbers to the README.
+
+## Other GATE subjects
+
+| Block | Subject | Topics |
+|---|---|---|
+| M13 | TOC (Sipser or Linz) | Regular languages, context-free languages, Turing machines, undecidability |
+| M15 | Compilers (Aho et al.) | Lexical analysis, parsing (LL, LR), syntax-directed translation, runtime environments, intermediate code, local optimisation, data flow |
+| M16 | Revision | Wk 1-4: mixed timed PYQ sets in engineering maths, DM, TOC, compilers. Wk 5: General Aptitude and weak topics |
+| Sundays from 3 Sep 2028, M16, P13 | General Aptitude (15 marks) | One timed GA section from a past paper per week (45 min); GA in every full mock. Target >=11/15 |
 
 ## Target counts
 
@@ -96,5 +111,6 @@ Other milestone numbers: [06-milestones-reviews-decisions.md](06-milestones-revi
 | Probability | Stat 110 past exam questions, timed | >=70% (M5), >=65% (M6, M9) |
 | CP | Unseen problems at block level, timed | As listed in 01 |
 | GATE subject | PYQ set, timed, unseen years | >=70% |
+| GATE revision (M16) | Mixed PYQ sets, timed | >=75% |
 
 Fail: follow the mastery rule in [05-study-method.md](05-study-method.md).

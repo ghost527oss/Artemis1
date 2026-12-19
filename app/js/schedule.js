@@ -18,17 +18,25 @@
  *   weekStart(iso) -> iso                  Monday of that week (weeks are Mon-Sun)
  *   mergePeriods(periods) -> [{start,end}] sorted, overlapping/adjacent merged
  *
- *   computeLaneSchedule(blocks, planStart, busyPeriods, actualEnds) -> [entry]
+ *   computeLaneSchedule(blocks, planStart, busyPeriods, actualEnds, opts) -> [entry]
  *     blocks: one lane, in order: {id, lane, weeks, notBefore?, dependsDeadline?}
  *     busyPeriods: [{start, end, label?}] (exams, illness, travel)
  *     actualEnds: optional {blockId: iso} for finished blocks; overrides projectedEnd
+ *     opts: optional {today: iso, pace: number}
+ *       today: an unfinished block that started on or before today and whose
+ *         projected end is before today is extended to end today (lateDays > 0),
+ *         so later blocks and deadlineConflicts reflect falling behind.
+ *       pace: capacity / plan hours (1 = plan pace). Projected block length is
+ *         round(weeks * 7 / pace) free days; clamped to 0.25-4. Planned dates
+ *         always use pace 1.
  *     entry: {id, lane, weeks, notBefore, dependsDeadline,
  *             plannedStart, plannedEnd, projectedStart, projectedEnd,
- *             busyDays, shiftDays}
- *   computeSchedule(blocks, planStart, busyPeriods, actualEnds) -> [entry]
+ *             busyDays, shiftDays, lateDays}
+ *   computeSchedule(blocks, planStart, busyPeriods, actualEnds, opts) -> [entry]
  *     all lanes; each lane chained independently, input order kept.
  *
  *   blockStatus(entry, today, done) -> 'done' | 'upcoming' | 'current' | 'overdue'
+ *     ('overdue' also when entry.lateDays > 0)
  *   daysLeft(entry, today) -> projectedEnd - today (negative when past)
  *   deadlineConflicts(schedule, deadlines) -> [{blockId, deadlineId, projectedEnd,
  *                                               deadlineDate, daysLate}]
@@ -167,15 +175,24 @@
     return end;
   }
 
-  function computeLaneSchedule(blocks, planStart, busyPeriods, actualEnds) {
+  function paceOf(opts) {
+    var p = opts && Number(opts.pace);
+    if (!isFinite(p) || p <= 0) return 1;
+    return Math.min(4, Math.max(0.25, p));
+  }
+
+  function computeLaneSchedule(blocks, planStart, busyPeriods, actualEnds, opts) {
     var merged = mergeToDays(busyPeriods);
     var ends = actualEnds || {};
+    var pace = paceOf(opts);
+    var today = opts && isISO(opts.today) ? parseISO(opts.today) : null;
     var out = [];
     var prevPlanned = null, prevProjected = null;
     var first = parseISO(planStart);
 
     (blocks || []).forEach(function (b) {
       var len = (b.weeks || 0) * 7;
+      var need = Math.round(len / pace);
       var anchor = b.notBefore ? parseISO(b.notBefore) : null;
 
       var ps = prevPlanned === null ? first : prevPlanned + 1;
@@ -186,8 +203,15 @@
       if (anchor !== null && anchor > js) js = anchor;
       var hit = busyAt(merged, js);
       if (hit) js = hit[1] + 1;
-      var je = len > 0 ? workEnd(merged, js, len) : js - 1;
-      if (ends[b.id] && isISO(ends[b.id])) je = parseISO(ends[b.id]);
+      var je = need > 0 ? workEnd(merged, js, need) : js - 1;
+      var lateDays = 0;
+      if (ends[b.id] && isISO(ends[b.id])) {
+        je = parseISO(ends[b.id]);
+      } else if (today !== null && js <= today && je < today) {
+        // Started, not ticked done, past its end: it cannot end before today.
+        lateDays = today - je;
+        je = today;
+      }
 
       out.push({
         id: b.id,
@@ -200,7 +224,8 @@
         projectedStart: toISO(js),
         projectedEnd: toISO(je),
         busyDays: busyBetween(merged, js, je),
-        shiftDays: je - pe
+        shiftDays: je - pe,
+        lateDays: lateDays
       });
       prevPlanned = pe;
       prevProjected = je;
@@ -208,7 +233,7 @@
     return out;
   }
 
-  function computeSchedule(blocks, planStart, busyPeriods, actualEnds) {
+  function computeSchedule(blocks, planStart, busyPeriods, actualEnds, opts) {
     var lanes = [], byLane = {};
     (blocks || []).forEach(function (b) {
       if (!byLane[b.lane]) { byLane[b.lane] = []; lanes.push(b.lane); }
@@ -216,7 +241,7 @@
     });
     var byId = {};
     lanes.forEach(function (l) {
-      computeLaneSchedule(byLane[l], planStart, busyPeriods, actualEnds).forEach(function (e) {
+      computeLaneSchedule(byLane[l], planStart, busyPeriods, actualEnds, opts).forEach(function (e) {
         byId[e.id] = e;
       });
     });
@@ -226,7 +251,7 @@
   function blockStatus(entry, today, done) {
     if (done) return 'done';
     if (today < entry.projectedStart) return 'upcoming';
-    if (today > entry.projectedEnd) return 'overdue';
+    if (today > entry.projectedEnd || entry.lateDays > 0) return 'overdue';
     return 'current';
   }
 

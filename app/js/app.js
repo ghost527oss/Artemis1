@@ -124,8 +124,20 @@
 
   // ---------- derived data ----------
 
-  function schedule() {
-    return S.computeSchedule(D.blocks, state.settings.planStart, state.settings.busyPeriods, state.blocksDone);
+  // College-week hours relative to the hours the block weeks assume.
+  function pace() {
+    var p = num(state.settings.capacity.college, D.planHoursPerWeek) / D.planHoursPerWeek;
+    return Math.min(4, Math.max(0.25, p)); // same clamp as schedule.js
+  }
+
+  function schedule(today) {
+    return S.computeSchedule(D.blocks, state.settings.planStart, state.settings.busyPeriods, state.blocksDone,
+      { today: today, pace: pace() });
+  }
+
+  function statusCell(e, today) {
+    var st = statusOf(e, today);
+    return [flag(st.toUpperCase()), e.lateDays > 0 ? ' ' + e.lateDays + ' d late' : ''];
   }
 
   var blockById = {};
@@ -203,14 +215,20 @@
   // ---------- views ----------
 
   function viewDashboard(today) {
-    var sched = schedule();
+    var sched = schedule(today);
     var out = [el('h2', { text: 'Dashboard' }), el('p', null, ['Today: ', el('b', { text: today }), '. Plan start: ' + state.settings.planStart + '.'])];
 
+    var estimates = state.settings.busyPeriods.filter(function (p) { return p.estimate; }).length;
     if (!state.settings.busyPeriods.length) {
       out.push(el('div', { className: 'alert' }, [
         'No exam or busy periods set. Add your semester exam dates in ',
         el('a', { href: '#settings', text: 'Settings' }),
         ' so projected dates are realistic.'
+      ]));
+    } else if (estimates) {
+      out.push(el('div', { className: 'alert' }, [
+        estimates + ' exam period(s) are estimates. Replace them with your college timetable in ',
+        el('a', { href: '#settings', text: 'Settings' }), '.'
       ]));
     }
 
@@ -218,9 +236,8 @@
     out.push(table(['Lane', 'Block', 'Projected', 'Days left', 'Status'], D.lanes.map(function (l) {
       var e = currentEntry(sched, l.id, today);
       if (!e) return [l.title, 'All blocks done', '', '', ''];
-      var st = statusOf(e, today);
       return [l.title, e.id + ': ' + blockById[e.id].title, e.projectedStart + ' to ' + e.projectedEnd,
-        String(S.daysLeft(e, today)), flag(st.toUpperCase())];
+        String(S.daysLeft(e, today)), statusCell(e, today)];
     })));
 
     var conflicts = S.deadlineConflicts(sched, deadlines());
@@ -257,21 +274,20 @@
   }
 
   function viewTimeline(today) {
-    var sched = schedule();
+    var sched = schedule(today);
     var out = [el('h2', { text: 'Timeline' }),
-      el('p', { className: 'muted', text: 'Planned = no busy periods. Projected = after busy periods and actual block ends. Deadlines never move.' })];
+      el('p', { className: 'muted', text: 'Planned = no exam periods, 22 h weeks. Projected = your exam periods (estimates until replaced), pace from college-week hours, done ticks, and unfinished blocks extended to today. Deadlines never move.' })];
     D.lanes.forEach(function (l) {
       var list = sched.filter(function (e) { return e.lane === l.id; });
       out.push(el('h3', { text: 'Lane ' + l.id + ': ' + l.title }));
       out.push(table(['Block', 'Title', 'Weeks', 'Planned', 'Projected', 'Shift', 'Status', 'Done'], list.map(function (e) {
-        var st = statusOf(e, today);
         var box = el('input', { type: 'checkbox', checked: !!state.blocksDone[e.id], 'aria-label': 'Done ' + e.id, onchange: function (ev) {
           if (ev.target.checked) state.blocksDone[e.id] = today; else delete state.blocksDone[e.id];
           commit();
         } });
         return [e.id, blockById[e.id].title, String(e.weeks), e.plannedStart + ' to ' + e.plannedEnd,
           e.projectedStart + ' to ' + e.projectedEnd, (e.shiftDays > 0 ? '+' : '') + e.shiftDays + ' d',
-          flag(st.toUpperCase()), [box, state.blocksDone[e.id] ? ' ' + state.blocksDone[e.id] : '']];
+          statusCell(e, today), [box, state.blocksDone[e.id] ? ' ' + state.blocksDone[e.id] : '']];
       }), function (i) { var st = statusOf(list[i], today); return st === 'current' || st === 'overdue' ? 'current' : ''; }));
     });
 
@@ -288,7 +304,7 @@
       return [d.date || 'recurring', d.title, d.kind, flag('FIXED')];
     })));
 
-    out.push(el('h3', { text: 'Years 3-4 outline (not scheduled)' }));
+    out.push(el('h3', { text: 'After the scheduled blocks (outline, not scheduled)' }));
     out.push(table(['Period', 'Lane M', 'Lane P', 'Notes'], D.outline.map(function (o) {
       return [o.period, o.laneM, o.laneP, o.notes];
     })));
@@ -296,7 +312,7 @@
   }
 
   function viewSyllabus(today) {
-    var sched = schedule();
+    var sched = schedule(today);
     var out = [el('h2', { text: 'Syllabus' }),
       el('p', { className: 'muted', text: 'Mastery is scored /12 with the rubric in docs/05. 10+ advance, 8-9 advance and revise, below 8 stay.' })];
     D.lanes.forEach(function (l) {
@@ -335,7 +351,7 @@
   }
 
   function viewPlanner(today) {
-    var sched = schedule();
+    var sched = schedule(today);
     var mon = S.addDays(S.weekStart(today), 7 * weekOffset);
     var out = [el('h2', { text: 'Planner: week of ' + mon }),
       el('div', { className: 'row' }, [
@@ -343,8 +359,9 @@
         el('button', { type: 'button', text: 'This week', onclick: function () { weekOffset = 0; render(); } }),
         el('button', { type: 'button', text: 'Next week', onclick: function () { weekOffset++; render(); } })
       ]),
-      el('p', { className: 'muted', text: 'Capacity: college week ' + state.settings.capacity.college + ' h, holiday ' +
-        state.settings.capacity.holiday + ' h, exam ' + state.settings.capacity.exam + ' h.' })];
+      el('p', { className: 'muted', text: 'College week ' + state.settings.capacity.college + ' h (pace ' + round1(pace()) +
+        ' of the 22 h plan; sets projected block lengths). Holiday ' + state.settings.capacity.holiday + ' h, exam ' +
+        state.settings.capacity.exam + ' h: shown only. Day pattern from docs/07.' })];
 
     var targets = [];
     D.lanes.forEach(function (l) {
@@ -366,17 +383,25 @@
   function dayCard(sched, day, i, today) {
     var busy = busyOn(day);
     var sugg = [];
+    var pattern = D.collegeDays[i];
     if (busy) sugg.push({ key: 'busy', text: 'Busy: ' + (busy.label || 'exam/busy') + '. Drills only.' });
-    else if (i < 6) {
+    else {
       D.lanes.forEach(function (l) {
+        var hours = pattern[l.id];
         var e = entryOn(sched, l.id, day);
-        if (!e) return;
+        if (!hours || !e) return;
         var it = nextItems(e.id, 1)[0];
-        sugg.push({ key: l.id, text: l.id + ': ' + e.id + (it ? ' - ' + it.title : ' - exit test / review') });
+        sugg.push({ key: l.id, text: l.id + ' ' + hours + ': ' + e.id + (it ? ' - ' + it.title : ' - exit test / review') });
       });
     }
     sugg.push({ key: 'drills', text: 'Drills: Zetamac 10 min + Anki 15 min' });
-    if (i === 6) sugg.push({ key: 'review', text: 'Sunday review (1 h): totals, re-solves, next week' });
+    if (i === 6) {
+      sugg.push({ key: 'review', text: 'Sunday review (1 h): totals, re-solves, next week' });
+      var gate = deadlines().filter(function (d) { return d.id === 'GATE29'; })[0];
+      if (!busy && day >= D.gaFrom && gate && day < gate.date) {
+        sugg.push({ key: 'ga', text: 'GATE General Aptitude: one timed past-paper section (45 min)' });
+      }
+    }
 
     var checks = state.planner.checks;
     var tasks = state.planner.tasks[day] || [];
@@ -732,8 +757,14 @@
       st.planStart = planStart.value;
       Object.keys(cap).forEach(function (k) { st.capacity[k] = num(cap[k].value, st.capacity[k]); });
       commit('Settings saved.');
-    } }, [field('Plan start', planStart), field('College week h', cap.college), field('Holiday week h', cap.holiday),
-      field('Exam week h', cap.exam), el('button', { type: 'submit', text: 'Save' })]);
+    } }, [field('Plan start', planStart), field('College week h (sets pace)', cap.college), field('Holiday week h (shown only)', cap.holiday),
+      field('Exam week h (shown only)', cap.exam), el('button', { type: 'submit', text: 'Save' })]);
+    var capNote = el('p', { className: 'muted', text: 'Block lengths assume ' + D.planHoursPerWeek + ' h college weeks. A lower value stretches every projected block (18 h: x' +
+      round1(D.planHoursPerWeek / 18) + '). Holiday weeks do not shorten blocks automatically: finish early and tick the block done.' });
+
+    var missing = D.settings.busyPeriods.filter(function (d) {
+      return !st.busyPeriods.some(function (p) { return p.start === d.start && p.end === d.end; });
+    });
 
     var bs = el('input', { type: 'date', required: true });
     var be = el('input', { type: 'date', required: true });
@@ -760,16 +791,21 @@
       reader.readAsText(fl);
     } });
 
-    return [el('h2', { text: 'Settings' }), general,
+    return [el('h2', { text: 'Settings' }), general, capNote,
       el('h3', { text: 'Exam and busy periods' }),
-      el('p', { className: 'muted', text: 'Days inside these periods are not counted as study days. Blocks after them move later; deadlines do not.' }),
+      el('p', { className: 'muted', text: 'Days inside these periods are not counted as study days. Blocks after them move later; deadlines do not. [ESTIMATE] rows are guesses (docs/01): remove each one and add the real dates when your timetable is out.' }),
       st.busyPeriods.length ? table(['Start', 'End', 'Label', ''], st.busyPeriods.map(function (p) {
-        return [p.start, p.end, String(p.label || ''), el('button', { type: 'button', text: 'Remove', onclick: function () {
+        return [p.start, p.end, [String(p.label || ''), p.estimate ? [' ', flag('ESTIMATE')] : ''], el('button', { type: 'button', text: 'Remove', onclick: function () {
           st.busyPeriods = st.busyPeriods.filter(function (x) { return x !== p; });
           commit('Busy period removed.');
         } })];
       })) : empty('None yet.'),
       busyForm,
+      missing.length ? el('button', { type: 'button', text: 'Add ' + missing.length + ' missing estimated exam window(s)', onclick: function () {
+        missing.forEach(function (d) { st.busyPeriods.push({ start: d.start, end: d.end, label: d.label, estimate: true }); });
+        st.busyPeriods.sort(function (a, b) { return a.start < b.start ? -1 : 1; });
+        commit('Estimated exam windows added.');
+      } }) : '',
       el('h3', { text: 'Backup' }),
       el('p', { className: 'muted', text: 'Data lives only in this browser (localStorage). Export a backup every week.' }),
       el('div', { className: 'row' }, [

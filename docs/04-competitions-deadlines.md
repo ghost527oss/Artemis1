@@ -27,4 +27,4 @@
 | MTECH30 | M.Tech admissions and counselling | No source checked | ~Mar-Jun 2030 | 2030-03-15 | Track IISc/IIT admission portals from Jan 2030 | none |
 | STEP | Google STEP | No summer 2027 posting as of 2 Nov 2026 | Unknown | 2027-10-01 | Watch only | [Extern](https://www.extern.com/post/google-step-program-guide) |
 
-GATE CS paper split: 15 marks General Aptitude, 13 engineering maths, 72 core CS (verify in each year's brochure).
+GATE CS paper split: 15 marks General Aptitude, 13 engineering maths, 72 core CS (verify in each year's brochure). GA practice: [02-syllabus.md](02-syllabus.md), "Other GATE subjects".
