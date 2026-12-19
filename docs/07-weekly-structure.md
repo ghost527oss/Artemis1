@@ -5,7 +5,7 @@ Capacity figures are starting estimates. Edit them in the app (Settings) after 4
 ## Rules
 
 - Max 2 main subjects at any time: the current Lane M block and the current Lane P block ([01-roadmap-timeline.md](01-roadmap-timeline.md)). Two-part blocks run their parts in order, never in parallel.
-- Block lengths assume 22 h in a college week. In the app, the college-week hours set the pace: 18 h stretches every projected block by 22/18. Holiday and exam hours are shown only; finish blocks early in holidays and tick them done, and later blocks move earlier.
+- Block lengths assume 22 h in a college week. In the app, the hours per week you enter in Settings set the pace: 18 h stretches every projected block by 22/18. Holiday and exam hours are shown only; finish blocks early in holidays and tick them done, and later blocks move earlier.
 - Hard subject first in each session; H-hours before easy hours.
 - Sessions of 60-90 min with a break.
 

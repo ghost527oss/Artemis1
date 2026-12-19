@@ -9,7 +9,7 @@
  * weighted mean of a default and your own logged units per hour.
  *
  * State (store.js, version 2) fields used
- *   settings: {planStart, capacity: {college, ...}, busyPeriods, examWeeks, rosenEdition,
+ *   settings: {planStart ('' = auto), capacity: {college ('' = not set), ...}, busyPeriods, examWeeks, rosenEdition,
  *              scope: 'essential'|'core'|'all', startHours, sem5EndSems}
  *   progress: {itemId: {pagesRead, exercisesDone, unitsDone, mastery, total, pageStart, pageEnd, ...}}
  *   logs: [{date, itemId, hours, hHours, pages, exercises, problems, lectures, fatigue, sleep, ...}]
@@ -21,6 +21,8 @@
  *   Exam weeks: mondayOf(iso), addExamWeek(list, iso, opts), removeExamWeek(list, start),
  *     examBusy(settings), allBusy(settings), checkpointDate(settings)
  *   Items and rates: itemList(state, today, opts), rateFor(state, book, today)
+ *   weeklyBase(settings) -> the user's hours/week (or the reference figure while unset); hoursSetting(settings) -> number|null
+ *   planStartOf(state, today) -> user's plan start, else first logged session, else today
  *   weeklyHoursBand(state, today) -> {planned, likely, optimistic, pessimistic, weeksLogged, sd, source}
  *   project(state, today, opts) -> projections (see below)
  *   gate2030Checkpoint(state, today, opts) -> {tripped, date, ...}
@@ -305,9 +307,30 @@
     return d;
   }
 
+  // The user's own "hours I can study per week" (settings.capacity.college), or null while not set.
+  function hoursSetting(st) {
+    var v = st && st.capacity ? st.capacity.college : null;
+    var n = Number(v);
+    return v !== '' && v !== null && v !== undefined && isFinite(n) && n > 0 ? n : null;
+  }
+
+  // Baseline weekly hours for every projection and target: the user's setting; until it is set, the
+  // plan's reference figure (D.planHoursPerWeek), and the app asks for the real number.
+  function weeklyBase(st) {
+    var h = hoursSetting(st);
+    return h === null ? D.planHoursPerWeek : h;
+  }
+
+  // Plan start: the user's date if set, else the first logged session, else today (nothing is graded before it).
+  function planStartOf(state, today) {
+    var st = state.settings || {};
+    if (S.isISO(st.planStart)) return st.planStart;
+    return firstLogDate(state) || today;
+  }
+
   function weeklyHoursBand(state, today) {
     var st = state.settings || {};
-    var planned = num(st.capacity && st.capacity.college, D.planHoursPerWeek);
+    var planned = weeklyBase(st);
     var first = firstLogDate(state), cur = mondayOf(today), weeks = [];
     if (first) {
       var mon = S.addDays(cur, -7), floor = mondayOf(first);
@@ -328,7 +351,8 @@
       optimistic: Math.max(likely, Math.min(likely + spread, planned * 1.1)),
       pessimistic: Math.min(likely, Math.max(likely - spread, likely * 0.5)),
       weeksLogged: hs.length, usingPlan: usingPlan, sd: spread, weight: w,
-      source: usingPlan ? 'plan default of ' + planned + ' h/week until about ' + K.minWeeks + ' completed weeks are logged (' + hs.length + ' so far)' : 'blend of ' + planned + ' h plan and your last ' + hs.length + ' week(s): ' + round1(actual) + ' h/week'
+      hoursSet: hoursSetting(st) !== null,
+      source: usingPlan ? (hoursSetting(st) !== null ? 'your ' + planned + ' h/week' : 'reference ' + planned + ' h/week (set your own hours in Settings)') + ' until about ' + K.minWeeks + ' completed weeks are logged (' + hs.length + ' so far)' : 'blend of your ' + planned + ' h/week and your last ' + hs.length + ' week(s): ' + round1(actual) + ' h/week'
     };
   }
 
@@ -371,7 +395,7 @@
     var items = itemList(state, today, opts), byId = {};
     items.forEach(function (i) { byId[i.id] = i; });
     var st = state.settings || {};
-    return { state: state, today: today, items: items, byId: byId, busy: allBusy(st), start: S.maxISO(st.planStart || D.settings.planStart, today) };
+    return { state: state, today: today, items: items, byId: byId, busy: allBusy(st), start: S.maxISO(planStartOf(state, today), today) };
   }
 
   function runScenario(ctx, hours) {
@@ -614,7 +638,7 @@
         cp.marginDays, cp.tripped ? 'Rule: make GATE 2030 the main attempt and sit GATE 2029 as practice, or close the gap with more hours or fewer stretch items.' : 'Watch it at the ' + cp.review + ' review.');
     }
     // Overdue blocks against the fixed plan calendar (not the pace projection above).
-    var sched = S.computeSchedule(D.blocks, st.planStart || D.settings.planStart, allBusy(st), state.blocksDone || {}, { today: today });
+    var sched = S.computeSchedule(D.blocks, planStartOf(state, today), allBusy(st), state.blocksDone || {}, { today: today });
     sched.filter(function (e) { return e.lateDays > 0 && !(state.blocksDone || {})[e.id]; }).forEach(function (e) {
       add('overdue-' + e.id, 'low', 'Block ' + e.id + ' is past its plan-calendar date', 'Fixed plan calendar (not your pace): ' + e.id + ' planned end ' + e.plannedEnd + ' passed ' + e.lateDays + ' day(s) ago and it is not ticked done',
         -e.lateDays, 'Tick it done if finished, or log the sessions so the projection reflects your real pace.');
@@ -622,7 +646,7 @@
     // No log recently.
     var last = null;
     (state.logs || []).forEach(function (l) { if (l && S.isISO(l.date) && l.date <= today && (last === null || l.date > last)) last = l.date; });
-    if (last === null && today >= (st.planStart || D.settings.planStart)) {
+    if (last === null && today >= planStartOf(state, today)) {
       add('no-log', 'low', 'No study sessions logged yet', 'Rates and projections use the default estimates only', undefined, 'Log each session with pages, problems or lectures done and the hours spent.');
     } else if (last !== null) {
       var gap = S.diffDays(today, last);
@@ -698,17 +722,18 @@
     return reasons;
   }
 
-  // Weekly hour target for the week starting `mon`. Starts at settings.startHours (or the first logged
-  // week's hours, else min(10, plan)) and rises 10% only after 2 consecutive passing non-exam weeks, up to
-  // the plan hours. Exam weeks: 0 and neither count nor break the streak.
+  // Weekly hour target for the week starting `mon`. It is the user's weekly hours (one source of truth,
+  // weeklyBase). Only if the user sets an optional lower "ramp-up start" (settings.startHours) does it
+  // start there and rise 10% after 2 consecutive passing non-exam weeks, up to their weekly hours.
+  // Exam weeks: 0 and neither count nor break the streak.
   function loadProgression(state, mon, today) {
-    var st = state.settings || {}, cap = num(st.capacity && st.capacity.college, D.planHoursPerWeek);
+    var st = state.settings || {}, cap = weeklyBase(st);
     var first = firstLogDate(state);
     if (first && mondayOf(first) >= mon) first = null; // this week's own log must not move this week's goal
-    var base = num(st.startHours, 0) > 0 ? Number(st.startHours) : null;
+    var base = num(st.startHours, 0) > 0 ? Math.min(Number(st.startHours), cap) : cap;
     var begin = first ? mondayOf(first) : mon;
-    if (base === null) base = first ? Math.min(cap, Math.max(weekStats(state, begin).hours, 4)) : Math.min(10, cap);
-    base = Math.min(base, cap);
+    var startMon = mondayOf(planStartOf(state, today));
+    if (begin < startMon) begin = startMon;
     var target = base, streak = 0, held = false, failed = false, reasons = [];
     for (var w = begin; w < mon; w = S.addDays(w, 7)) {
       if (weekIsExam(st, w)) continue;
@@ -718,28 +743,38 @@
       if (streak >= 2) { target = Math.min(cap, target * K.step); streak = 0; reasons = []; failed = false; }
     }
     held = target < cap && failed;
-    return { hours: round1(target), base: round1(base), cap: cap, factor: round1(target / base * 100) / 100, held: held, streak: streak, reasons: reasons };
+    return { hours: round1(target), base: round1(base), cap: cap, ramp: base < cap, factor: round1(target / base * 100) / 100, held: held, streak: streak, reasons: reasons };
   }
 
-  function statusFor(frac, elapsed, past) {
+  // `early` (first days of the week in progress): falling short is "in progress", not "behind".
+  function statusFor(frac, elapsed, past, early) {
     if (frac >= 1) return 'done';
     if (past) return 'behind';
     if (!(elapsed > 0)) return 'open';
     if (frac >= elapsed * 1.15) return 'ahead';
     if (frac >= elapsed * 0.7) return 'on track';
-    return 'behind';
+    return early ? 'in progress' : 'behind';
   }
 
   function weeklyTargets(state, mon, today) {
     var st = state.settings || {}, end = S.addDays(mon, 6);
     var exam = weekIsExam(st, mon);
     var prog = loadProgression(state, mon, today);
-    var hours = exam ? 0 : prog.hours;
+    var start = planStartOf(state, today);
+    // Weeks that end before the plan starts are never graded and carry no target.
+    if (end < start) {
+      return { week: mon, exam: false, beforeStart: true, hours: 0, laneHours: { M: 0, P: 0 }, load: prog, targets: [], tests: [], status: 'before plan start' };
+    }
+    // The week the plan starts in may be partial (start mid-week): target and pro-rata run from the start day.
+    var from = mon > start ? mon : start, span = S.diffDays(end, from) + 1;
+    var hours = exam ? 0 : round1(prog.hours * span / 7);
     var beforeWeek = S.addDays(mon, -1);
     // Remaining effort at the start of the week, so the target stays fixed while you work.
     var ctx = makeCtx(state, beforeWeek, {});
     var targets = [], units = unitsInRange(state, mon, end, today);
-    var elapsed = Math.max(0, Math.min(7, S.diffDays(today, mon) + 1)) / 7, past = today > end;
+    var daysIn = Math.max(0, Math.min(span, S.diffDays(today, from) + 1)), elapsed = daysIn / span, past = today > end;
+    var early = daysIn < 3, notStarted = !past && !(state.logs || []).length;
+    function grade(frac) { return notStarted && frac < 1 && elapsed > 0 ? 'not started' : statusFor(frac, elapsed, past, early); }
     ['M', 'P'].forEach(function (lane) {
       var left = hours * LANE_SHARE[lane];
       laneSequence(ctx, lane).forEach(function (blk) {
@@ -770,7 +805,7 @@
           targets.push({
             key: mon + '|' + id, itemId: id, lane: lane, unit: it.unit, units: goalUnits, amount: amount, exercises: ex,
             text: BOOK_LABEL[it.book] + ' ' + it.title.replace(/\s*\(.*$/, '') + ': ' + label + (ex ? ' and ' + ex + ' exercises' : ''),
-            done: round1(logged), status: statusFor(frac, elapsed, past), estimate: it.rateEstimate
+            done: round1(logged), status: grade(frac), estimate: it.rateEstimate
           });
         });
       });
@@ -786,7 +821,7 @@
     });
     var open = targets.length ? targets : [];
     var pct = open.length ? avg(open.map(function (t) { return Math.min(1, t.done / t.units); })) : null;
-    var status = exam ? 'exam week' : !open.length ? 'no targets' : past ? (pct >= 1 ? 'done' : 'behind') : statusFor(pct, elapsed, false);
+    var status = exam ? 'exam week' : !open.length ? 'no targets' : past ? (pct >= 1 ? 'done' : 'behind') : grade(pct);
     var hoursPct = hours > 0 ? weekStats(state, mon).hours / hours : null;
     if (!past && !exam && open.length && hoursPct !== null) status = statusFor(Math.max(pct, 0), elapsed, false) === 'done' ? 'done' : status;
     return { week: mon, exam: exam, hours: hours, laneHours: { M: round1(hours * LANE_SHARE.M), P: round1(hours * LANE_SHARE.P) }, load: prog, targets: targets, tests: tests, status: status };
@@ -821,9 +856,11 @@
 
   function monthlyMilestones(state, month, today) {
     var out = [], from = month + '-01', to = monthEnd(month);
-    var st = state.settings || {}, planStart = st.planStart || D.settings.planStart;
+    var st = state.settings || {}, planStart = planStartOf(state, today);
+    if (to < planStart) return out; // months that end before the plan starts are not graded
     var asOf = to < today ? to : today;
-    var elapsedFrac = today >= from && today <= to ? (S.diffDays(today, from) + 1) / (S.diffDays(to, from) + 1) : 1;
+    var mfrom = planStart > from ? planStart : from;
+    var elapsedFrac = today >= mfrom && today <= to ? (S.diffDays(today, mfrom) + 1) / (S.diffDays(to, mfrom) + 1) : 1;
     var p = project(state, today, {});
     p.blocks.forEach(function (b) {
       if (!BLOCK_ITEMS[b.id] || b.done) return;
@@ -841,6 +878,8 @@
     var scored = items.filter(function (i) { return i.mastery !== null; });
     var ok = scored.filter(function (i) { return i.mastery >= 9; }).length;
     if (scored.length) out.push(trackStatus(month + '|mastery', 'Items with mastery >= 9/12 (of ' + scored.length + ' scored)', ok, scored.length, to < today, from > today));
+    // Nothing logged yet: nothing can be behind.
+    if (!(state.logs || []).length && planStart >= from) out.forEach(function (m) { if (m.status === 'behind' && to >= today) m.status = 'not started'; });
     return out;
   }
 
@@ -855,7 +894,7 @@
   var pace = {
     K: K, RATES: RATES, BLOCK_ITEMS: BLOCK_ITEMS, LANE_OF: LANE_OF, LANE_SHARE: LANE_SHARE,
     mondayOf: mondayOf, addExamWeek: addExamWeek, removeExamWeek: removeExamWeek, examBusy: examBusy, allBusy: allBusy,
-    statusFor: statusFor, checkpointDate: checkpointDate, itemList: itemList, rateFor: rateFor, weeklyHoursBand: weeklyHoursBand,
+    statusFor: statusFor, checkpointDate: checkpointDate, itemList: itemList, rateFor: rateFor, weeklyHoursBand: weeklyHoursBand, weeklyBase: weeklyBase, hoursSetting: hoursSetting, planStartOf: planStartOf,
     project: project, gate2030Checkpoint: gate2030Checkpoint, hoursNeeded: hoursNeeded, dropToFit: dropToFit, fitReport: fitReport,
     risks: risks, riskCounts: riskCounts, itemLabel: itemLabel, itemLabels: itemLabels, weeklyReport: weeklyReport, monthlyReport: monthlyReport, loadProgression: loadProgression,
     weeklyTargets: weeklyTargets, monthlyMilestones: monthlyMilestones, monthEnd: monthEnd

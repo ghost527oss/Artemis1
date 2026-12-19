@@ -1,6 +1,6 @@
 # 10 Does the plan fit before GATE 2029?
 
-Computed with the app's pace engine (`app/js/pace.js`, `pace.fitReport`) from the plan start, Mon 21 Dec 2026, with nothing logged yet. GATE 2029 is 3 Feb 2029. "Margin" is the days between the likely end of the last GATE-linked block (M16 and P13, the revision and mock blocks) and the exam. A block never ends later than its anchor allows: M16 and P13 start on 21 Dec 2028, so the best possible margin is 17 days.
+Computed with the app's pace engine (`app/js/pace.js`, `pace.fitReport`) from an example plan start of Mon 21 Dec 2026, with nothing logged yet. The app uses your own start and weekly hours instead. GATE 2029 is 3 Feb 2029. "Margin" is the days between the likely end of the last GATE-linked block (M16 and P13, the revision and mock blocks) and the exam. A block never ends later than its anchor allows: M16 and P13 start on 21 Dec 2028, so the best possible margin is 17 days.
 
 ## Assumptions (all estimates)
 

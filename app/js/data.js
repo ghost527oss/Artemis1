@@ -370,9 +370,13 @@
     // Block weeks assume this many hours in a college week (pace 1).
     planHoursPerWeek: 22,
 
+    // Dates in docs/01 and docs/10 are computed from this example start (Mon 21 Dec 2026). The app does
+    // not use it: the real plan start is the user's first logged session (or this week) unless set in Settings.
+    docsExampleStart: '2026-12-21',
+
     settings: {
-      planStart: '2026-12-21',
-      capacity: { college: 22, holiday: 38, exam: 3 },
+      planStart: '',                                  // '' = automatic (first logged session, else this week's Monday)
+      capacity: { college: '', holiday: 38, exam: 3 }, // college '' = not set yet: the user enters hours per week",
       // No default exam windows. Add real exam weeks in the app; projected dates move with them.
       busyPeriods: []
     }

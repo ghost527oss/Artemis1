@@ -143,12 +143,12 @@
 
   // College-week hours relative to the hours the block weeks assume.
   function pace() {
-    var p = num(state.settings.capacity.college, D.planHoursPerWeek) / D.planHoursPerWeek;
+    var p = PC.weeklyBase(state.settings) / D.planHoursPerWeek;
     return Math.min(4, Math.max(0.25, p)); // same clamp as schedule.js
   }
 
   function schedule(today) {
-    return S.computeSchedule(D.blocks, state.settings.planStart, PC.allBusy(state.settings), state.blocksDone,
+    return S.computeSchedule(D.blocks, PC.planStartOf(state, today), PC.allBusy(state.settings), state.blocksDone,
       { today: today, pace: pace() });
   }
 
@@ -259,7 +259,7 @@
   function fitSentence(g, p) {
     if (!g) return 'GATE 2029 deadline not found in the plan data.';
     if (p && p.hours.usingPlan) {
-      return 'Based on the plan default of ' + p.hours.planned + ' h/week until about ' + K_MIN_WEEKS + ' weeks are logged, the plan finishes '
+      return 'Based on ' + (p.hours.hoursSet ? 'your ' + p.hours.planned + ' h/week' : 'a reference ' + p.hours.planned + ' h/week (set yours in Settings)') + ' until about ' + K_MIN_WEEKS + ' weeks are logged, the plan finishes '
         + (g.likely >= 0 ? span(g.likely) + ' before' : span(g.likely) + ' after') + ' the GATE 2029 deadline (' + g.row.date + '). This is not your pace yet.';
     }
     var o = g.optimistic >= 0 ? span(g.optimistic) + ' early' : span(g.optimistic) + ' late';
@@ -270,8 +270,7 @@
   function fitHelp(g, today, p) {
     if (!g || g.likely >= 0) return '';
     var need = PC.hoursNeeded(state, today, 'GATE29', {});
-    if (p.hours.usingPlan) return '';
-    var s = 'Why: the whole plan is about 22 h/week for two years, and you are logging ' + round1(p.hours.likely) + ' h/week, so it stretches in proportion. ';
+    var s = p.hours.usingPlan ? '' : 'Why: the whole plan is about ' + D.planHoursPerWeek + ' h/week for two years, and you are logging ' + round1(p.hours.likely) + ' h/week, so it stretches in proportion. ';
     return s + (need !== null ? 'About ' + need + ' h/week would meet the deadline; the Reports view shows which items to cut if that is not possible.' : 'More hours alone cannot close it; the Reports view shows which items to cut.');
   }
   function addExamWeekAt(iso, buffer) {
@@ -289,12 +288,28 @@
   }
 
   function weekBars(today, n) {
-    var cur = S.weekStart(today), list = [];
+    var cur = S.weekStart(today), list = [], first = S.weekStart(PC.planStartOf(state, today));
     for (var i = n - 1; i >= 0; i--) {
-      var mon = S.addDays(cur, -7 * i), rep = PC.weeklyReport(state, mon, today);
+      var mon = S.addDays(cur, -7 * i), rep;
+      if (mon < first) continue;
+      rep = PC.weeklyReport(state, mon, today);
       list.push({ label: mon.slice(5), value: rep.hours, target: rep.targetHours });
     }
     return list;
+  }
+
+  // Shown on the dashboard until the user enters how many hours per week they can study.
+  function hoursPrompt() {
+    var inp = el('input', { type: 'number', min: 1, max: 80, step: 0.5, placeholder: 'e.g. 15', 'aria-label': 'Hours I can study per week' });
+    return el('form', { className: 'card info', onsubmit: function (ev) {
+      ev.preventDefault();
+      var n = num(inp.value, 0);
+      if (!(n > 0 && n <= 80)) { showMsg('Enter hours per week between 1 and 80.'); return; }
+      state.settings.capacity.college = n;
+      commit('Weekly hours saved. Projections and targets now use ' + n + ' h/week.');
+    } }, [el('div', { className: 'label mono muted', text: 'SET YOUR WEEKLY HOURS' }),
+      el('p', null, 'How many hours per week can you study? Targets, projections and the GATE 2029 check are computed from this number, and later blended with the hours you log. Until you set it, the figures use a reference ' + D.planHoursPerWeek + ' h/week.'),
+      el('div', { className: 'row' }, [field('Hours I can study per week', inp), el('button', { type: 'submit', text: 'Save hours' })])]);
   }
 
   function viewDashboard(today) {
@@ -302,8 +317,9 @@
     var mon = S.weekStart(today), wt = PC.weeklyTargets(state, mon, today), wr = PC.weeklyReport(state, mon, today);
     var rs = riskList(today), rc = PC.riskCounts(rs), high = rc.high;
     var out = [el('h2', { text: 'Dashboard' }),
-      el('p', { className: 'muted mono', text: today + '  |  plan start ' + state.settings.planStart + '  |  scope ' + state.settings.scope })];
+      el('p', { className: 'muted mono', text: today + '  |  plan start ' + PC.planStartOf(state, today) + (S.isISO(state.settings.planStart) ? '' : ' (automatic)') + '  |  scope ' + state.settings.scope })];
 
+    if (PC.hoursSetting(state.settings) === null) out.push(hoursPrompt());
     var fitCls = !g ? 'info' : g.likely >= 0 && g.pessimistic >= 0 ? 'ok' : g.likely >= 0 ? 'medium' : 'high';
     out.push(card(fitCls, [el('div', { className: 'label mono muted', text: 'GATE 2029 FIT' }),
       el('div', { className: 'bigfit' }, [g ? chip(g.likely >= 0 ? (g.pessimistic >= 0 ? 'fits' : 'tight') : 'late') : '', ' ', fitSentence(g, p)]),
@@ -318,8 +334,8 @@
     }
 
     out.push(el('div', { className: 'grid' }, [
-      kpi('Hours this week', wr.hours, 'h', 'Target ' + (wt.exam ? 'none (exam week)' : wt.hours + ' h') + (wr.hoursPct !== null ? ', ' + wr.hoursPct + '%' : ''), ''),
-      kpi('Weekly pace', round1(p.hours.likely), 'h/wk', 'Range ' + round1(p.hours.pessimistic) + ' to ' + round1(p.hours.optimistic) + ' h; ' + p.hours.weeksLogged + ' week(s) logged'),
+      kpi('Hours this week', wr.hours, 'h', 'Target ' + (wt.exam ? 'none (exam week)' : wt.beforeStart ? 'none (before plan start)' : wt.hours + ' h') + (wr.hoursPct !== null ? ', ' + wr.hoursPct + '%' : ''), ''),
+      kpi('Projection pace', round1(p.hours.likely), 'h/wk', 'Range ' + round1(p.hours.pessimistic) + ' to ' + round1(p.hours.optimistic) + ' h; ' + p.hours.weeksLogged + ' week(s) logged'),
       kpi('Week status', wt.status, '', 'Targets: ' + wt.targets.length + ' units, ' + wt.tests.length + ' test(s)'),
       kpi('Open risks', rc.open, '', high + ' high severity', high ? 'high' : '')
     ]));
@@ -330,7 +346,7 @@
     if (rc.open > top.length) out.push(el('p', null, el('a', { href: '#risks', text: 'All ' + rc.open + ' open risks' })));
 
     out.push(el('h3', { text: 'Weekly hours, last 8 weeks' }));
-    out.push(chartBox(CH.bars(weekBars(today, 8)), 'Bars are logged hours. The red tick is that week\'s target (rises 10% after two good weeks, 0 in exam weeks).'));
+    out.push(chartBox(CH.bars(weekBars(today, 8)), 'Bars are logged hours. The red tick is that week\'s target (your weekly hours; 0 in exam weeks). Weeks before the plan start are not shown.'));
 
     out.push(el('h3', { text: 'Projected finish by lane' }));
     var rowsL = ['M', 'P'].map(function (l) {
@@ -377,7 +393,7 @@
   function viewTimeline(today) {
     var sched = schedule(today);
     var out = [el('h2', { text: 'Timeline' }),
-      el('p', { className: 'muted', text: 'Planned = no exam periods, 22 h weeks. Projected = your exam weeks, your logged pace, done ticks, and unfinished blocks extended to today. Deadlines never move.' })];
+      el('p', { className: 'muted', text: 'Planned = no exam periods, ' + D.planHoursPerWeek + ' h weeks. Projected = your exam weeks, your logged pace, done ticks, and unfinished blocks extended to today. Deadlines never move.' })];
     var pr = derived(today).p, cpt = PC.gate2030Checkpoint(state, today, { projection: pr });
     out.push(el('div', { className: 'alert' + (cpt.tripped ? ' bad' : '') }, [chip(cpt.tripped ? 'tripped' : 'clear'), ' GATE 2030 checkpoint ' + cpt.date + ' (' + cpt.source + '): ' +
       (cpt.marginDays === null ? 'no data' : (cpt.marginDays >= 0 ? cpt.marginDays + ' days of margin on M15 and P12' : (-cpt.marginDays) + ' days short on M15 or P12')) + '.']));
@@ -472,8 +488,8 @@
         el('button', { type: 'button', text: 'This week', onclick: function () { weekOffset = 0; render(); } }),
         el('button', { type: 'button', text: 'Next week', onclick: function () { weekOffset++; render(); } })
       ]),
-      el('p', { className: 'muted', text: 'College week ' + state.settings.capacity.college + ' h (pace ' + round1(pace()) +
-        ' of the 22 h plan; sets projected block lengths). Holiday ' + state.settings.capacity.holiday + ' h, exam ' +
+      el('p', { className: 'muted', text: 'Your week ' + PC.weeklyBase(state.settings) + ' h (pace ' + round1(pace()) +
+        ' of the ' + D.planHoursPerWeek + ' h plan; sets projected block lengths). Holiday ' + state.settings.capacity.holiday + ' h, exam ' +
         state.settings.capacity.exam + ' h: shown only. Day pattern from docs/07.' })];
 
     var targets = [];
@@ -884,18 +900,20 @@
 
   function viewSettings(today) {
     var st = state.settings;
-    var planStart = el('input', { type: 'date', value: st.planStart, required: true });
+    var planStart = el('input', { type: 'date', value: S.isISO(st.planStart) ? st.planStart : '' });
     var cap = {};
-    ['college', 'holiday', 'exam'].forEach(function (k) { cap[k] = el('input', { type: 'number', min: 0, max: 100, step: 1, value: st.capacity[k] }); });
+    ['college', 'holiday', 'exam'].forEach(function (k) { cap[k] = el('input', { type: 'number', min: k === 'college' ? 1 : 0, max: 100, step: k === 'college' ? 0.5 : 1, value: st.capacity[k], placeholder: k === 'college' ? 'e.g. 15' : '' }); });
     var general = el('form', { onsubmit: function (ev) {
       ev.preventDefault();
-      if (!S.isISO(planStart.value)) { showMsg('Enter a valid plan start date.'); return; }
+      if (planStart.value !== '' && !S.isISO(planStart.value)) { showMsg('Enter a valid plan start date, or clear it for automatic.'); return; }
       st.planStart = planStart.value;
-      Object.keys(cap).forEach(function (k) { st.capacity[k] = num(cap[k].value, st.capacity[k]); });
+      st.capacity.college = cap.college.value === '' ? '' : Math.max(1, Math.min(100, num(cap.college.value, 1)));
+      ['holiday', 'exam'].forEach(function (k) { st.capacity[k] = num(cap[k].value, st.capacity[k]); });
       commit('Settings saved.');
-    } }, [field('Plan start', planStart), field('College week h (sets pace)', cap.college), field('Holiday week h (shown only)', cap.holiday),
+    } }, [field('Hours I can study per week', cap.college), field('Plan start (blank = automatic)', planStart), field('Holiday week h (shown only)', cap.holiday),
       field('Exam week h (shown only)', cap.exam), el('button', { type: 'submit', text: 'Save' })]);
-    var capNote = el('p', { className: 'muted', text: 'Block lengths assume ' + D.planHoursPerWeek + ' h college weeks. A lower value stretches every projected block (18 h: x' +
+    var capNote = el('p', { className: 'muted', text: 'Plan start now: ' + PC.planStartOf(state, today) + (S.isISO(st.planStart) ? ' (set by you)' : ' (automatic: your first logged session, or today until you log one)') +
+      '. Your weekly hours drive every target, projection and the GATE 2029 check. Block lengths assume ' + D.planHoursPerWeek + ' h weeks, so fewer hours stretch every projected block (18 h: x' +
       round1(D.planHoursPerWeek / 18) + '). Holiday weeks do not shorten blocks automatically: finish early and tick the block done.' });
 
     var bs = el('input', { type: 'date', required: true });
@@ -941,13 +959,13 @@
     var scopeSel = select(['essential', 'core', 'all'], st.scope);
     scopeSel.onchange = function () { st.scope = scopeSel.value; commit('Scope saved.'); };
     var startH = el('input', { type: 'number', min: 1, max: 80, step: 0.5, value: st.startHours });
-    startH.onchange = function () { st.startHours = startH.value === '' ? '' : Math.max(1, Math.min(80, num(startH.value, 1))); commit('Starting weekly hours saved.'); };
+    startH.onchange = function () { st.startHours = startH.value === '' ? '' : Math.max(1, Math.min(80, num(startH.value, 1))); commit('Ramp-up start saved.'); };
     var rosen = select(['unknown', '7', '8'], st.rosenEdition);
     rosen.onchange = function () { st.rosenEdition = rosen.value; commit('Rosen edition saved.'); };
 
     return [el('h2', { text: 'Settings' }), general, capNote,
       el('h3', { text: 'Exam weeks' }), examList, examForm,
-      el('div', { className: 'row' }, [field('Rosen edition', rosen), field('Scope (essential, core, all)', scopeSel), field('Starting weekly hours (blank = auto)', startH)]),
+      el('div', { className: 'row' }, [field('Rosen edition', rosen), field('Scope (essential, core, all)', scopeSel), field('Ramp-up: start lower than your weekly hours (optional)', startH)]),
       el('h3', { text: 'Exam and busy periods' }),
       el('p', { className: 'muted', text: 'Days inside these periods are not counted as study days. Blocks after them move later; deadlines do not. No exam weeks are set by default: add the real dates when your timetable is out.' }),
       st.busyPeriods.length ? table(['Start', 'End', 'Label', ''], st.busyPeriods.map(function (p) {
@@ -981,27 +999,29 @@
     return y + '-' + ('0' + (m + 1)).slice(-2);
   }
 
-  function navRow(prev, label, next) {
-    return el('div', { className: 'row' }, [el('button', { type: 'button', className: 'small', text: 'Previous', onclick: prev }),
+  function navRow(prev, label, next, prevDisabled) {
+    return el('div', { className: 'row' }, [el('button', { type: 'button', className: 'small', text: 'Previous', disabled: !!prevDisabled, onclick: prev }),
       el('b', { className: 'mono', text: label }), el('button', { type: 'button', className: 'small', text: 'Next', onclick: next })]);
   }
 
   function viewTargets(today) {
+    var minWeek = Math.round(S.diffDays(S.weekStart(PC.planStartOf(state, today)), S.weekStart(today)) / 7);
+    if (targetWeek < minWeek) targetWeek = minWeek; // never page to weeks before the plan start
     var mon = S.addDays(S.weekStart(today), 7 * targetWeek), wt = PC.weeklyTargets(state, mon, today);
     var month = monthOf(today, targetMonth), ms = PC.monthlyMilestones(state, month, today);
     var out = [el('h2', { text: 'Targets' }),
-      el('p', { className: 'muted', text: 'Small goals you can tick off each week and month. They are sized from your own pace: hours rise 10% only after two good weeks (H-hours, retests, sleep, fatigue), and each unit target uses your logged rate. Targets tick themselves from your study log; tests you tick by hand.' }),
+      el('p', { className: 'muted', text: 'Small goals you can tick off each week and month. They are sized from your own pace: the weekly hours are the ones you set in Settings (with an optional ramp-up that rises 10% after two good weeks), and each unit target uses your logged rate. Weeks are graded only after the plan starts: the current week is "in progress" for its first days, and only finished weeks can be "behind". Targets tick themselves from your study log; tests you tick by hand.' }),
       el('h3', { text: 'Weekly' }),
-      navRow(function () { targetWeek--; render(); }, 'Week of ' + mon, function () { targetWeek++; render(); }),
+      navRow(function () { if (targetWeek > minWeek) { targetWeek--; render(); } }, 'Week of ' + mon, function () { targetWeek++; render(); }, targetWeek <= minWeek),
       el('div', { className: 'grid' }, [
-        kpi('Hours target', wt.exam ? 0 : wt.hours, 'h', wt.exam ? 'Exam week: rest' : 'M ' + wt.laneHours.M + ' h, P ' + wt.laneHours.P + ' h'),
-        kpi('Status', wt.status, '', wt.load.held ? (wt.load.reasons.length ? 'Held at this load: ' + wt.load.reasons.join('; ') : 'Held until two passing weeks in a row (' + wt.load.streak + ' so far)') : 'Load factor x' + wt.load.factor + ' of start (' + wt.load.base + ' h)')
+        kpi('Hours target', wt.exam ? 0 : wt.hours, 'h', wt.exam ? 'Exam week: rest' : wt.beforeStart ? 'Before plan start' : 'M ' + wt.laneHours.M + ' h, P ' + wt.laneHours.P + ' h'),
+        kpi('Status', wt.status, '', wt.beforeStart ? 'The plan starts ' + PC.planStartOf(state, today) + '. This week is not graded.' : !wt.load.ramp ? 'Your weekly hours: ' + wt.load.cap + ' h' : wt.load.held ? (wt.load.reasons.length ? 'Ramp-up held: ' + wt.load.reasons.join('; ') : 'Ramp-up held until two passing weeks in a row (' + wt.load.streak + ' so far)') : 'Ramp-up x' + wt.load.factor + ' of ' + wt.load.base + ' h, toward your ' + wt.load.cap + ' h')
       ])];
-    out.push(wt.targets.length ? table(['Status', 'Target', 'Done', 'Goal', 'Rate'], wt.targets.map(function (t) {
+    out.push(wt.beforeStart ? empty('Before plan start: nothing to do or grade this week.') : wt.targets.length ? table(['Status', 'Target', 'Done', 'Goal', 'Rate'], wt.targets.map(function (t) {
       return [chip(t.status), t.text, String(t.done), String(round1(t.units)) + ' ' + t.unit, t.estimate ? flag('estimate') : 'your pace'];
     }), null, true) : empty(wt.exam ? 'Exam week: no unit targets.' : 'No open items to target. Enter missing totals in Syllabus.'));
     out.push(el('h4', { text: 'Tests (tick by hand)' }));
-    out.push(wt.tests.length ? el('ul', { className: 'clean' }, wt.tests.map(function (t) {
+    out.push(wt.beforeStart ? empty('No tests before the plan starts.') : wt.tests.length ? el('ul', { className: 'clean' }, wt.tests.map(function (t) {
       return el('li', null, el('label', { className: 'check' }, [el('input', { type: 'checkbox', checked: !!state.ticks[t.key], onchange: function (ev) {
         if (ev.target.checked) state.ticks[t.key] = true; else delete state.ticks[t.key];
         commit();
@@ -1009,7 +1029,10 @@
     })) : empty('No exit test projected this week.'));
 
     out.push(el('h3', { text: 'Monthly milestones' }));
-    out.push(navRow(function () { targetMonth--; render(); }, month, function () { targetMonth++; render(); }));
+    var minMonth = (Number(PC.planStartOf(state, today).slice(0, 4)) - Number(today.slice(0, 4))) * 12 + Number(PC.planStartOf(state, today).slice(5, 7)) - Number(today.slice(5, 7));
+    if (targetMonth < minMonth) targetMonth = minMonth;
+    month = monthOf(today, targetMonth); ms = PC.monthlyMilestones(state, month, today);
+    out.push(navRow(function () { if (targetMonth > minMonth) { targetMonth--; render(); } }, month, function () { targetMonth++; render(); }, targetMonth <= minMonth));
     out.push(ms.length ? table(['Status', 'Milestone', 'Actual', 'Target'], ms.map(function (m) {
       var actual = m.manual ? el('input', { type: 'checkbox', checked: !!state.ticks[m.key], 'aria-label': 'Done: ' + m.text, onchange: function (ev) {
         if (ev.target.checked) state.ticks[m.key] = true; else delete state.ticks[m.key];

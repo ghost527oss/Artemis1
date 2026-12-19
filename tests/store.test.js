@@ -69,7 +69,7 @@ test('normalize cleans settings, problems, custom deadline URLs and planner task
   raw.customDeadlines = [{ id: 'C-1', title: 't', url: 'javascript:alert(1)' }, { id: 'C-2', url: 'https://a.b/' }];
   raw.planner = { tasks: { '2027-01-01': 'x', '2027-01-02': [{ text: 'a' }, 'b'] }, checks: [] };
   const st = store.normalize(raw);
-  assert.equal(st.settings.planStart, data.settings.planStart);
+  assert.equal(st.settings.planStart, '');
   assert.deepEqual(st.settings.capacity, { college: 18, holiday: data.settings.capacity.holiday, exam: data.settings.capacity.exam });
   assert.deepEqual(st.settings.busyPeriods, [
     { start: '2027-03-08', end: '2027-03-17', label: 'Mid', estimate: true },
@@ -142,6 +142,7 @@ test('v1 data migrates: logs, problems, metrics kept; estimated windows dropped;
   assert.equal(st.problems.length, 1);
   assert.equal(st.metrics.length, 1);
   assert.equal(st.settings.capacity.college, 20);
+  assert.equal(st.settings.planStart, '', 'the old hard-coded default start becomes automatic');
   assert.deepEqual(st.settings.examWeeks, []);
   assert.equal(st.settings.rosenEdition, 'unknown');
   assert.deepEqual(st.progress, {});
@@ -192,4 +193,15 @@ test('reset also removes the legacy v1 key so old data does not return', () => {
   store.reset();
   assert.equal(mem.has(store.LEGACY_KEY), false);
   assert.equal(mem.has(store.KEY), false);
+});
+
+test('a plan start the user chose is kept; the old default and invalid values become automatic; hours need a positive number', () => {
+  const mkRaw = (settings) => Object.assign(valid(), { settings });
+  assert.equal(store.normalize(mkRaw({ planStart: '2027-02-01' })).settings.planStart, '2027-02-01');
+  assert.equal(store.normalize(mkRaw({ planStart: '2026-12-21' })).settings.planStart, '');
+  assert.equal(store.normalize(mkRaw({ planStart: 'bad' })).settings.planStart, '');
+  assert.equal(store.normalize(mkRaw({ capacity: { college: '' } })).settings.capacity.college, '');
+  assert.equal(store.normalize(mkRaw({ capacity: { college: 0 } })).settings.capacity.college, '');
+  assert.equal(store.normalize(mkRaw({ capacity: { college: '15' } })).settings.capacity.college, 15);
+  assert.equal(store.defaults().settings.capacity.college, '');
 });

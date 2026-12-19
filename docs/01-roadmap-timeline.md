@@ -2,7 +2,7 @@
 
 ## Date rules
 
-- Default plan start: Mon 21 Dec 2026. Weeks run Mon-Sun.
+- Plan start: set by you in the app (default: your first logged session, or today until you log one). The dates in the tables below are computed from an example start of Mon 21 Dec 2026 and shift with your real start. Weeks run Mon-Sun.
 - Dates below assume no exam weeks (the earliest case). Exam days you add count as zero study days (drills only).
 - Within a lane, blocks run in order: start = later of (previous block end + 1 day) and the block's "not before" date. "Slack" rows are the gaps before an anchored block; they absorb slips.
 - Add your real exam weeks in the app as soon as each timetable is out. The app recomputes; this file shows defaults only.

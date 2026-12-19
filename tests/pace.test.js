@@ -188,7 +188,7 @@ test('docs/01 slip table: scheduler trips the checkpoint at +4 days per window, 
   const x8 = EXAM_WINDOWS[EXAM_WINDOWS.length - 1];
   const trips = (n) => {
     const busy = EXAM_WINDOWS.map((p) => ({ start: S.addDays(p.start, -n), end: p.end }));
-    const m = Object.fromEntries(S.computeSchedule(D.blocks, D.settings.planStart, busy).map((e) => [e.id, e]));
+    const m = Object.fromEntries(S.computeSchedule(D.blocks, D.docsExampleStart, busy).map((e) => [e.id, e]));
     return m.M15.projectedEnd >= x8.start || m.P12.projectedEnd >= x8.start;
   };
   assert.equal(trips(3), false);
@@ -341,10 +341,12 @@ test('hours band stays ordered when logged hours exceed the plan, and has a mini
 test('future weeks are open, not ahead; sleep and fatigue left blank do not block progression; reasons clear on a pass', () => {
   assert.equal(P.statusFor(0, 0, false), 'open');
   const st = mk({ logs: [] });
+  st.settings.startHours = 8;
   for (let w = 0; w < 3; w++) st.logs.push({ id: 'p' + w, date: S.addDays('2027-01-04', 7 * w), hours: 12, hHours: 12 });
   const lp = P.loadProgression(st, '2027-01-25', '2027-01-25');
   assert.ok(lp.hours > lp.base, JSON.stringify(lp));
   const f = mk({ logs: [{ id: 'a', date: '2027-01-04', hours: 12, hHours: 0 }, { id: 'b', date: '2027-01-11', hours: 12, hHours: 12 }] });
+  f.settings.startHours = 10;
   const r = P.loadProgression(f, '2027-01-18', '2027-01-18');
   assert.deepEqual(r.reasons, []);
   assert.equal(r.held, true);
@@ -389,7 +391,7 @@ test('risk text names chapters, not item ids, and caps the list', () => {
 test('fewer than 2 completed logged weeks: the plan default is used and labelled', () => {
   const none = P.weeklyHoursBand(mk(), TODAY);
   assert.equal(none.usingPlan, true);
-  assert.match(none.source, /plan default of 22 h\/week/);
+  assert.match(none.source, /your 22 h\/week until about 2 completed weeks/);
   const one = mk({ logs: [{ id: 'a', date: '2027-01-04', hours: 3, hHours: 1 }] });
   const b1 = P.weeklyHoursBand(one, '2027-01-11');
   assert.equal(b1.weeksLogged, 1);
@@ -399,4 +401,107 @@ test('fewer than 2 completed logged weeks: the plan default is used and labelled
   const b2 = P.weeklyHoursBand(one, '2027-01-18');
   assert.equal(b2.usingPlan, false);
   assert.ok(b2.likely < 22);
+});
+
+// ---- user-driven plan start, weekly hours and fair grading ----
+
+const mkAuto = (hours, over) => mk(Object.assign({ settings: { planStart: '', capacity: { college: hours, holiday: 38, exam: 3 }, busyPeriods: [], examWeeks: [], rosenEdition: 'unknown', scope: 'core' } }, over || {}));
+
+test('plan start: the user date wins, else the first logged session, else today', () => {
+  assert.equal(P.planStartOf(mkAuto(15), '2026-12-23'), '2026-12-23');                  // nothing logged: today, never a past date
+  assert.equal(P.planStartOf(mkAuto(15), '2026-12-27'), '2026-12-27');
+  const logged = mkAuto(15, { logs: [{ id: 'a', date: '2027-02-03', hours: 2 }, { id: 'b', date: '2027-02-01', hours: 1 }] });
+  assert.equal(P.planStartOf(logged, '2027-02-10'), '2027-02-01');                       // earliest log, not the hard-coded 21 Dec
+  logged.settings.planStart = '2027-03-01';
+  assert.equal(P.planStartOf(logged, '2027-02-10'), '2027-03-01');                       // an explicit choice is never overridden
+});
+
+test('weekly hours come from the user setting; one number for dashboard band, targets and projections', () => {
+  const st = mkAuto(15);
+  assert.equal(P.hoursSetting(st.settings), 15);
+  assert.equal(P.weeklyBase(st.settings), 15);
+  assert.equal(P.weeklyHoursBand(st, '2026-12-23').likely, 15);
+  assert.equal(P.weeklyTargets(st, '2026-12-21', '2026-12-23').hours, 10.7, 'start week (Wed 23 Dec) is pro rata: 5/7 of 15 h');
+  assert.equal(P.weeklyTargets(st, '2026-12-28', '2026-12-23').hours, 15, 'later weeks use the same number, not a hidden 10 h ramp');
+  assert.equal(P.loadProgression(st, '2026-12-28', '2026-12-23').hours, 15);
+  // Unset: the reference figure is used for the maths, and hoursSetting says it is not set.
+  const unset = mkAuto('');
+  assert.equal(P.hoursSetting(unset.settings), null);
+  assert.equal(P.weeklyBase(unset.settings), D.planHoursPerWeek);
+  assert.match(P.weeklyHoursBand(unset, '2026-12-23').source, /set your own hours/);
+  // Fewer hours stretch the projection; more hours shorten it.
+  const end = (h) => P.project(mkAuto(h), '2026-12-23', {}).lanes.M.end.likely;
+  assert.ok(end(10) > end(22) && end(22) > end(30), [end(10), end(22), end(30)].join(' '));
+  // GATE 2029 fit follows the setting.
+  const fit = (h) => P.fitReport(mkAuto(h), '2026-12-23', {}).find((r) => r.scope === 'essential').marginDays;
+  assert.ok(fit(10) < fit(22));
+});
+
+test('optional ramp-up starts below the weekly hours and is labelled, never above them', () => {
+  const st = mkAuto(20); st.settings.startHours = 8;
+  const w = P.weeklyTargets(st, '2026-12-21', '2026-12-21');
+  assert.equal(w.hours, 8);
+  assert.equal(w.load.ramp, true);
+  assert.equal(w.load.cap, 20);
+  st.settings.startHours = 50;
+  assert.equal(P.loadProgression(st, '2026-12-21', '2026-12-21').hours, 20);
+});
+
+test('weeks before the plan start are never graded and carry no target', () => {
+  const st = mkAuto(15, { logs: [{ id: 'a', date: '2027-01-11', hours: 2, itemId: 'rosen-logic', pages: 5 }] }); // start 11 Jan
+  const before = P.weeklyTargets(st, '2027-01-04', '2027-01-20');
+  assert.equal(before.beforeStart, true);
+  assert.equal(before.status, 'before plan start');
+  assert.equal(before.hours, 0);
+  assert.deepEqual(before.targets, []);
+  assert.deepEqual(before.tests, []);
+  assert.equal(P.weeklyReport(st, '2027-01-04', '2027-01-20').hoursPct, null);
+  // With nothing logged the plan starts today, so earlier weeks are before the plan start, not "behind".
+  const fresh = mkAuto(15);
+  assert.equal(P.weeklyTargets(fresh, '2026-12-14', '2026-12-23').status, 'before plan start');
+  assert.equal(P.weeklyTargets(fresh, '2026-12-21', '2026-12-23').status, 'not started');
+  assert.equal(P.weeklyTargets(fresh, '2026-12-21', '2026-12-23').hours, 10.7, 'partial first week is pro rata');
+  assert.equal(P.monthlyMilestones(fresh, '2026-12', '2026-12-23').filter((m) => m.status === 'behind').length, 0);
+  // Months that end before the plan starts have no milestones to grade.
+  assert.deepEqual(P.monthlyMilestones(fresh, '2026-11', '2026-12-23'), []);
+});
+
+test('the week in progress is not "behind" in its first days; nothing logged at all is "not started"', () => {
+  const fresh = mkAuto(15);
+  const mon = P.weeklyTargets(fresh, '2026-12-21', '2026-12-21');
+  assert.equal(mon.status, 'not started');
+  assert.ok(mon.targets.length > 0);
+  assert.ok(mon.targets.every((t) => t.status === 'not started'));
+  assert.equal(P.weeklyTargets(fresh, '2026-12-21', '2026-12-26').status, 'not started', 'no logs: not graded even late in the week');
+  // With a log elsewhere (so the user has started): day 1 and 2 with 0 done are in progress, day 5 is behind.
+  const logs = [{ id: 'z', date: '2026-12-21', hours: 0.5, itemId: 'cses-intro', problems: 1 }];
+  const st = mkAuto(15, { logs });
+  const day = (d) => P.weeklyTargets(st, '2026-12-21', d).targets.find((t) => t.itemId === 'rosen-logic').status;
+  assert.equal(day('2026-12-21'), 'in progress');
+  assert.equal(day('2026-12-22'), 'in progress');
+  assert.equal(day('2026-12-25'), 'behind');
+  assert.equal(P.statusFor(0, 1 / 7, false, true), 'in progress');
+  assert.equal(P.statusFor(0.5, 1 / 7, false, true), 'ahead');
+  assert.equal(P.statusFor(1, 1 / 7, false, true), 'done');
+});
+
+test('only completed past weeks are "behind"; exam weeks are never graded; a partial start week is pro rata', () => {
+  const logs = [{ id: 'z', date: '2026-12-21', hours: 0.5, itemId: 'cses-intro', problems: 1 }];
+  const st = mkAuto(15, { logs });
+  assert.equal(P.weeklyTargets(st, '2026-12-21', '2026-12-30').status, 'behind', 'a finished week with the goal unmet');
+  assert.notEqual(P.weeklyTargets(st, '2026-12-28', '2026-12-29').status, 'behind', 'the next week is only starting');
+  assert.equal(P.weeklyTargets(st, '2027-01-04', '2026-12-29').status, 'open', 'future weeks stay open');
+  const ex = mkAuto(15, { logs }); ex.settings.examWeeks = [{ start: '2026-12-28', buffer: false, label: '' }];
+  assert.equal(P.weeklyTargets(ex, '2026-12-28', '2027-01-10').status, 'exam week');
+  // Plan starts on a Saturday: that week's target is 2/7 of the weekly hours.
+  const sat = mkAuto(14, { logs: [{ id: 's', date: '2027-01-02', hours: 1, itemId: 'cses-intro', problems: 1 }] });
+  assert.equal(P.planStartOf(sat, '2027-01-02'), '2027-01-02');
+  assert.equal(P.weeklyTargets(sat, '2026-12-28', '2027-01-02').hours, 4);
+  assert.equal(P.weeklyTargets(sat, '2026-12-21', '2027-01-02').status, 'before plan start');
+});
+
+test('risks: no deadline or overdue noise before the plan starts; auto start never flags blocks overdue', () => {
+  const st = mkAuto(15);
+  const rs = P.risks(st, '2026-12-23');
+  assert.equal(rs.some((r) => /overdue-/.test(r.id)), false);
 });

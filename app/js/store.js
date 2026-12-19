@@ -6,7 +6,7 @@
  * data falls back to defaults (and reports it via lastError).
  *
  * State shape (version 2; version 1 files and the artemis1.v1 key migrate on load)
- *   settings: {planStart, capacity: {college, holiday, exam},
+ *   settings: {planStart: iso | '' (auto), capacity: {college: hours per week | '' (not set), holiday, exam},
  *              busyPeriods: [{start, end, label, estimate}],   defaults: empty
  *              examsAsked: iso | '',   date the user said no exams are due before X1
  *              examWeeks: [{start: Monday iso, buffer: bool, label}],  exam weeks (pace.examBusy)
@@ -35,6 +35,7 @@
   var KEY = 'artemis1.v2';
   var LEGACY_KEY = 'artemis1.v1';
   var VERSION = 2;
+  var OLD_DEFAULT_START = '2026-12-21';
   var UNIT_FIELDS = ['pages', 'exercises', 'problems', 'lectures', 'chapters'];
   var ARRAYS = ['logs', 'problems', 'customDeadlines', 'metrics', 'reviews'];
   var OBJECTS = ['blocksDone', 'syllabus', 'deadlines', 'milestones', 'progress', 'ticks'];
@@ -83,9 +84,11 @@
     if (raw.version !== VERSION && raw.version !== 1) throw new Error('Unsupported version: ' + raw.version + ' (expected ' + VERSION + ').');
     var st = defaults();
     var rs = isObj(raw.settings) ? raw.settings : {};
-    if (S.isISO(rs.planStart)) st.settings.planStart = rs.planStart;
+    // '' = automatic. Earlier versions stored the hard-coded default 2026-12-21; it was never a user choice, so it becomes automatic.
+    if (S.isISO(rs.planStart) && rs.planStart !== OLD_DEFAULT_START) st.settings.planStart = rs.planStart;
     if (isObj(rs.capacity)) {
-      ['college', 'holiday', 'exam'].forEach(function (k) {
+      if (rs.capacity.college !== '' && rs.capacity.college !== null && isFinite(Number(rs.capacity.college)) && Number(rs.capacity.college) > 0) st.settings.capacity.college = Number(rs.capacity.college);
+      ['holiday', 'exam'].forEach(function (k) {
         st.settings.capacity[k] = num(rs.capacity[k], st.settings.capacity[k]);
       });
     }

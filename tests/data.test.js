@@ -71,7 +71,7 @@ test('no default exam windows, and docs/01 lists none', () => {
 test('default projected schedule (no exam weeks) matches every block row in docs/01', () => {
   const docRows = rows(doc('01-roadmap-timeline.md'), /^[MP]\d+$/);
   assert.equal(docRows.length, data.blocks.length);
-  const s = Object.fromEntries(S.computeSchedule(data.blocks, data.settings.planStart, data.settings.busyPeriods).map((e) => [e.id, e]));
+  const s = Object.fromEntries(S.computeSchedule(data.blocks, data.docsExampleStart, data.settings.busyPeriods).map((e) => [e.id, e]));
   const blocks = Object.fromEntries(data.blocks.map((b) => [b.id, b]));
   for (const [id, title, weeks, start, end, notBefore, sources, exitTest] of docRows) {
     assert.ok(s[id], id);
@@ -107,7 +107,7 @@ test('GA practice starts on a Sunday before GATE 2029; planHoursPerWeek matches 
   assert.equal(new Date(data.gaFrom + 'T00:00:00Z').getUTCDay(), 0);
   const gate = data.deadlines.find((d) => d.id === 'GATE29');
   assert.ok(data.gaFrom < gate.date);
-  assert.equal(data.planHoursPerWeek, data.settings.capacity.college);
+  assert.equal(data.planHoursPerWeek, 22);
   assert.ok(data.syllabus.some((s) => /General Aptitude/.test(s.title)), 'GA in the syllabus');
 });
 
@@ -130,9 +130,10 @@ test('milestones match docs/06 row count; classifications S, S*, M, T', () => {
 });
 
 test('default settings', () => {
-  assert.equal(data.settings.planStart, '2026-12-21');
+  assert.equal(data.docsExampleStart, '2026-12-21'); // docs tables only, never the effective start
+  assert.equal(data.settings.planStart, '');          // automatic
   assert.deepEqual(data.settings.busyPeriods, []);
-  assert.deepEqual(data.settings.capacity, { college: 22, holiday: 38, exam: 3 });
+  assert.deepEqual(data.settings.capacity, { college: '', holiday: 38, exam: 3 }); // hours/week not set until the user enters them
 });
 
 test('browser globals: both scripts attach to A1', () => {
