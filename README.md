@@ -30,7 +30,8 @@ Open [app/index.html](app/index.html). No install, no internet, no account, no n
 
 - **Pace-based projection.** Every block end date is computed from your logged hours and units (pages, exercises, lectures, problems), not from a fixed calendar. A chapter that takes 3 hours for 9 pages simply stretches its own dates. The estimate gets a range (optimistic to pessimistic) that narrows as you log more weeks.
 - **Risks.** The Risks view lists deadlines you are on course to miss, the GATE 2030 checkpoint, falling pace, low sleep or high fatigue, and stalled items. Each risk shows evidence and a fix: hours per week that would close it, or which stretch items to drop. Risks clear when your logs improve.
-- **Targets.** Weekly targets (hours, units per item, exit tests) and monthly milestones. Hours rise 10% only after two good weeks. Unit targets tick themselves from the study log; tests you tick by hand.
+- **Your hours, your start.** Enter the hours you can study per week (dashboard prompt on first run, or Settings). Every projection, weekly target and the GATE 2029 check comes from that number, blended with your logged hours after about 2 completed weeks. The plan starts on your first logged session (or today until you log one); you can set a date in Settings.
+- **Targets.** Weekly targets (hours, units per item, exit tests) and monthly milestones. The weekly hours are the ones you set; an optional ramp-up starts lower and rises 10% after two good weeks. Weeks before the plan start are not graded, the current week is "in progress" in its first days, and only finished weeks can be "behind". Unit targets tick themselves from the study log; tests you tick by hand.
 - **Exam weeks.** Settings has one-click "Add this week as exam week" (Monday to Sunday, optional 7 buffer days). Exam weeks have zero target hours and push projected dates out. Until you add them, the app says dates are optimistic and shows the typical added days.
 - **Chapter tracker.** Syllabus lists every chapter or section per book or course with editable totals, page ranges and done counts. Items whose total is unknown are left out of the projection and flagged "total needed".
 - **Book verification.** Each source shows `verified` or `unverified`. See [docs/09](docs/09-book-verification.md).
@@ -42,13 +43,17 @@ Open [app/index.html](app/index.html). No install, no internet, no account, no n
 | ![Timeline](docs/screenshots/desktop-timeline.jpg) | ![Syllabus](docs/screenshots/desktop-syllabus.jpg) |
 | ![Study log](docs/screenshots/desktop-study-log.jpg) | ![Mobile dashboard](docs/screenshots/mobile-dashboard.jpg) |
 
-Screenshots show a fresh install with no logs, so every pace figure is the plan default of 22 h per week. The GATE 2029 card says so until about 2 weeks are logged.
+Screenshots show a fresh install on 20 Dec 2026 with no logs and no weekly hours set, so pace figures use a reference 22 h per week and the dashboard asks for your real hours. The GATE 2029 card says so until you set them and log about 2 weeks.
+
+![Dashboard in dark mode](docs/screenshots/desktop-dashboard-dark.jpg)
+
+The app follows your system light or dark setting.
 
 ### Reading the GATE 2029 line
 
-The plan is sized for about 22 h per week for two years. If you log 8.8 h per week, the plain proportion (22 / 8.8 x 2 years) is about 5 years of study in total instead of 2, roughly 3 years of extra time. The dashboard shows the exact end date computed from your remaining content, which will differ from this rule of thumb. It is a gauge, not a prediction of failure. Use it as a gauge: the card also shows the h/week that would meet the deadline, and Reports lists what to cut. See [docs/10](docs/10-gate-2029-fit.md).
+The plan content is sized for about 22 h per week for two years. The card uses the hours per week you entered (a reference 22 h until you do), then your logged hours once about 2 weeks are logged. At 8.8 h per week the plain proportion (22 / 8.8 x 2 years) is about 5 years of study instead of 2. The dashboard shows the exact end date computed from your remaining content, which will differ from this rule of thumb. It is a gauge, not a prediction of failure: the card also shows the h/week that would meet the deadline, and Reports lists what to cut. See [docs/10](docs/10-gate-2029-fit.md).
 
-Weekly targets rise 10% only after two passing weeks in a row (H-hours, retention, and sleep or fatigue when you log them). Sleep and fatigue left blank are ignored, not counted as failures.
+If you set an optional ramp-up start below your weekly hours, targets rise 10% only after two passing weeks in a row (H-hours, retention, and sleep or fatigue when you log them), up to your weekly hours. Sleep and fatigue left blank are ignored, not counted as failures.
 
 ### Laptop
 

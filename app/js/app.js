@@ -368,7 +368,7 @@
       if (!e) return [l.title, 'All blocks done', '', '', ''];
       return [l.title, e.id + ': ' + blockById[e.id].title, e.projectedStart + ' to ' + e.projectedEnd,
         String(S.daysLeft(e, today)), statusCell(e, today)];
-    })));
+    }), null, true));
 
     out.push(el('h3', { text: 'Next 5 deadlines' }));
     var up = S.upcomingDeadlines(deadlines(), today);
@@ -893,7 +893,7 @@
             if (ev.target.value === 'not set') delete state.milestones[msKey(m)]; else state.milestones[msKey(m)] = ev.target.value;
             commit();
           } })];
-      })),
+      }), null, true),
       el('h3', { text: 'Decision rules' }),
       table(['Trigger', 'Rule'], D.decisionRules.map(function (r) { return [r.trigger, r.rule]; }))];
   }
@@ -1055,7 +1055,7 @@
     var fr = PC.fitReport(state, today, {});
     out.push(table(['Scope', 'Fits', 'Likely margin', 'Optimistic', 'Pessimistic', 'Checkpoint'], fr.map(function (r) {
       return [r.scope, chip(r.fits ? 'fits' : 'late'), r.marginDays + ' d', r.optimistic + ' d', r.pessimistic + ' d', r.checkpointTripped ? flag('tripped') : r.checkpointMargin + ' d'];
-    })));
+    }), null, true));
     out.push(el('p', { className: 'muted', text: 'Scope essential = must-do items; core adds stretch; all adds optional. Change it in Settings. Margins are days before the deadline (negative = late).' }));
     if (p.notices.length) {
       out.push(el('h3', { text: 'Assumptions behind the numbers' }));
@@ -1072,7 +1072,7 @@
     out.push(table(['Week', 'Hours', 'Target', '%', 'H-hours', 'Sleep', 'Fatigue', 'Status'], rows.map(function (r) {
       return [r.week, String(r.hours), r.exam ? 'exam' : String(r.targetHours), r.hoursPct === null ? '' : r.hoursPct + '%', String(r.hHours),
         r.sleep === null ? '' : String(round1(r.sleep)), r.fatigue === null ? '' : String(round1(r.fatigue)), chip(r.status)];
-    })));
+    }), null, true));
     var cw = rows[0], by = {};
     Object.keys(cw.units).forEach(function (id) { var it = itemMeta[id]; if (it) (by[it.book] = by[it.book] || []).push(it.title + ': ' + round1(cw.units[id]) + ' ' + it.unit); });
     out.push(el('h4', { text: 'Units this week by subject' }));
