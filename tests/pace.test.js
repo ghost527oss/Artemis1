@@ -128,7 +128,9 @@ test('exam weeks shift projections; none entered quantifies the typical addition
   withExam.settings.examWeeks = P.addExamWeek(P.addExamWeek([], '2027-03-08'), '2027-05-10', { buffer: true });
   const p = P.project(withExam, TODAY);
   assert.equal(p.exam.entered, true);
-  assert.equal(p.exam.typicalAddedDays, null);
+  assert.ok(p.exam.typicalAddedDays > 0, 'allowance continues after the last entered exam week');
+  assert.ok(g(p).marginWithTypicalExams < g(p).margin.likely);
+  assert.ok(p.notices.some((n) => /Later exam weeks are still unknown/.test(n)));
   const shift = S.diffDays(blk(p, 'M5').likely.end, blk(none, 'M5').likely.end);
   assert.ok(shift >= 21, 'M5 moved by ' + shift);
   assert.ok(S.diffDays(g(none).date, blk(p, 'M5').likely.end) < g(none).margin.likely);
@@ -292,11 +294,13 @@ test('10% load progression only after 2 consecutive passing weeks, else hold', (
   const held = P.loadProgression(mkWeeks(3, (i) => (i === 1 ? { sleep: 6 } : {})), '2027-01-25', '2027-01-25');
   assert.equal(held.hours, 10);
   assert.equal(held.held, true);
-  assert.ok(held.reasons.some((r) => /sleep/.test(r)));
-  // Low H-hours, high fatigue and missing data all hold.
+  assert.deepEqual(held.reasons, []);
+  const heldNow = P.loadProgression(mkWeeks(2, (i) => (i === 1 ? { sleep: 6 } : {})), '2027-01-18', '2027-01-18');
+  assert.ok(heldNow.reasons.some((r) => /sleep/.test(r)));
+  // Low H-hours and high fatigue hold; a never-logged sleep field is neutral.
   assert.equal(P.loadProgression(mkWeeks(4, () => ({ hHours: 1 })), '2027-02-01', '2027-02-01').hours, 10);
   assert.equal(P.loadProgression(mkWeeks(4, () => ({ fatigue: 4 })), '2027-02-01', '2027-02-01').hours, 10);
-  assert.equal(P.loadProgression(mkWeeks(4, () => ({ sleep: '' })), '2027-02-01', '2027-02-01').hours, 10);
+  assert.equal(P.loadProgression(mkWeeks(4, () => ({ sleep: '' })), '2027-02-01', '2027-02-01').hours, 12.1);
   // Never above the plan hours.
   const cap = mkWeeks(30); cap.settings.capacity.college = 12;
   assert.ok(P.loadProgression(cap, S.addDays('2027-01-04', 7 * 30), '2027-12-01').hours <= 12);
@@ -324,4 +328,32 @@ test('monthly milestones: exit tests (manual), CSES against the milestone curve,
   assert.equal(rep.hours, 3);
   assert.ok(rep.weeks.length >= 4);
   assert.equal(P.weeklyReport(st, '2027-01-04', '2027-01-20').units['cses-intro'], 12);
+});
+
+test('hours band stays ordered when logged hours exceed the plan, and has a minimum width', () => {
+  const st = mk();
+  for (let w = 0; w < 4; w++) st.logs.push({ id: 'h' + w, date: S.addDays('2027-01-04', 7 * w), hours: 30 });
+  const b = P.weeklyHoursBand(st, '2027-02-08');
+  assert.ok(b.pessimistic <= b.likely && b.likely <= b.optimistic, JSON.stringify(b));
+  assert.ok(b.optimistic > b.pessimistic);
+});
+
+test('future weeks are open, not ahead; sleep and fatigue left blank do not block progression; reasons clear on a pass', () => {
+  assert.equal(P.statusFor(0, 0, false), 'open');
+  const st = mk({ logs: [] });
+  for (let w = 0; w < 3; w++) st.logs.push({ id: 'p' + w, date: S.addDays('2027-01-04', 7 * w), hours: 12, hHours: 12 });
+  const lp = P.loadProgression(st, '2027-01-25', '2027-01-25');
+  assert.ok(lp.hours > lp.base, JSON.stringify(lp));
+  const f = mk({ logs: [{ id: 'a', date: '2027-01-04', hours: 12, hHours: 0 }, { id: 'b', date: '2027-01-11', hours: 12, hHours: 12 }] });
+  const r = P.loadProgression(f, '2027-01-18', '2027-01-18');
+  assert.deepEqual(r.reasons, []);
+  assert.equal(r.held, true);
+});
+
+test('monthly milestones are pro-rated inside the current month', () => {
+  const st = mk();
+  const early = P.monthlyMilestones(st, '2027-03', '2027-03-02').find((x) => /Contests/.test(x.text));
+  assert.notEqual(early.status, 'behind');
+  const late = P.monthlyMilestones(st, '2027-03', '2027-03-30').find((x) => /Contests/.test(x.text));
+  assert.equal(late.status, 'behind');
 });

@@ -988,7 +988,7 @@
       navRow(function () { targetWeek--; render(); }, 'Week of ' + mon, function () { targetWeek++; render(); }),
       el('div', { className: 'grid' }, [
         kpi('Hours target', wt.exam ? 0 : wt.hours, 'h', wt.exam ? 'Exam week: rest' : 'M ' + wt.laneHours.M + ' h, P ' + wt.laneHours.P + ' h'),
-        kpi('Status', wt.status, '', wt.load.held ? 'Held at this load: ' + wt.load.reasons.join('; ') : 'Load factor x' + wt.load.factor + ' of start (' + wt.load.base + ' h)')
+        kpi('Status', wt.status, '', wt.load.held ? (wt.load.reasons.length ? 'Held at this load: ' + wt.load.reasons.join('; ') : 'Held until two passing weeks in a row (' + wt.load.streak + ' so far)') : 'Load factor x' + wt.load.factor + ' of start (' + wt.load.base + ' h)')
       ])];
     out.push(wt.targets.length ? table(['Status', 'Target', 'Done', 'Goal', 'Rate'], wt.targets.map(function (t) {
       return [chip(t.status), t.text, String(t.done), String(round1(t.units)) + ' ' + t.unit, t.estimate ? flag('estimate') : 'your pace'];

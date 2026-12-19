@@ -46,7 +46,9 @@ Screenshots use seeded sample logs dated around 2027-02-10, not real data.
 
 ### Reading the GATE 2029 line
 
-The plan is sized for about 22 h per week for two years. If you log 8.8 h per week the dashboard says the plan finishes about 3.4 years after the deadline. That is the plain proportion (22 / 8.8 x 2 years), not a prediction of failure. Use it as a gauge: the card also shows the h/week that would meet the deadline, and Reports lists what to cut. See [docs/10](docs/10-gate-2029-fit.md).
+The plan is sized for about 22 h per week for two years. If you log 8.8 h per week, the plain proportion (22 / 8.8 x 2 years) is about 5 years of study in total instead of 2, roughly 3 years of extra time. The dashboard shows the exact end date computed from your remaining content, which will differ from this rule of thumb. It is a gauge, not a prediction of failure. Use it as a gauge: the card also shows the h/week that would meet the deadline, and Reports lists what to cut. See [docs/10](docs/10-gate-2029-fit.md).
+
+Weekly targets rise 10% only after two passing weeks in a row (H-hours, retention, and sleep or fatigue when you log them). Sleep and fatigue left blank are ignored, not counted as failures.
 
 ### Laptop
 

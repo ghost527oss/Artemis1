@@ -183,3 +183,13 @@ test('normalize cleans exam weeks, rosen edition, progress, ticks and log unit f
   st.settings.rosenEdition = '8';
   assert.equal(store.importText(JSON.stringify(st)).state.settings.rosenEdition, '8');
 });
+
+test('reset also removes the legacy v1 key so old data does not return', () => {
+  mem.clear();
+  const old = valid();
+  mem.set(store.LEGACY_KEY, JSON.stringify(old));
+  store.load();
+  store.reset();
+  assert.equal(mem.has(store.LEGACY_KEY), false);
+  assert.equal(mem.has(store.KEY), false);
+});

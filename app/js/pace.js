@@ -303,11 +303,11 @@
     var w = Math.min(1, hs.length / K.recentWeeks);
     var actual = avg(hs);
     var likely = actual === null ? planned : w * actual + (1 - w) * planned;
-    var spread = hs.length >= 2 ? sd(hs) : 0.2 * planned;
+    var spread = hs.length >= 2 ? Math.max(sd(hs), 0.1 * likely) : 0.2 * planned;
     return {
       planned: planned, likely: likely,
-      optimistic: Math.min(likely + spread, planned * 1.1),
-      pessimistic: Math.max(likely - spread, likely * 0.5),
+      optimistic: Math.max(likely, Math.min(likely + spread, planned * 1.1)),
+      pessimistic: Math.min(likely, Math.max(likely - spread, likely * 0.5)),
       weeksLogged: hs.length, sd: spread, weight: w,
       source: hs.length ? 'blend of ' + planned + ' h plan and your last ' + hs.length + ' week(s): ' + round1(actual) + ' h/week' : 'plan only (no completed logged weeks yet)'
     };
@@ -424,11 +424,11 @@
         names.forEach(function (n) { end[n] = r[n].end; margin[n] = S.diffDays(d.date, r[n].end); });
         deadlines.push({
           deadlineId: id, title: d.title, blockId: b.id, date: d.date, end: end, margin: margin,
-          marginWithTypicalExams: noExams ? margin.likely - added(end.likely) : margin.likely
+          marginWithTypicalExams: margin.likely - added(end.likely)
         });
       });
     });
-    var exam = { entered: !noExams, count: (st.examWeeks || []).length, typicalAddedDays: noExams ? added(lanes.M.end.likely) : null };
+    var exam = { entered: !noExams, count: (st.examWeeks || []).length, typicalAddedDays: added(lanes.M.end.likely), coveredUntil: lastExam };
     return {
       today: today, start: ctx.start, scope: SCOPES[o.scope || st.scope] ? (o.scope || st.scope) : 'core',
       hours: band, blocks: blocks, lanes: lanes, deadlines: deadlines, exam: exam, notices: notices(state, ctx, exam), items: ctx.items
@@ -442,6 +442,7 @@
     var unknown = ctx.items.filter(function (i) { return i.excludedUnknown && i.tag !== 'optional'; });
     if (unknown.length) out.push('No known total, left out of projections: ' + unknown.map(function (i) { return i.id; }).join(', ') + '. Enter a total to include them.');
     if (!exam.entered) out.push('No exam weeks entered: dates are optimistic. A typical year adds about ' + Math.round(K.examDayShare * 100) + '% extra calendar days (' + exam.typicalAddedDays + ' days to the end of lane M).');
+    else if (exam.typicalAddedDays > 0) out.push('Exam weeks are entered up to ' + exam.coveredUntil + '. Later exam weeks are still unknown, so a typical allowance of about ' + exam.typicalAddedDays + ' days is added after that to the end of lane M in the "with typical exams" margins.');
     if (st.rosenEdition !== '7' && st.rosenEdition !== '8') out.push('Rosen edition not set. Chapter titles are verified for the 7th edition only; 60 pages per chapter is assumed.');
     if (st.rosenEdition === '8') out.push('Rosen 8th edition: chapter grouping follows the 7th edition and is unverified for the 8th.');
     var def = ctx.items.filter(function (i) { return i.included && i.rateEstimate && i.remaining > 0; }).map(function (i) { return i.book; });
@@ -583,7 +584,7 @@
         : (need !== null ? 'About ' + need + ' h/week (now ' + round1(p.hours.likely) + ') would close it' : 'More hours alone cannot close it')
           + (drop && drop.dropped.length ? '; or drop ' + drop.dropped.length + ' stretch/optional item(s): ' + drop.dropped.slice(0, 6).join(', ') + (drop.fits ? '' : ' (still not enough)') : '.');
       add('deadline-' + key, sev, d.blockId + ' vs ' + d.title,
-        d.blockId + ' likely ends ' + d.end.likely + ' (range ' + d.end.optimistic + ' to ' + d.end.pessimistic + '), deadline ' + d.date + (p.exam.entered ? '' : '; without exam weeks, typical exam time adds about ' + (d.margin.likely - d.marginWithTypicalExams) + ' days'),
+        d.blockId + ' likely ends ' + d.end.likely + ' (range ' + d.end.optimistic + ' to ' + d.end.pessimistic + '), deadline ' + d.date + (d.margin.likely - d.marginWithTypicalExams <= 0 ? '' : (p.exam.entered ? '; exam weeks not yet entered after ' + p.exam.coveredUntil : '; without exam weeks') + ', typical exam time adds about ' + (d.margin.likely - d.marginWithTypicalExams) + ' days'),
         d.margin.likely, fix);
     });
     // Checkpoint for GATE 2030.
@@ -593,10 +594,10 @@
         (cp.reasons.length ? cp.reasons.join('; ') : 'M15 or P12 within ' + cp.marginDays + ' days of the checkpoint') + '. Checkpoint date ' + cp.date + ' (' + cp.source + '), reviewed ' + cp.review,
         cp.marginDays, cp.tripped ? 'Rule: make GATE 2030 the main attempt and sit GATE 2029 as practice, or close the gap with more hours or fewer stretch items.' : 'Watch it at the ' + cp.review + ' review.');
     }
-    // Overdue blocks (existing scheduler semantics).
+    // Overdue blocks against the fixed plan calendar (not the pace projection above).
     var sched = S.computeSchedule(D.blocks, st.planStart || D.settings.planStart, allBusy(st), state.blocksDone || {}, { today: today });
     sched.filter(function (e) { return e.lateDays > 0 && !(state.blocksDone || {})[e.id]; }).forEach(function (e) {
-      add('overdue-' + e.id, 'medium', 'Block ' + e.id + ' is past its date', e.id + ' planned end ' + e.plannedEnd + ' passed ' + e.lateDays + ' day(s) ago and it is not ticked done',
+      add('overdue-' + e.id, 'low', 'Block ' + e.id + ' is past its plan-calendar date', 'Fixed plan calendar (not your pace): ' + e.id + ' planned end ' + e.plannedEnd + ' passed ' + e.lateDays + ' day(s) ago and it is not ticked done',
         -e.lateDays, 'Tick it done if finished, or log the sessions so the projection reflects your real pace.');
     });
     // No log recently.
@@ -673,8 +674,8 @@
     if (!(w.hHours >= K.hFull * K.hShare * target)) reasons.push('H-hours ' + round1(w.hHours) + ' h below ' + round1(K.hFull * K.hShare * target) + ' h');
     var r = retentionOfWeek(state, w.start);
     if (r !== null && r < K.retentionMin) reasons.push('retention ' + Math.round(r * 100) + '% below 80%');
-    if (w.sleep === null) reasons.push('no sleep logged'); else if (w.sleep < K.sleepMin) reasons.push('sleep ' + round1(w.sleep) + ' h below 7');
-    if (w.fatigue === null) reasons.push('no fatigue logged'); else if (w.fatigue > K.fatigueMax) reasons.push('fatigue ' + round1(w.fatigue) + ' above 3');
+    if (w.sleep !== null && w.sleep < K.sleepMin) reasons.push('sleep ' + round1(w.sleep) + ' h below 7');
+    if (w.fatigue !== null && w.fatigue > K.fatigueMax) reasons.push('fatigue ' + round1(w.fatigue) + ' above 3');
     return reasons;
   }
 
@@ -689,21 +690,22 @@
     var begin = first ? mondayOf(first) : mon;
     if (base === null) base = first ? Math.min(cap, Math.max(weekStats(state, begin).hours, 4)) : Math.min(10, cap);
     base = Math.min(base, cap);
-    var target = base, streak = 0, held = false, reasons = [];
+    var target = base, streak = 0, held = false, failed = false, reasons = [];
     for (var w = begin; w < mon; w = S.addDays(w, 7)) {
       if (weekIsExam(st, w)) continue;
       var ws = weekStats(state, w), why = weekPass(state, ws, target);
       if (w >= S.addDays(mondayOf(today), 0)) break;
-      if (!why.length) streak++; else { streak = 0; reasons = why; }
-      if (streak >= 2) { target = Math.min(cap, target * K.step); streak = 0; reasons = []; }
+      if (!why.length) { streak++; reasons = []; } else { streak = 0; reasons = why; failed = true; }
+      if (streak >= 2) { target = Math.min(cap, target * K.step); streak = 0; reasons = []; failed = false; }
     }
-    held = target < cap && reasons.length > 0;
+    held = target < cap && failed;
     return { hours: round1(target), base: round1(base), cap: cap, factor: round1(target / base * 100) / 100, held: held, streak: streak, reasons: reasons };
   }
 
   function statusFor(frac, elapsed, past) {
     if (frac >= 1) return 'done';
     if (past) return 'behind';
+    if (!(elapsed > 0)) return 'open';
     if (frac >= elapsed * 1.15) return 'ahead';
     if (frac >= elapsed * 0.7) return 'on track';
     return 'behind';
@@ -802,6 +804,7 @@
     var out = [], from = month + '-01', to = monthEnd(month);
     var st = state.settings || {}, planStart = st.planStart || D.settings.planStart;
     var asOf = to < today ? to : today;
+    var elapsedFrac = today >= from && today <= to ? (S.diffDays(today, from) + 1) / (S.diffDays(to, from) + 1) : 1;
     var p = project(state, today, {});
     p.blocks.forEach(function (b) {
       if (!BLOCK_ITEMS[b.id] || b.done) return;
@@ -813,25 +816,27 @@
     var cses = B.items.filter(function (i) { return i.book === 'cses'; });
     var solved = 0, items = itemList(state, asOf, { scope: 'all' });
     items.forEach(function (i) { if (i.book === 'cses') solved += i.done; });
-    cses.length && out.push(trackStatus(month + '|cses', 'CSES problems solved by end of month', Math.round(solved), cumulativeTarget('CSES solved', to, planStart), to < today, from > today));
+    cses.length && out.push(trackStatus(month + '|cses', 'CSES problems solved by end of month', Math.round(solved), cumulativeTarget('CSES solved', to, planStart), to < today, from > today, elapsedFrac));
     var contests = (state.metrics || []).filter(function (m) { return m && m.kind === 'cf' && S.isISO(m.date) && m.date >= from && m.date <= to && m.date <= today; }).length;
-    out.push(trackStatus(month + '|contests', 'Contests this month (lower end of docs/07)', contests, K.contestsPerMonth, to < today, from > today));
+    out.push(trackStatus(month + '|contests', 'Contests this month (lower end of docs/07)', contests, K.contestsPerMonth, to < today, from > today, elapsedFrac));
     var scored = items.filter(function (i) { return i.mastery !== null; });
     var ok = scored.filter(function (i) { return i.mastery >= 9; }).length;
     if (scored.length) out.push(trackStatus(month + '|mastery', 'Items with mastery >= 9/12 (of ' + scored.length + ' scored)', ok, scored.length, to < today, from > today));
     return out;
   }
 
-  function trackStatus(key, text, actual, target, past, opts_future) {
+  function trackStatus(key, text, actual, target, past, opts_future, elapsed) {
     var frac = target > 0 ? actual / target : 1;
+    var scale = elapsed > 0 && elapsed < 1 ? elapsed : 1; // pro-rate inside the current month
+    if (!past && scale < 1 && frac < 1 && target * scale < 1) return { key: key, text: text, actual: actual, target: target, manual: false, status: 'open' };
     if (!past && actual === 0 && opts_future) return { key: key, text: text, actual: actual, target: target, manual: false, status: 'open' };
-    return { key: key, text: text, actual: actual, target: target, manual: false, status: frac >= 1 ? 'done' : past ? 'behind' : frac >= 0.7 ? 'on track' : 'behind' };
+    return { key: key, text: text, actual: actual, target: target, manual: false, status: frac >= 1 ? 'done' : past ? 'behind' : frac >= 0.7 * scale ? 'on track' : 'behind' };
   }
 
   var pace = {
     K: K, RATES: RATES, BLOCK_ITEMS: BLOCK_ITEMS, LANE_OF: LANE_OF, LANE_SHARE: LANE_SHARE,
     mondayOf: mondayOf, addExamWeek: addExamWeek, removeExamWeek: removeExamWeek, examBusy: examBusy, allBusy: allBusy,
-    checkpointDate: checkpointDate, itemList: itemList, rateFor: rateFor, weeklyHoursBand: weeklyHoursBand,
+    statusFor: statusFor, checkpointDate: checkpointDate, itemList: itemList, rateFor: rateFor, weeklyHoursBand: weeklyHoursBand,
     project: project, gate2030Checkpoint: gate2030Checkpoint, hoursNeeded: hoursNeeded, dropToFit: dropToFit, fitReport: fitReport,
     risks: risks, weeklyReport: weeklyReport, monthlyReport: monthlyReport, loadProgression: loadProgression,
     weeklyTargets: weeklyTargets, monthlyMilestones: monthlyMilestones, monthEnd: monthEnd

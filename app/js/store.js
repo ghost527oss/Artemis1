@@ -164,7 +164,7 @@
     return st;
   }
 
-  // No v2 data: read the old v1 key (never deleted), migrate it and save under the v2 key.
+  // No v2 data: read the old v1 key (kept until reset), migrate it and save under the v2 key.
   function migrateLegacy() {
     var text = null;
     try { text = root.localStorage.getItem(LEGACY_KEY); } catch (e) { return defaults(); }
@@ -235,7 +235,7 @@
     },
 
     reset: function () {
-      try { root.localStorage.removeItem(KEY); } catch (e) { /* storage unavailable */ }
+      try { root.localStorage.removeItem(KEY); root.localStorage.removeItem(LEGACY_KEY); } catch (e) { /* storage unavailable */ }
       return defaults();
     }
   };
