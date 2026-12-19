@@ -27,7 +27,7 @@
   }
   function root_(w, h, label, cls) {
     var s = svg('svg', { viewBox: '0 0 ' + w + ' ' + h, 'class': 'chart ' + (cls || ''), role: 'img', 'aria-label': label, focusable: 'false' });
-    s.style.minWidth = Math.min(w, 520) + 'px';
+    s.style.minWidth = cls === 'bars' ? '0' : Math.min(w, 520) + 'px';
     return s;
   }
 
@@ -67,7 +67,7 @@
 
   // Weekly hours: one bar per week, a tick for the target.
   function bars(weeks, opts) {
-    var o = opts || {}, W = 560, H = 170, L = 30, B = 24, T = 10, R = 8;
+    var o = opts || {}, W = 440, H = 170, L = 30, B = 24, T = 10, R = 8;
     var label = o.label || 'Weekly hours against target';
     var s = root_(W, H, label + ': ' + weeks.map(function (w) { return w.label + ' ' + w.value + ' h of ' + w.target; }).join('; '), 'bars');
     var max = nice(Math.max.apply(null, weeks.map(function (w) { return Math.max(w.value, w.target); }).concat([1])));
@@ -110,7 +110,7 @@
   // Projection bands on a date axis. A row's band runs optimistic to pessimistic with a tick at likely.
   function bands(rows, opts) {
     var o = opts || {}, L = 84, R = 14, T = 26, RH = 30, W = 720;
-    var H = T + rows.length * RH + 26;
+    var nm = (o.marks || []).length, H = T + rows.length * RH + 14 + Math.max(1, Math.min(nm, 3)) * 14;
     var dates = [];
     rows.forEach(function (r) { ['optimistic', 'likely', 'pessimistic'].forEach(function (k) { if (r[k]) dates.push(r[k]); }); });
     (o.marks || []).forEach(function (m) { if (S.isISO(m.date)) dates.push(m.date); });
@@ -132,7 +132,7 @@
         if (d < from || d > to) return;
         var xx = x(d);
         s.appendChild(svg('line', { x1: xx, x2: xx, y1: T - 4, y2: H - 22, 'class': 'grid' }));
-        s.appendChild(svg('text', { x: xx + 3, y: T - 9, 'class': 'axis' }, d.slice(5, 7) === '01' ? String(y) : 'Jul ' + y));
+        if (xx < W - 50) s.appendChild(svg('text', { x: xx + 3, y: T - 9, 'class': 'axis' }, d.slice(5, 7) === '01' ? String(y) : 'Jul ' + y));
       });
     }
     rows.forEach(function (r, i) {
@@ -144,11 +144,16 @@
       }
       if (r.likely) s.appendChild(svg('line', { x1: x(r.likely), x2: x(r.likely), y1: cy - 10, y2: cy + 10, 'class': 'likely ' + (r.cls || '') }));
     });
-    (o.marks || []).forEach(function (m, i) {
-      if (!S.isISO(m.date)) return;
-      var xx = x(m.date), anchor = xx > W - 90 ? 'end' : 'start';
-      s.appendChild(svg('line', { x1: xx, x2: xx, y1: T - 4, y2: H - 22, 'class': 'mark ' + (m.cls || '') }));
-      s.appendChild(svg('text', { x: xx + (anchor === 'end' ? -3 : 3), y: H - 8 - (i % 2) * 0, 'text-anchor': anchor, 'class': 'marklabel ' + (m.cls || '') }, m.label));
+    // Label rows: a label goes on the first row where it does not touch the previous label on that row.
+    var lastEnd = [], base = T + rows.length * RH + 6;
+    (o.marks || []).slice().filter(function (m) { return S.isISO(m.date); }).sort(function (a, b) { return a.date < b.date ? -1 : 1; }).forEach(function (m) {
+      var xx = x(m.date), anchor = xx > W - 110 ? 'end' : 'start', wpx = m.label.length * 6.6 + 6;
+      var x0 = anchor === 'end' ? xx - wpx : xx, row = 0;
+      while (lastEnd[row] !== undefined && lastEnd[row] > x0) row++;
+      lastEnd[row] = x0 + wpx;
+      var ty = base + 10 + row * 14;
+      s.appendChild(svg('line', { x1: xx, x2: xx, y1: T - 4, y2: ty - 11, 'class': 'mark ' + (m.cls || '') }));
+      s.appendChild(svg('text', { x: xx + (anchor === 'end' ? -3 : 3), y: ty, 'text-anchor': anchor, 'class': 'marklabel ' + (m.cls || '') }, m.label));
     });
     return s;
   }

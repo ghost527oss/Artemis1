@@ -170,3 +170,5 @@ svg.spark { width: 120px; height: 28px; vertical-align: middle; }
 .tracker td input[type="number"] { width: 5.5em; }
 .tracker td input[type="text"] { width: 100%; min-width: 9em; }
 .tracker td input[type="date"] { width: 9.5em; }
+@media (max-width: 480px) { .bigfit { font-size: 17px; } table { font-size: 13px; } th, td { padding: 6px 7px; } }
+svg.chart.bars { max-height: 260px; }

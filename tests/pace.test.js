@@ -166,7 +166,7 @@ test('GATE 2029 fit: essential scope fits the default 22 h plan, all scope does 
 });
 
 test('GATE 2030 checkpoint date is computed: entered, from exam weeks, or an assumed estimate', () => {
-  assert.deepEqual(P.checkpointDate({}), { date: '2028-11-27', source: 'assumed (reference estimate, enter your exam weeks)', assumed: true });
+  assert.deepEqual(P.checkpointDate({}), { date: '2028-11-27', source: 'assumed reference estimate, enter your exam weeks', assumed: true });
   const c = P.checkpointDate({ examWeeks: [{ start: '2028-03-06' }, { start: '2028-11-20' }] });
   assert.equal(c.date, '2028-11-20');
   assert.equal(c.assumed, false);

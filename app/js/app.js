@@ -246,13 +246,27 @@
       pessimistic: Math.min.apply(null, rows.map(function (d) { return d.margin.pessimistic; })) };
   }
   function days(n) { return Math.abs(n) + (Math.abs(n) === 1 ? ' day' : ' days'); }
+  // Short spans stay in days; long spans read as weeks, months or years so a big number is not alarming nonsense.
+  function span(n) {
+    var a = Math.abs(n);
+    if (a < 60) return days(a);
+    if (a < 365) return 'about ' + Math.round(a / 30.4) + ' months';
+    var y = Math.round(a / 36.5) / 10;
+    return 'about ' + y + ' years';
+  }
   function fitSentence(g) {
     if (!g) return 'GATE 2029 deadline not found in the plan data.';
-    return g.likely >= 0
-      ? 'Likely finish: ' + days(g.likely) + ' before the GATE 2029 deadline (' + g.row.date + '). Range: ' + (g.optimistic >= 0 ? days(g.optimistic) + ' early' : days(g.optimistic) + ' late') + ' to ' + (g.pessimistic >= 0 ? days(g.pessimistic) + ' early.' : days(g.pessimistic) + ' late.')
-      : 'Likely finish: ' + days(g.likely) + ' after the GATE 2029 deadline (' + g.row.date + '). Range: ' + (g.optimistic >= 0 ? days(g.optimistic) + ' early' : days(g.optimistic) + ' late') + ' to ' + days(g.pessimistic) + ' late.';
+    var o = g.optimistic >= 0 ? span(g.optimistic) + ' early' : span(g.optimistic) + ' late';
+    var q = g.pessimistic >= 0 ? span(g.pessimistic) + ' early' : span(g.pessimistic) + ' late';
+    return (g.likely >= 0 ? 'At your pace the plan finishes ' + span(g.likely) + ' before' : 'At your pace the plan finishes ' + span(g.likely) + ' after')
+      + ' the GATE 2029 deadline (' + g.row.date + '). Range: ' + o + ' to ' + q + '.';
   }
-
+  function fitHelp(g, today, p) {
+    if (!g || g.likely >= 0) return '';
+    var need = PC.hoursNeeded(state, today, 'GATE29', {});
+    var s = 'Why: the whole plan is about 22 h/week for two years, and you are logging ' + round1(p.hours.likely) + ' h/week, so it stretches in proportion. ';
+    return s + (need !== null ? 'About ' + need + ' h/week would meet the deadline; the Reports view shows which items to cut if that is not possible.' : 'More hours alone cannot close it; the Reports view shows which items to cut.');
+  }
   function addExamWeekAt(iso, buffer) {
     state.settings.examWeeks = PC.addExamWeek(state.settings.examWeeks, iso, { buffer: !!buffer });
     commit('Exam week added (Monday to Sunday' + (buffer ? ', plus 7 buffer days' : '') + '). Projections updated.');
@@ -287,6 +301,7 @@
     out.push(card(fitCls, [el('div', { className: 'label mono muted', text: 'GATE 2029 FIT' }),
       el('div', { className: 'bigfit' }, [g ? chip(g.likely >= 0 ? (g.pessimistic >= 0 ? 'fits' : 'tight') : 'late') : '', ' ', fitSentence(g)]),
       el('p', { className: 'muted', text: 'Computed from your logged hours and units, not a fixed calendar. Pace: ' + p.hours.source + '.' }),
+      fitHelp(g, today, p) ? el('p', { text: fitHelp(g, today, p) }) : '',
       el('div', { className: 'row' }, [el('a', { href: '#risks', text: 'See risks' }), el('a', { href: '#timeline', text: 'See timeline' })])]));
     if (!p.exam.entered) {
       out.push(el('div', { className: 'alert' }, [el('b', { text: 'No exam weeks entered. ' }),
@@ -308,7 +323,7 @@
     if (rs.length > top.length) out.push(el('p', null, el('a', { href: '#risks', text: 'All ' + rs.length + ' items' })));
 
     out.push(el('h3', { text: 'Weekly hours, last 8 weeks' }));
-    out.push(chartBox(CH.bars(weekBars(today, 8)), 'Bars are logged hours. The orange tick is that week\'s target (rises 10% after two good weeks, 0 in exam weeks).'));
+    out.push(chartBox(CH.bars(weekBars(today, 8)), 'Bars are logged hours. The red tick is that week\'s target (rises 10% after two good weeks, 0 in exam weeks).'));
 
     out.push(el('h3', { text: 'Projected finish by lane' }));
     var rowsL = ['M', 'P'].map(function (l) {

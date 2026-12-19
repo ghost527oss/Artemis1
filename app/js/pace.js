@@ -164,7 +164,7 @@
     if (S.isISO(st.sem5EndSems)) return { date: st.sem5EndSems, source: 'entered', assumed: false };
     var wk = ((st.examWeeks) || []).filter(function (w) { return w.start >= '2028-11-01' && w.start <= '2029-01-15'; })[0];
     if (wk) return { date: wk.start, source: 'exam week', assumed: false };
-    return { date: '2028-11-27', source: 'assumed (reference estimate, enter your exam weeks)', assumed: true };
+    return { date: '2028-11-27', source: 'assumed reference estimate, enter your exam weeks', assumed: true };
   }
 
   /* ---------------- logs, rates, items ---------------- */
