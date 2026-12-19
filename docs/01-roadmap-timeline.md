@@ -19,7 +19,9 @@ No exam windows are assumed. The projected dates below are the plan with no exam
 | Situation (reference scenario checked with the app's scheduler: about 10 exam weeks a year, sem 2-5 mid-sems of 10 days and end-sems of 24 days) | Result |
 |---|---|
 | Reference scenario windows | No deadline conflicts. Last content blocks end in Oct 2028, 4-5 weeks before the end-sems. M16 and P13 end 17 days before GATE 2029 |
-| Each window 5 days longer (+40 days in total) | Still no conflicts; P13's margin drops to 5 days |
+| Each window 3 days longer (+24 days in total) | No conflicts, checkpoint does not trip (M15 ends 12 Nov 2028, P12 ends 19 Nov 2028) |
+| Each window 4 days longer (+32 days in total) | No GATE 2029 conflict, but the GATE 2030 checkpoint trips: P12 ends 24 Dec 2028, after the assumed start of the sem 5 end-sems (27 Nov 2028) |
+| Each window 5 days longer (+40 days in total) | No GATE 2029 conflict, checkpoint tripped (P12 ends 1 Jan 2029); P13's margin drops to 5 days |
 | Each window 7 days longer (+56 days) | GATE 2029 conflicts (M16 4 days late, P13 11 days late) |
 | Sem 5 end-sems (X8) end up to 17 days later | No conflicts. 18 days later: M16 and P13 1 day late |
 | Up to 17 days lost (illness, family) between 21 Dec 2028 and GATE | No conflicts. More: M16 and P13 late |
@@ -28,7 +30,7 @@ No exam windows are assumed. The projected dates below are the plan with no exam
 | 20 h college weeks | GATE 2029 conflicts (M16 9 days late, P13 15 days late) |
 | 18 h college weeks | QF27, ICPC27, PROS28 and GATE 2029 all conflict |
 
-The slack before the end-sems absorbs slips in content blocks. It cannot absorb anything after 20 Dec 2028: there the only buffer is the 17 days before GATE 2029. Possible but hard: the plan needs about 22 h in every non-exam week. The checkpoint rule in [06-milestones-reviews-decisions.md](06-milestones-reviews-decisions.md) moves the main GATE attempt to 2030 only if content (M15 or P12) runs into the sem 5 end-sems (about 4 weeks of total slip) or a GATE 2029 conflict shows.
+The slack before the end-sems absorbs slips in content blocks. It cannot absorb anything after 20 Dec 2028: there the only buffer is the 17 days before GATE 2029. Possible but hard: the plan needs about 22 h in every non-exam week. The checkpoint rule in [06-milestones-reviews-decisions.md](06-milestones-reviews-decisions.md) moves the main GATE attempt to 2030 if M15 or P12 is projected to end on or after the first day of the sem 5 end-semester exams, or a GATE 2029 conflict shows. In the table that trips at about 4 days of extra exam time per window (32 days in total), before any GATE 2029 conflict does. The app computes the checkpoint date from your exam weeks (assumed 27 Nov 2028 until you enter them).
 
 ## Lane M: maths and theory (10-12 h per college week)
 

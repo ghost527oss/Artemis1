@@ -268,7 +268,7 @@
       { trigger: 'Probability weak', rule: 'No quant interview prep until Stat 110 topics score >=9/12' },
       { trigger: 'CF rating flat for 2 quarters', rule: 'Change the practice method first (problem band, upsolving, timing), not the hours' },
       { trigger: 'College exams', rule: 'Drills only (Anki + mental maths) from 1 week before mid-sems and 2 weeks before end-sems until the last paper. Replace the estimated window in the app with the real dates' },
-      { trigger: 'Checkpoint, 1 Sep 2028', rule: 'If M15 or P12 projects past the start of the sem 5 end-sems, or any GATE 2029 conflict shows: make GATE 2030 the main attempt and sit GATE 2029 as practice' },
+      { trigger: 'Checkpoint, 1 Sep 2028', rule: 'Compare the projected end of M15 and P12 with the checkpoint date: the first day of your sem 5 end-semester exams (the app takes it from your exam weeks starting on or after 1 Nov 2028, or the setting you enter; 27 Nov 2028 is assumed until then). If either ends on or after that date, or any GATE 2029 conflict shows: make GATE 2030 the main attempt and sit GATE 2029 as practice' },
       { trigger: 'Block fails its exit test', rule: 'Mastery rule: max +3 weeks, then advance and carry the topic as weak' },
       { trigger: 'Strong GATE rank vs average SWE offer', rule: 'M.Tech at IISc / top IIT is likely better' },
       { trigger: 'Elite quant offer', rule: 'Take it' }
