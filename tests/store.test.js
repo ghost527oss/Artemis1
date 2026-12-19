@@ -19,14 +19,12 @@ const store = globalThis.A1.store;
 
 const valid = () => JSON.parse(JSON.stringify(store.defaults()));
 
-test('defaults copy the estimated exam windows without sharing objects', () => {
+test('defaults start with no exam windows and do not share objects', () => {
   const d = store.defaults();
   assert.equal(d.version, 1);
-  assert.deepEqual(d.settings.busyPeriods, data.settings.busyPeriods);
-  d.settings.busyPeriods[0].start = '2000-01-01';
-  d.settings.busyPeriods.pop();
-  assert.equal(data.settings.busyPeriods.length, 8);
-  assert.notEqual(data.settings.busyPeriods[0].start, '2000-01-01');
+  assert.deepEqual(d.settings.busyPeriods, []);
+  d.settings.busyPeriods.push({ start: '2000-01-01', end: '2000-01-02', label: 'x' });
+  assert.equal(data.settings.busyPeriods.length, 0);
 });
 
 test('normalize rejects wrong top-level shape and version', () => {

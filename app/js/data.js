@@ -14,7 +14,7 @@
  *             dependsDeadline: [deadlineId], note?}]
  *     In lane order. Default dates come from schedule.computeSchedule(blocks,
  *     settings.planStart, settings.busyPeriods): docs/01-roadmap-timeline.md
- *     lists these projected dates (estimated exam windows included).
+ *     lists these projected dates (no exam weeks, the default).
  *   outline: [{period, laneM, laneP, notes}]   years 3-4, not scheduled
  *   syllabus: [{id, blockId, title, source, guidance, target}]   docs/02
  *   exerciseRules: [{source, rule}]
@@ -37,7 +37,7 @@
  *   planHoursPerWeek: number                   college-week hours the block weeks assume
  *   settings: {planStart, capacity: {college, holiday, exam},
  *              busyPeriods: [{start, end, label, estimate}]}
- *     busyPeriods default to estimated exam windows (docs/01, estimate: true).
+ *     busyPeriods default to an empty list: the user adds real exam weeks.
  */
 (function (root) {
   'use strict';
@@ -373,17 +373,8 @@
     settings: {
       planStart: '2026-12-21',
       capacity: { college: 22, holiday: 38, exam: 3 },
-      // Estimated college exam windows (docs/01). Replace with real dates.
-      busyPeriods: [
-        { start: '2027-03-08', end: '2027-03-17', label: 'Estimate: sem 2 mid-sems', estimate: true },
-        { start: '2027-05-10', end: '2027-06-02', label: 'Estimate: sem 2 end-sems', estimate: true },
-        { start: '2027-09-27', end: '2027-10-06', label: 'Estimate: sem 3 mid-sems', estimate: true },
-        { start: '2027-11-29', end: '2027-12-22', label: 'Estimate: sem 3 end-sems', estimate: true },
-        { start: '2028-03-06', end: '2028-03-15', label: 'Estimate: sem 4 mid-sems', estimate: true },
-        { start: '2028-05-08', end: '2028-05-31', label: 'Estimate: sem 4 end-sems', estimate: true },
-        { start: '2028-09-25', end: '2028-10-04', label: 'Estimate: sem 5 mid-sems', estimate: true },
-        { start: '2028-11-27', end: '2028-12-20', label: 'Estimate: sem 5 end-sems', estimate: true }
-      ]
+      // No default exam windows. Add real exam weeks in the app; projected dates move with them.
+      busyPeriods: []
     }
   };
 

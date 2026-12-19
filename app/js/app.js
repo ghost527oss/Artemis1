@@ -215,19 +215,6 @@
     var out = [el('h2', { text: 'Dashboard' }), el('p', null, ['Today: ', el('b', { text: today }), '. Plan start: ' + state.settings.planStart + '.'])];
 
     var estimates = S.estimatesDue(state.settings.busyPeriods, today).length;
-    var firstEst = D.settings.busyPeriods[0];
-    var earlyReal = state.settings.busyPeriods.some(function (p) { return !p.estimate && p.start < firstEst.start; });
-    if (!state.settings.examsAsked && !earlyReal && today < firstEst.start) {
-      out.push(el('div', { className: 'alert' }, [
-        'Are exams of your current semester still ahead (before ' + firstEst.start + ')? Add them in ',
-        el('a', { href: '#settings', text: 'Settings' }),
-        ' now: M1, P1 and every later block move with them. ',
-        el('button', { type: 'button', text: 'No exams before ' + firstEst.start, onclick: function () {
-          state.settings.examsAsked = today;
-          commit();
-        } })
-      ]));
-    }
     if (!state.settings.busyPeriods.length) {
       out.push(el('div', { className: 'alert' }, [
         'No exam or busy periods set. Add your semester exam dates in ',
@@ -771,10 +758,6 @@
     var capNote = el('p', { className: 'muted', text: 'Block lengths assume ' + D.planHoursPerWeek + ' h college weeks. A lower value stretches every projected block (18 h: x' +
       round1(D.planHoursPerWeek / 18) + '). Holiday weeks do not shorten blocks automatically: finish early and tick the block done.' });
 
-    // Offer the estimates only when no periods exist (after a reset or an import
-    // without periods), so a replaced estimate is never added back.
-    var missing = st.busyPeriods.length ? [] : D.settings.busyPeriods;
-
     var bs = el('input', { type: 'date', required: true });
     var be = el('input', { type: 'date', required: true });
     var bl = el('input', { type: 'text', maxlength: 100, placeholder: 'e.g. Sem 2 end exams' });
@@ -802,7 +785,7 @@
 
     return [el('h2', { text: 'Settings' }), general, capNote,
       el('h3', { text: 'Exam and busy periods' }),
-      el('p', { className: 'muted', text: 'Days inside these periods are not counted as study days. Blocks after them move later; deadlines do not. [ESTIMATE] rows are guesses (docs/01): remove each one and add the real dates when your timetable is out.' }),
+      el('p', { className: 'muted', text: 'Days inside these periods are not counted as study days. Blocks after them move later; deadlines do not. No exam weeks are set by default: add the real dates when your timetable is out.' }),
       st.busyPeriods.length ? table(['Start', 'End', 'Label', ''], st.busyPeriods.map(function (p) {
         return [p.start, p.end, [String(p.label || ''), p.estimate ? [' ', flag('ESTIMATE')] : ''], el('button', { type: 'button', text: 'Remove', onclick: function () {
           st.busyPeriods = st.busyPeriods.filter(function (x) { return x !== p; });
@@ -810,11 +793,6 @@
         } })];
       })) : empty('None yet.'),
       busyForm,
-      missing.length ? el('button', { type: 'button', text: 'Add the ' + missing.length + ' estimated exam windows', onclick: function () {
-        missing.forEach(function (d) { st.busyPeriods.push({ start: d.start, end: d.end, label: d.label, estimate: true }); });
-        st.busyPeriods.sort(function (a, b) { return a.start < b.start ? -1 : 1; });
-        commit('Estimated exam windows added.');
-      } }) : '',
       el('h3', { text: 'Backup' }),
       el('p', { className: 'muted', text: 'Data lives only in this browser (localStorage). Export a backup every week.' }),
       el('div', { className: 'row' }, [

@@ -47,7 +47,7 @@ Targets, not guarantees. Min = on track for route A. Ambitious = route B is live
 | Interview invite | 1-2 week sprint; about 70% of study time on it |
 | Probability weak | No quant interview prep until Stat 110 topics score >=9/12 |
 | CF rating flat for 2 quarters | Change the practice method first (problem band, upsolving, timing), not the hours |
-| College exams | Drills only (Anki + mental maths) from 1 week before mid-sems and 2 weeks before end-sems until the last paper. Replace the estimated window in the app with the real dates |
+| College exams | Drills only (Anki + mental maths) from 1 week before mid-sems and 2 weeks before end-sems until the last paper. Add the real exam weeks in the app |
 | Checkpoint, 1 Sep 2028 | If M15 or P12 projects past the start of the sem 5 end-sems, or any GATE 2029 conflict shows: make GATE 2030 the main attempt and sit GATE 2029 as practice |
 | Block fails its exit test | Mastery rule in [05-study-method.md](05-study-method.md) |
 | Strong GATE rank vs average SWE offer | M.Tech at IISc / top IIT is likely better |

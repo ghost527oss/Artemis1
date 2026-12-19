@@ -63,21 +63,12 @@ test('deadlines match docs/04 ids and expected ISO dates', () => {
   }
 });
 
-test('estimated exam windows match docs/01', () => {
-  const docRows = rows(doc('01-roadmap-timeline.md'), /^X\d+$/);
-  const busy = data.settings.busyPeriods;
-  assert.equal(docRows.length, busy.length);
-  assert.equal(busy.length, 8);
-  docRows.forEach(([, exams, start, end], i) => {
-    assert.equal(busy[i].start, start);
-    assert.equal(busy[i].end, end);
-    assert.equal(busy[i].label, 'Estimate: ' + exams.charAt(0).toLowerCase() + exams.slice(1));
-    assert.equal(busy[i].estimate, true);
-    assert.ok(start <= end && (i === 0 || busy[i - 1].end < start), 'sorted, disjoint');
-  });
+test('no default exam windows, and docs/01 lists none', () => {
+  assert.deepEqual(data.settings.busyPeriods, []);
+  assert.equal(rows(doc('01-roadmap-timeline.md'), /^X\d+$/).length, 0);
 });
 
-test('default projected schedule (estimated exams) matches every block row in docs/01', () => {
+test('default projected schedule (no exam weeks) matches every block row in docs/01', () => {
   const docRows = rows(doc('01-roadmap-timeline.md'), /^[MP]\d+$/);
   assert.equal(docRows.length, data.blocks.length);
   const s = Object.fromEntries(S.computeSchedule(data.blocks, data.settings.planStart, data.settings.busyPeriods).map((e) => [e.id, e]));
@@ -140,7 +131,7 @@ test('milestones match docs/06 row count; classifications S, S*, M, T', () => {
 
 test('default settings', () => {
   assert.equal(data.settings.planStart, '2026-12-21');
-  assert.ok(data.settings.busyPeriods.every((p) => p.estimate === true));
+  assert.deepEqual(data.settings.busyPeriods, []);
   assert.deepEqual(data.settings.capacity, { college: 22, holiday: 38, exam: 3 });
 });
 

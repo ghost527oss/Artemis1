@@ -7,7 +7,7 @@
  *
  * State shape (version 1)
  *   settings: {planStart, capacity: {college, holiday, exam},
- *              busyPeriods: [{start, end, label, estimate}],   defaults: A1.data estimates
+ *              busyPeriods: [{start, end, label, estimate}],   defaults: empty
  *              examsAsked: iso | ''}   date the user said no exams are due before X1
  *   blocksDone: {blockId: iso}            actual end dates (schedule actualEnds)
  *   syllabus: {itemId: {status: 'todo'|'doing'|'done', doneDate, mastery}}

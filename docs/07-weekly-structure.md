@@ -48,7 +48,7 @@ Use holidays to finish blocks early or clear the revision queue, not to add a th
 |---|---|
 | Anki + mental maths only | 0-5 |
 
-Starts 1 week before mid-sems and 2 weeks before end-sems. The app holds estimated windows; replace them with the real dates so blocks shift correctly.
+Starts 1 week before mid-sems and 2 weeks before end-sems. The app holds no exam weeks by default; add the real ones so blocks shift correctly.
 
 ## Deload week (every 6-8 weeks, ~60% of normal)
 
