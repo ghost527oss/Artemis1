@@ -154,12 +154,8 @@
     return list[0] || null;
   }
 
-  function entryOn(sched, lane, day) {
-    for (var i = 0; i < sched.length; i++) {
-      var e = sched[i];
-      if (e.lane === lane && e.projectedStart <= day && day <= e.projectedEnd) return e;
-    }
-    return null;
+  function entryOn(sched, lane, day, today) {
+    return S.entryForDay(sched, lane, day, today, state.blocksDone);
   }
 
   function itemState(id) {
@@ -218,7 +214,20 @@
     var sched = schedule(today);
     var out = [el('h2', { text: 'Dashboard' }), el('p', null, ['Today: ', el('b', { text: today }), '. Plan start: ' + state.settings.planStart + '.'])];
 
-    var estimates = state.settings.busyPeriods.filter(function (p) { return p.estimate; }).length;
+    var estimates = S.estimatesDue(state.settings.busyPeriods, today).length;
+    var firstEst = D.settings.busyPeriods[0];
+    var earlyReal = state.settings.busyPeriods.some(function (p) { return !p.estimate && p.start < firstEst.start; });
+    if (!state.settings.examsAsked && !earlyReal && today < firstEst.start) {
+      out.push(el('div', { className: 'alert' }, [
+        'Are exams of your current semester still ahead (before ' + firstEst.start + ')? Add them in ',
+        el('a', { href: '#settings', text: 'Settings' }),
+        ' now: M1, P1 and every later block move with them. ',
+        el('button', { type: 'button', text: 'No exams before ' + firstEst.start, onclick: function () {
+          state.settings.examsAsked = today;
+          commit();
+        } })
+      ]));
+    }
     if (!state.settings.busyPeriods.length) {
       out.push(el('div', { className: 'alert' }, [
         'No exam or busy periods set. Add your semester exam dates in ',
@@ -227,7 +236,7 @@
       ]));
     } else if (estimates) {
       out.push(el('div', { className: 'alert' }, [
-        estimates + ' exam period(s) are estimates. Replace them with your college timetable in ',
+        estimates + ' estimated exam period(s) start within 90 days or have passed. Replace them with your college timetable in ',
         el('a', { href: '#settings', text: 'Settings' }), '.'
       ]));
     }
@@ -365,7 +374,7 @@
 
     var targets = [];
     D.lanes.forEach(function (l) {
-      var e = entryOn(sched, l.id, mon) || entryOn(sched, l.id, S.addDays(mon, 6));
+      var e = entryOn(sched, l.id, mon, today) || entryOn(sched, l.id, S.addDays(mon, 6), today);
       if (!e) return;
       nextItems(e.id, 3).forEach(function (it) {
         targets.push(el('li', { text: e.id + ': ' + it.title + ' (target: ' + it.target + ')' }));
@@ -388,7 +397,7 @@
     else {
       D.lanes.forEach(function (l) {
         var hours = pattern[l.id];
-        var e = entryOn(sched, l.id, day);
+        var e = entryOn(sched, l.id, day, today);
         if (!hours || !e) return;
         var it = nextItems(e.id, 1)[0];
         sugg.push({ key: l.id, text: l.id + ' ' + hours + ': ' + e.id + (it ? ' - ' + it.title : ' - exit test / review') });
@@ -762,9 +771,9 @@
     var capNote = el('p', { className: 'muted', text: 'Block lengths assume ' + D.planHoursPerWeek + ' h college weeks. A lower value stretches every projected block (18 h: x' +
       round1(D.planHoursPerWeek / 18) + '). Holiday weeks do not shorten blocks automatically: finish early and tick the block done.' });
 
-    var missing = D.settings.busyPeriods.filter(function (d) {
-      return !st.busyPeriods.some(function (p) { return p.start === d.start && p.end === d.end; });
-    });
+    // Offer the estimates only when no periods exist (after a reset or an import
+    // without periods), so a replaced estimate is never added back.
+    var missing = st.busyPeriods.length ? [] : D.settings.busyPeriods;
 
     var bs = el('input', { type: 'date', required: true });
     var be = el('input', { type: 'date', required: true });
@@ -801,7 +810,7 @@
         } })];
       })) : empty('None yet.'),
       busyForm,
-      missing.length ? el('button', { type: 'button', text: 'Add ' + missing.length + ' missing estimated exam window(s)', onclick: function () {
+      missing.length ? el('button', { type: 'button', text: 'Add the ' + missing.length + ' estimated exam windows', onclick: function () {
         missing.forEach(function (d) { st.busyPeriods.push({ start: d.start, end: d.end, label: d.label, estimate: true }); });
         st.busyPeriods.sort(function (a, b) { return a.start < b.start ? -1 : 1; });
         commit('Estimated exam windows added.');

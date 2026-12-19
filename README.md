@@ -39,7 +39,7 @@ Open [app/index.html](app/index.html). No install, no internet, no account. Plai
 
 ### First steps in the app
 
-1. Settings: check the plan start date. The app starts with 8 estimated exam windows; replace each with your real exam dates when the timetable is out. Projected block dates move; deadlines do not.
+1. Settings: check the plan start date. The app starts with 8 estimated exam windows; replace each with your real exam dates when the timetable is out. If your current semester's exams are still ahead, add them first (the Dashboard asks). Projected block dates move; deadlines do not.
 2. Settings: after 4 weeks of logs, set college-week hours to your real average. Fewer than 22 h stretches every projected block.
 3. Timeline: tick a block as done when its exit test is passed. An unticked block past its end is extended to today, so the Conflicts table shows when you are late for a deadline.
 4. Log every study session (Study log) and every problem (Problems). M results get re-solve dates at +3 and +14 days.

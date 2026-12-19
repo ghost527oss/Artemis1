@@ -81,7 +81,7 @@
       { id: 'M13', lane: 'M', title: 'TOC for GATE', weeks: 5, notBefore: null, sources: 'Sipser or Linz; GATE Overflow', exitTest: 'GATE TOC PYQ set timed, >=70%', dependsDeadline: [GATE] },
       { id: 'M14', lane: 'M', title: 'Quant interview set: Zhou (3 wk), then Brainstellar hard and timed mental maths (2 wk)', weeks: 5, notBefore: null, sources: 'Zhou; Brainstellar; Zetamac', exitTest: '15 unseen Zhou problems >=60%; Zetamac >=40', dependsDeadline: [] },
       { id: 'M15', lane: 'M', title: 'Compilers for GATE', weeks: 4, notBefore: null, sources: 'Aho et al.; GATE Overflow', exitTest: 'GATE compilers PYQ set timed, >=70%', dependsDeadline: [GATE] },
-      { id: 'M16', lane: 'M', title: 'GATE revision: maths, DM, TOC, compilers (4 wk), then GA and weak topics (1 wk)', weeks: 5, notBefore: '2028-12-21', sources: 'GATE Overflow; own error log', exitTest: 'Mixed timed PYQ sets >=75%', dependsDeadline: [GATE], note: 'Slack before: GATE mixed PYQ sets, retests, end-sem exams' },
+      { id: 'M16', lane: 'M', title: 'GATE revision: maths, DM, TOC, compilers (3 wk), then GA and weak topics (1 wk)', weeks: 4, notBefore: '2028-12-21', sources: 'GATE Overflow; own error log', exitTest: 'Mixed timed PYQ sets >=75%', dependsDeadline: [GATE], note: 'Slack before: first GATE revision pass (mixed PYQ sets), retests, end-sem exams' },
 
       { id: 'P1', lane: 'P', title: 'C++ foundations', weeks: 5, notBefore: null, sources: 'learncpp (selected), CSES Introductory', exitTest: '10 CSES solved; 3 unseen easy problems in C++ in 90 min', dependsDeadline: [] },
       { id: 'P2', lane: 'P', title: 'STL and complexity', weeks: 6, notBefore: null, sources: 'CPH ch 1-4, CSES Introductory + Sorting and Searching', exitTest: 'CSES total ~34; 2 CF Div 4/3 contests with >=3 solves', dependsDeadline: [] },
@@ -95,7 +95,7 @@
       { id: 'P10', lane: 'P', title: 'Interview sprint: timed OA sets, C++ questions, mock interviews', weeks: 4, notBefore: null, sources: 'CF virtual contests; NeetCode 150 (missed patterns only); learncpp', exitTest: '8 timed OA-style sets; 4 mock interviews logged', dependsDeadline: [] },
       { id: 'P11', lane: 'P', title: 'GATE OS (5 wk), then Project 1 v2: threads and a lock-free queue (2 wk)', weeks: 7, notBefore: null, sources: 'OSTEP; cppreference (std::thread, std::atomic)', exitTest: 'OS PYQ set timed >=70%; v2 benchmark published', dependsDeadline: [GATE] },
       { id: 'P12', lane: 'P', title: 'GATE DBMS (4 wk), then Computer Networks (5 wk)', weeks: 9, notBefore: null, sources: 'Korth; Kurose and Ross; GATE Overflow', exitTest: 'DBMS and CN PYQ sets timed >=70%', dependsDeadline: [GATE] },
-      { id: 'P13', lane: 'P', title: 'GATE full mocks and CS revision', weeks: 5, notBefore: '2028-12-21', sources: 'Paid mock series (only spend); own error log', exitTest: '8 full mocks; last 3 in the target rank band', dependsDeadline: [GATE], note: 'Slack before: GATE mixed PYQ sets, retests, end-sem exams' }
+      { id: 'P13', lane: 'P', title: 'GATE full mocks and CS revision', weeks: 4, notBefore: '2028-12-21', sources: 'Paid mock series (only spend); own error log', exitTest: '8 full mocks; last 3 in the target rank band', dependsDeadline: [GATE], note: 'Slack before: first GATE revision pass (mixed PYQ sets), retests, end-sem exams' }
     ],
 
     outline: [
@@ -157,8 +157,8 @@
 
       { id: 'M15-a', blockId: 'M15', title: 'Compilers: lexical analysis, parsing (LL, LR), syntax-directed translation, runtime environments, intermediate code, local optimisation, data flow', source: 'Aho et al.', guidance: 'Book for concepts, then GATE PYQs. Uses M13 (TOC)', target: 'Compilers PYQ set >=70%' },
 
-      { id: 'M16-a', blockId: 'M16', title: 'Revision: engineering maths, DM, TOC, compilers (weeks 1-4)', source: 'GATE Overflow; own error log', guidance: 'Mixed timed PYQ sets; redo every M-tagged problem', target: 'Mixed sets >=75%' },
-      { id: 'M16-b', blockId: 'M16', title: 'General Aptitude (15 marks) and weak topics (week 5)', source: 'GATE Overflow GA PYQs', guidance: 'Timed GA sections from past papers', target: 'GA >=11/15' },
+      { id: 'M16-a', blockId: 'M16', title: 'Revision: engineering maths, DM, TOC, compilers (weeks 1-3)', source: 'GATE Overflow; own error log', guidance: 'Mixed timed PYQ sets; redo every M-tagged problem', target: 'Mixed sets >=75%' },
+      { id: 'M16-b', blockId: 'M16', title: 'General Aptitude (15 marks) and weak topics (week 4)', source: 'GATE Overflow GA PYQs', guidance: 'Timed GA sections from past papers', target: 'GA >=11/15' },
 
       { id: 'P1-a', blockId: 'P1', title: 'learncpp ch 0-2, 4-8 (skim what C covers; std::string in ch 5), ch 12 References and Pointers, ch 16 std::vector, ch 17 std::array', source: 'learncpp (numbering as of 19 Dec 2026)', guidance: 'Code every example', target: 'Chapters read' },
       { id: 'P1-b', blockId: 'P1', title: 'CSES Introductory, first 10', source: 'CSES', guidance: 'List order; stuck rule', target: 'CSES total 10' },
@@ -268,7 +268,7 @@
       { trigger: 'Probability weak', rule: 'No quant interview prep until Stat 110 topics score >=9/12' },
       { trigger: 'CF rating flat for 2 quarters', rule: 'Change the practice method first (problem band, upsolving, timing), not the hours' },
       { trigger: 'College exams', rule: 'Drills only (Anki + mental maths) from 1 week before mid-sems and 2 weeks before end-sems until the last paper. Replace the estimated window in the app with the real dates' },
-      { trigger: 'Checkpoint, 1 Sep 2028', rule: 'If any GATE 2029 conflict shows, or M16/P13 project past 2029-01-24: make GATE 2030 the main attempt and sit GATE 2029 as practice' },
+      { trigger: 'Checkpoint, 1 Sep 2028', rule: 'If M15 or P12 projects past the start of the sem 5 end-sems, or any GATE 2029 conflict shows: make GATE 2030 the main attempt and sit GATE 2029 as practice' },
       { trigger: 'Block fails its exit test', rule: 'Mastery rule: max +3 weeks, then advance and carry the topic as weak' },
       { trigger: 'Strong GATE rank vs average SWE offer', rule: 'M.Tech at IISc / top IIT is likely better' },
       { trigger: 'Elite quant offer', rule: 'Take it' }

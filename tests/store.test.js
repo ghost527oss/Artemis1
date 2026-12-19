@@ -84,6 +84,11 @@ test('normalize cleans settings, problems, custom deadline URLs and planner task
   assert.equal(st.customDeadlines[1].url, 'https://a.b/');
   assert.deepEqual(st.planner.tasks, { '2027-01-01': [], '2027-01-02': [{ text: 'a' }] });
   assert.deepEqual(st.planner.checks, {});
+  assert.equal(st.settings.examsAsked, '');
+  raw.settings.examsAsked = '2026-12-20';
+  assert.equal(store.normalize(raw).settings.examsAsked, '2026-12-20');
+  raw.settings.examsAsked = 'yes';
+  assert.equal(store.normalize(raw).settings.examsAsked, '');
 });
 
 test('load: empty, corrupt and valid storage; save/export round trip', () => {

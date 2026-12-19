@@ -38,6 +38,12 @@
  *   blockStatus(entry, today, done) -> 'done' | 'upcoming' | 'current' | 'overdue'
  *     ('overdue' also when entry.lateDays > 0)
  *   daysLeft(entry, today) -> projectedEnd - today (negative when past)
+ *   entryForDay(schedule, lane, day, today, done) -> entry | null
+ *     block to work on that day. Normally the block whose projected range holds
+ *     the day; for days after today while a block is overdue, that overdue block
+ *     (you finish it before starting the next one). done: {blockId: iso}.
+ *   estimatesDue(periods, today, withinDays=90) -> [period]
+ *     estimate periods that start within withinDays of today or already started
  *   deadlineConflicts(schedule, deadlines) -> [{blockId, deadlineId, projectedEnd,
  *                                               deadlineDate, daysLate}]
  *   resolveDates(solveDate, result) -> ['+3 days', '+14 days'] for 'M', else []
@@ -259,6 +265,29 @@
     return diffDays(entry.projectedEnd, today);
   }
 
+  function entryForDay(sched, lane, day, today, done) {
+    done = done || {};
+    var list = (sched || []).filter(function (e) { return e.lane === lane; });
+    if (day > today) {
+      for (var i = 0; i < list.length; i++) {
+        if (done[list[i].id]) continue;
+        var st = blockStatus(list[i], today, false);
+        if (st === 'overdue') return list[i];
+        if (st === 'current' || st === 'upcoming') break;
+      }
+    }
+    for (var j = 0; j < list.length; j++) {
+      if (list[j].projectedStart <= day && day <= list[j].projectedEnd) return list[j];
+    }
+    return null;
+  }
+
+  function estimatesDue(periods, today, withinDays) {
+    if (withinDays === undefined) withinDays = 90;
+    var limit = addDays(today, withinDays);
+    return (periods || []).filter(function (p) { return p.estimate && isISO(p.start) && p.start <= limit; });
+  }
+
   function deadlineConflicts(schedule, deadlines) {
     var byId = {};
     (deadlines || []).forEach(function (d) { byId[d.id] = d; });
@@ -353,6 +382,8 @@
     computeSchedule: computeSchedule,
     blockStatus: blockStatus,
     daysLeft: daysLeft,
+    entryForDay: entryForDay,
+    estimatesDue: estimatesDue,
     deadlineConflicts: deadlineConflicts,
     resolveDates: resolveDates,
     dueOn: dueOn,

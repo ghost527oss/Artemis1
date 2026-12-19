@@ -7,7 +7,8 @@
  *
  * State shape (version 1)
  *   settings: {planStart, capacity: {college, holiday, exam},
- *              busyPeriods: [{start, end, label, estimate}]}   defaults: A1.data estimates
+ *              busyPeriods: [{start, end, label, estimate}],   defaults: A1.data estimates
+ *              examsAsked: iso | ''}   date the user said no exams are due before X1
  *   blocksDone: {blockId: iso}            actual end dates (schedule actualEnds)
  *   syllabus: {itemId: {status: 'todo'|'doing'|'done', doneDate, mastery}}
  *   planner: {tasks: {iso: [{id, text, done}]}, checks: {'iso|key': true}}
@@ -44,7 +45,8 @@
       settings: {
         planStart: s.planStart,
         capacity: { college: s.capacity.college, holiday: s.capacity.holiday, exam: s.capacity.exam },
-        busyPeriods: s.busyPeriods.map(copyPeriod)
+        busyPeriods: s.busyPeriods.map(copyPeriod),
+        examsAsked: ''
       },
       blocksDone: {},
       syllabus: {},
@@ -71,6 +73,7 @@
         st.settings.capacity[k] = num(rs.capacity[k], st.settings.capacity[k]);
       });
     }
+    if (S.isISO(rs.examsAsked)) st.settings.examsAsked = rs.examsAsked;
     if (Array.isArray(rs.busyPeriods)) {
       st.settings.busyPeriods = rs.busyPeriods.filter(function (p) {
         return isObj(p) && S.isISO(p.start) && S.isISO(p.end) && p.start <= p.end;

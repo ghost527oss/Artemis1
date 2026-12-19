@@ -200,6 +200,65 @@ test('default plan absorbs 4 extra exam days per window, and no exams at all', (
   }
 });
 
+test('default plan: revision margin, checkpoint rule (docs/06) and known breaking points', () => {
+  const busy = data.settings.busyPeriods;
+  const x8 = busy[busy.length - 1];
+  const gate = data.deadlines.find((d) => d.id === 'GATE29').date;
+  const at = (b, opts) => byId(S.computeSchedule(data.blocks, data.settings.planStart, b, {}, opts));
+  const conflicts = (b, opts) => S.deadlineConflicts(Object.values(at(b, opts)), data.deadlines);
+  // Checkpoint: content runs into the sem 5 end-sems, or a GATE 2029 conflict.
+  const checkpoint = (b, opts) => {
+    const s = at(b, opts);
+    return s.M15.projectedEnd >= x8.start || s.P12.projectedEnd >= x8.start ||
+      conflicts(b, opts).some((c) => c.deadlineId === 'GATE29');
+  };
+  const s = at(busy);
+  assert.equal(S.diffDays(gate, s.M16.projectedEnd), 17);
+  assert.equal(S.diffDays(gate, s.P13.projectedEnd), 17);
+  assert.equal(checkpoint(busy), false);
+  // Real sem 5 end-sems a few days later than estimated: no deferral.
+  const x8Late = (n) => busy.map((p) => (p === x8 ? { start: p.start, end: S.addDays(p.end, n) } : p));
+  assert.equal(checkpoint(x8Late(3)), false);
+  assert.deepEqual(conflicts(x8Late(17)), []);
+  assert.ok(conflicts(x8Late(18)).length > 0);
+  assert.deepEqual(conflicts(busy.concat([{ start: '2029-01-01', end: '2029-01-17' }])), []);
+  assert.deepEqual(conflicts(busy, { pace: 21 / 22 }), []);
+  assert.ok(conflicts(busy, { pace: 20 / 22 }).length > 0);
+  // About 4 weeks of total slip before the end-sems trips the checkpoint.
+  const longer = (n) => busy.map((p) => ({ start: S.addDays(p.start, -n), end: p.end }));
+  assert.equal(checkpoint(longer(3)), false);
+  assert.equal(checkpoint(longer(4)), true);
+});
+
+test('entryForDay: overdue block stays on later days; projected range otherwise', () => {
+  const sched = S.computeSchedule(data.blocks, data.settings.planStart, data.settings.busyPeriods, {}, { today: '2027-03-03' });
+  const m = byId(sched);
+  assert.equal(m.M1.projectedEnd, '2027-03-03');
+  assert.equal(m.M2.projectedStart, '2027-03-04');
+  for (const day of ['2027-03-03', '2027-03-04', '2027-03-07']) {
+    assert.equal(S.entryForDay(sched, 'M', day, '2027-03-03', {}).id, 'M1', day);
+  }
+  // Past days keep their projected block.
+  assert.equal(S.entryForDay(sched, 'M', '2027-01-10', '2027-03-03', {}).id, 'M1');
+  // On time: next block shows on the day it starts.
+  const onTime = S.computeSchedule(data.blocks, data.settings.planStart, data.settings.busyPeriods, {}, { today: '2027-01-20' });
+  assert.equal(S.entryForDay(onTime, 'M', '2027-01-25', '2027-01-20', {}).id, 'M2');
+  // Done blocks are skipped.
+  const done = { M1: '2027-01-20' };
+  const after = S.computeSchedule(data.blocks, data.settings.planStart, data.settings.busyPeriods, done, { today: '2027-01-21' });
+  assert.equal(S.entryForDay(after, 'M', '2027-01-22', '2027-01-21', done).id, 'M2');
+  assert.equal(S.entryForDay(sched, 'Z', '2027-03-04', '2027-03-03', {}), null);
+});
+
+test('estimatesDue: only estimates starting within 90 days or already started', () => {
+  const busy = data.settings.busyPeriods;
+  assert.deepEqual(S.estimatesDue(busy, '2026-12-19').map((p) => p.start), ['2027-03-08']);
+  assert.deepEqual(S.estimatesDue(busy, '2026-12-19', 78), []);
+  assert.deepEqual(S.estimatesDue(busy, '2026-12-19', 79).map((p) => p.start), ['2027-03-08']);
+  assert.equal(S.estimatesDue(busy, '2027-04-01').length, 2);
+  assert.deepEqual(S.estimatesDue([{ start: '2027-01-01', end: '2027-01-02' }], '2027-01-01'), []);
+});
+
 test('resolveDates: M gives +3 and +14, others none', () => {
   assert.deepEqual(S.resolveDates('2027-02-27', 'M'), ['2027-03-02', '2027-03-13']);
   assert.deepEqual(S.resolveDates('2027-02-27', 'S'), []);

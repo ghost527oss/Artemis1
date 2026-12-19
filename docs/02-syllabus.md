@@ -87,7 +87,7 @@ Project 1 v2 (last 2 weeks of P11, after OS concurrency): feed thread and matchi
 |---|---|---|
 | M13 | TOC (Sipser or Linz) | Regular languages, context-free languages, Turing machines, undecidability |
 | M15 | Compilers (Aho et al.) | Lexical analysis, parsing (LL, LR), syntax-directed translation, runtime environments, intermediate code, local optimisation, data flow |
-| M16 | Revision | Wk 1-4: mixed timed PYQ sets in engineering maths, DM, TOC, compilers. Wk 5: General Aptitude and weak topics |
+| M16 | Revision | Before the sem 5 end-sems (slack): first pass, mixed timed PYQ sets in every GATE subject. Wk 1-3: second pass, engineering maths, DM, TOC, compilers. Wk 4: General Aptitude and weak topics |
 | Sundays from 3 Sep 2028, M16, P13 | General Aptitude (15 marks) | One timed GA section from a past paper per week (45 min); GA in every full mock. Target >=11/15 |
 
 ## Target counts

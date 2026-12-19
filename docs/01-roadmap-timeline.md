@@ -12,7 +12,7 @@
 
 ## Estimated college exam windows
 
-Mid-sem window: 1 week before the first paper to the last paper (10 days). End-sem window: 2 weeks before to the last paper (24 days). About 10 weeks per year. If your semester 1 exams are still ahead (Dec 2026 or Jan 2027), add them too.
+Mid-sem window: 1 week before the first paper to the last paper (10 days). End-sem window: 2 weeks before to the last paper (24 days). About 10 weeks per year. If your semester 1 exams are still ahead (Dec 2026 or Jan 2027), add them too; the app asks on the Dashboard until you answer.
 
 | Id | Exams | Start | End |
 |---|---|---|---|
@@ -29,12 +29,17 @@ Mid-sem window: 1 week before the first paper to the last paper (10 days). End-s
 
 | Situation (checked with the app's scheduler) | Result |
 |---|---|
-| Estimated windows as above | No deadline conflicts. Last content blocks end in Oct 2028, 4-5 weeks before the end-sems |
-| Each window 4 days longer (+32 days in total) | Still no conflicts; P13's margin before GATE 2029 drops from 10 to 6 days |
-| Each window 7 days longer (+56 days) | GATE 2029 conflicts (M16 11 days late, P13 18 days late) |
-| 18 h college weeks instead of 22 | QF27, ICPC27, PROS28 and GATE 2029 all conflict |
+| Estimated windows as above | No deadline conflicts. Last content blocks end in Oct 2028, 4-5 weeks before the end-sems. M16 and P13 end 17 days before GATE 2029 |
+| Each window 5 days longer (+40 days in total) | Still no conflicts; P13's margin drops to 5 days |
+| Each window 7 days longer (+56 days) | GATE 2029 conflicts (M16 4 days late, P13 11 days late) |
+| Sem 5 end-sems (X8) end up to 17 days later | No conflicts. 18 days later: M16 and P13 1 day late |
+| Up to 17 days lost (illness, family) between 21 Dec 2028 and GATE | No conflicts. More: M16 and P13 late |
+| Sem 1 exams 21 Dec 2026-13 Jan 2027 (if still ahead) | M5 misses QF27 by 2 days; nothing else |
+| 21 h college weeks instead of 22 | No conflicts; margin 16 days |
+| 20 h college weeks | GATE 2029 conflicts (M16 9 days late, P13 15 days late) |
+| 18 h college weeks | QF27, ICPC27, PROS28 and GATE 2029 all conflict |
 
-Possible but hard: the plan needs about 22 h in every non-exam week. If you fall behind more than about a month in total, the checkpoint rule in [06-milestones-reviews-decisions.md](06-milestones-reviews-decisions.md) moves the main GATE attempt to 2030.
+The slack before the end-sems absorbs slips in content blocks. It cannot absorb anything after 20 Dec 2028: there the only buffer is the 17 days before GATE 2029. Possible but hard: the plan needs about 22 h in every non-exam week. The checkpoint rule in [06-milestones-reviews-decisions.md](06-milestones-reviews-decisions.md) moves the main GATE attempt to 2030 only if content (M15 or P12) runs into the sem 5 end-sems (about 4 weeks of total slip) or a GATE 2029 conflict shows.
 
 ## Lane M: maths and theory (10-12 h per college week)
 
@@ -55,8 +60,8 @@ Possible but hard: the plan needs about 22 h in every non-exam week. If you fall
 | M13 | TOC for GATE | 5 | 2028-07-07 | 2028-08-10 | | Sipser or Linz; GATE Overflow | GATE TOC PYQ set timed, >=70% |
 | M14 | Quant interview set: Zhou (3 wk), then Brainstellar hard and timed mental maths (2 wk) | 5 | 2028-08-11 | 2028-09-14 | | Zhou; Brainstellar; Zetamac | 15 unseen Zhou problems >=60%; Zetamac >=40 |
 | M15 | Compilers for GATE | 4 | 2028-09-15 | 2028-10-22 | | Aho et al.; GATE Overflow | GATE compilers PYQ set timed, >=70% |
-| slack | GATE mixed PYQ sets, retests, end-sems | ~8 | 2028-10-23 | 2028-12-20 | | | |
-| M16 | GATE revision: maths, DM, TOC, compilers (4 wk), then GA and weak topics (1 wk) | 5 | 2028-12-21 | 2029-01-24 | 2028-12-21 | GATE Overflow; own error log | Mixed timed PYQ sets >=75% |
+| slack | First GATE revision pass (mixed PYQ sets), retests, end-sems | ~8 | 2028-10-23 | 2028-12-20 | | | |
+| M16 | GATE revision: maths, DM, TOC, compilers (3 wk), then GA and weak topics (1 wk) | 4 | 2028-12-21 | 2029-01-17 | 2028-12-21 | GATE Overflow; own error log | Mixed timed PYQ sets >=75% |
 
 ## Lane P: programming, CS, CP (8-10 h per college week, incl. 1-2 contests)
 
@@ -74,8 +79,8 @@ Possible but hard: the plan needs about 22 h in every non-exam week. If you fall
 | P10 | Interview sprint: timed OA sets, C++ questions, mock interviews | 4 | 2028-06-02 | 2028-06-29 | | CF virtual contests; NeetCode 150 (missed patterns only); learncpp | 8 timed OA-style sets; 4 mock interviews logged |
 | P11 | GATE OS (5 wk), then Project 1 v2: threads and a lock-free queue (2 wk) | 7 | 2028-06-30 | 2028-08-17 | | OSTEP; cppreference (std::thread, std::atomic) | OS PYQ set timed >=70%; v2 benchmark published |
 | P12 | GATE DBMS (4 wk), then Computer Networks (5 wk) | 9 | 2028-08-18 | 2028-10-29 | | Korth; Kurose and Ross; GATE Overflow | DBMS and CN PYQ sets timed >=70% |
-| slack | GATE mixed PYQ sets, retests, end-sems | ~7 | 2028-10-30 | 2028-12-20 | | | |
-| P13 | GATE full mocks and CS revision | 5 | 2028-12-21 | 2029-01-24 | 2028-12-21 | Paid mock series (only spend); own error log | 8 full mocks; last 3 in the target rank band |
+| slack | First GATE revision pass (mixed PYQ sets), retests, end-sems | ~7 | 2028-10-30 | 2028-12-20 | | | |
+| P13 | GATE full mocks and CS revision | 4 | 2028-12-21 | 2029-01-17 | 2028-12-21 | Paid mock series (only spend); own error log | 8 full mocks; last 3 in the target rank band |
 
 One main subject per lane at a time. Blocks with two parts run them in the order and weeks given in the title. Daily drills (both lanes): Zetamac 10 min + Anki 15 min. Sunday: review + opportunity check, 1 h; from Sep 2028 also one GATE General Aptitude set. Templates: [07-weekly-structure.md](07-weekly-structure.md).
 
@@ -89,7 +94,7 @@ One main subject per lane at a time. Blocks with two parts run them in the order
 | PROS28, Apr 2028 | M9 | 63 days | Probability and expected value |
 | HFT28, ~Jul-Aug 2028 | P7 (Project 1 MVP shipped) | 134 days | The quant dev signal; P10 sprint runs in June, just before postings |
 | GATE29REG, ~Sep 2028 | none | | Register; do not miss |
-| GATE29, ~Feb 2029 | M10, M11, M13, M15, M16, P6, P8, P9, P11, P12, P13 | content 97+ days; M16 and P13 10 days | All GATE subjects done before the Nov-Dec 2028 end-sems |
+| GATE29, ~Feb 2029 | M10, M11, M13, M15, M16, P6, P8, P9, P11, P12, P13 | content 97+ days; M16 and P13 17 days | All GATE subjects done before the Nov-Dec 2028 end-sems |
 
 The app warns when a block's projected end passes the deadline it feeds.
 
