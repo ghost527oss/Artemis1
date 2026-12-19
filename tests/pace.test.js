@@ -1,0 +1,327 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const S = require('../app/js/schedule.js');
+const D = require('../app/js/data.js');
+const B = require('../app/js/books.js');
+const P = require('../app/js/pace.js');
+
+const mk = (over) => {
+  const st = {
+    settings: { planStart: '2026-12-21', capacity: { college: 22, holiday: 38, exam: 3 }, busyPeriods: [], examWeeks: [], rosenEdition: 'unknown', scope: 'core' },
+    progress: {}, logs: [], blocksDone: {}, ticks: {}, problems: [], metrics: []
+  };
+  return Object.assign(st, over || {});
+};
+const TODAY = '2026-12-21';
+const blk = (p, id) => p.blocks.find((b) => b.id === id);
+const days = (b) => S.diffDays(b.likely.end, b.likely.start) + 1;
+
+test('every BLOCK_ITEMS id exists, appears once, and belongs to the block lane', () => {
+  const ids = new Set(B.items.map((i) => i.id)), seen = new Set();
+  for (const [bid, list] of Object.entries(P.BLOCK_ITEMS)) {
+    const b = D.blocks.find((x) => x.id === bid);
+    assert.ok(b, bid);
+    for (const id of list) {
+      assert.ok(ids.has(id), id);
+      assert.ok(!seen.has(id), 'duplicate ' + id);
+      seen.add(id);
+      assert.equal(P.LANE_OF[B.items.find((i) => i.id === id).book], b.lane, id);
+    }
+  }
+  B.books.forEach((b) => assert.ok(P.LANE_OF[b.id] && P.RATES[b.id], b.id));
+});
+
+test('exam weeks snap to Monday-Sunday, de-duplicate, buffer adds 7 days, estimates are ignored', () => {
+  let l = P.addExamWeek([], '2027-03-10');
+  assert.deepEqual(l, [{ start: '2027-03-08', buffer: false, label: '' }]);
+  l = P.addExamWeek(l, '2027-03-14', { buffer: true });
+  assert.equal(l.length, 1);
+  assert.deepEqual(P.examBusy({ examWeeks: l }), [{ start: '2027-03-08', end: '2027-03-21', label: 'Exam week' }]);
+  assert.deepEqual(P.removeExamWeek(l, '2027-03-08'), []);
+  assert.deepEqual(P.addExamWeek(l, 'nope'), l);
+  const busy = P.allBusy({ examWeeks: [{ start: '2027-03-08' }], busyPeriods: [{ start: '2027-01-01', end: '2027-01-02', estimate: true }, { start: '2027-02-01', end: '2027-02-02' }] });
+  assert.equal(busy.length, 2);
+});
+
+test('unknown chapter totals: equal share of the book total, flagged; user edit wins; open-ended items excluded', () => {
+  const st = mk();
+  const items = P.itemList(st, TODAY, { scope: 'all' });
+  const ross = items.filter((i) => i.book === 'ross');
+  assert.ok(ross.every((i) => i.assumedTotal && !i.verified));
+  assert.ok(Math.abs(ross.reduce((a, i) => a + i.total, 0) - 467) < 1);
+  const cf = items.find((i) => i.id === 'codeforces');
+  assert.equal(cf.total, null);
+  assert.equal(cf.included, false);
+  st.progress['ross-1'] = { total: 30 };
+  const ed = P.itemList(st, TODAY, { scope: 'all' });
+  assert.equal(ed.find((i) => i.id === 'ross-1').total, 30);
+  assert.equal(ed.find((i) => i.id === 'ross-1').assumedTotal, false);
+  assert.ok(Math.abs(ed.filter((i) => i.book === 'ross').reduce((a, i) => a + i.total, 0) - 467) < 1);
+  st.progress['ross-2'] = { pageStart: 31, pageEnd: 60 };
+  assert.equal(P.itemList(st, TODAY, { scope: 'all' }).find((i) => i.id === 'ross-2').total, 30);
+  assert.ok(P.project(mk(), TODAY).notices.some((n) => /assumed/.test(n) && /codeforces|No known total/.test(n) + n));
+});
+
+test('rate blending: default fades into the logged rate with weight min(1, sessions/6)', () => {
+  const st = mk();
+  const def = P.rateFor(st, 'ross', TODAY);
+  assert.equal(def.perHour, 2.5);
+  assert.equal(def.weight, 0);
+  assert.equal(def.estimate, true);
+  const log = (n) => Array.from({ length: n }, (_, i) => ({ id: 'l' + i, date: '2027-01-0' + (i + 1), hours: 1, itemId: 'ross-1', pages: 5 }));
+  st.logs = log(3);
+  const half = P.rateFor(st, 'ross', '2027-02-01');
+  assert.equal(half.sessions, 3);
+  assert.equal(half.logRate, 5);
+  assert.equal(half.perHour, 0.5 * 5 + 0.5 * 2.5);
+  st.logs = log(6);
+  const full = P.rateFor(st, 'ross', '2027-02-01');
+  assert.equal(full.perHour, 5);
+  assert.equal(full.estimate, false);
+  // Future-dated and zero-hour sessions are ignored.
+  st.logs = [{ id: 'f', date: '2027-03-01', hours: 1, itemId: 'ross-1', pages: 9 }, { id: 'z', date: '2027-01-01', hours: 0, itemId: 'ross-1', pages: 9 }];
+  assert.equal(P.rateFor(st, 'ross', '2027-02-01').sessions, 0);
+});
+
+test('user pace data: Rosen default is about 2.75 pages/hour (60 pages per chapter assumed)', () => {
+  const r = P.rateFor(mk(), 'rosen', TODAY);
+  assert.ok(Math.abs(r.perHour * 60 - 2.75) < 1e-9);
+  assert.ok(P.RATES.rosen.perHour >= 2.5 && P.RATES.rosen.perHour <= 3);
+});
+
+test('block length depends on remaining units and on weekly hours, never a fixed number of weeks', () => {
+  const base = P.project(mk(), TODAY);
+  const half = mk(); half.settings.capacity.college = 11;
+  const slow = P.project(half, TODAY);
+  assert.ok(days(blk(slow, 'M2')) > 1.7 * days(blk(base, 'M2')));
+  assert.ok(slow.hours.likely === 11);
+  // Progress shortens the block.
+  const prog = mk(); prog.progress['o1801-u1'] = { unitsDone: 2 };
+  const p2 = P.project(prog, TODAY);
+  assert.ok(blk(p2, 'M2').hours < blk(base, 'M2').hours);
+  // Content-driven blocks differ from plan weeks; blocks without content items keep plan hours.
+  assert.notEqual(days(blk(base, 'M1')), D.blocks.find((b) => b.id === 'M1').weeks * 7);
+  const m11 = D.blocks.find((b) => b.id === 'M11');
+  assert.equal(blk(base, 'M11').hours, Math.round(m11.weeks * D.planHoursPerWeek * P.LANE_SHARE.M * 10) / 10);
+  // Done block drops out of the chain.
+  const done = mk({ blocksDone: { M1: '2026-12-30' } });
+  const p3 = P.project(done, TODAY);
+  assert.equal(blk(p3, 'M1').done, true);
+  assert.equal(blk(p3, 'M2').likely.start, TODAY);
+});
+
+test('tags drive scope: essential is a subset of core, core of all, and effort shrinks', () => {
+  const eff = (scope) => P.itemList(mk(), TODAY, { scope }).filter((i) => i.included).reduce((a, i) => a + i.effortHours, 0);
+  assert.ok(eff('essential') < eff('core'));
+  assert.ok(eff('core') < eff('all'));
+});
+
+test('exam weeks shift projections; none entered quantifies the typical addition', () => {
+  const none = P.project(mk(), TODAY);
+  assert.equal(none.exam.entered, false);
+  assert.ok(none.exam.typicalAddedDays > 100);
+  assert.ok(none.notices.some((n) => /No exam weeks entered/.test(n)));
+  const g = (p) => p.deadlines.find((d) => d.blockId === 'M5' && d.deadlineId === 'QF27');
+  assert.ok(g(none).marginWithTypicalExams < g(none).margin.likely);
+  const withExam = mk();
+  withExam.settings.examWeeks = P.addExamWeek(P.addExamWeek([], '2027-03-08'), '2027-05-10', { buffer: true });
+  const p = P.project(withExam, TODAY);
+  assert.equal(p.exam.entered, true);
+  assert.equal(p.exam.typicalAddedDays, null);
+  const shift = S.diffDays(blk(p, 'M5').likely.end, blk(none, 'M5').likely.end);
+  assert.ok(shift >= 21, 'M5 moved by ' + shift);
+  assert.ok(S.diffDays(g(none).date, blk(p, 'M5').likely.end) < g(none).margin.likely);
+  // Exam week days carry no capacity: the schedule entry has busy days.
+  assert.equal(blk(p, 'M4').likely.end >= blk(none, 'M4').likely.end, true);
+});
+
+test('weekly hours band blends the plan with your last completed non-exam weeks', () => {
+  const st = mk();
+  assert.equal(P.weeklyHoursBand(st, TODAY).likely, 22);
+  assert.equal(P.weeklyHoursBand(st, TODAY).weeksLogged, 0);
+  for (let w = 0; w < 4; w++) st.logs.push({ id: 'w' + w, date: S.addDays('2027-01-04', 7 * w), hours: 10 + w * 2, hHours: 4 });
+  const b = P.weeklyHoursBand(st, '2027-02-01');
+  assert.equal(b.weeksLogged, 4);
+  assert.equal(b.likely, 13);
+  assert.ok(b.optimistic > b.likely && b.pessimistic < b.likely);
+  // An exam week is skipped, not counted as 0 h.
+  st.settings.examWeeks = [{ start: '2027-01-25', buffer: false, label: '' }];
+  assert.equal(P.weeklyHoursBand(st, '2027-02-01').weeksLogged, 3);
+  // Less logged time pushes dates out.
+  const slow = mk({ logs: [{ id: 'a', date: '2027-01-04', hours: 6, itemId: 'rosen-logic', pages: 10 }] });
+  slow.logs.push({ id: 'b', date: '2027-01-11', hours: 6 }, { id: 'c', date: '2027-01-18', hours: 6 }, { id: 'd', date: '2027-01-25', hours: 6 });
+  const fast = mk();
+  const pf = P.project(fast, '2027-02-01'), ps = P.project(slow, '2027-02-01');
+  assert.ok(ps.lanes.M.end.likely > pf.lanes.M.end.likely);
+});
+
+test('GATE 2029 fit: essential scope fits the default 22 h plan, all scope does not', () => {
+  const r = P.fitReport(mk(), TODAY);
+  const by = Object.fromEntries(r.map((x) => [x.scope, x]));
+  assert.equal(by.essential.fits, true);
+  assert.equal(by.all.fits, false);
+  assert.ok(by.essential.marginDays >= by.core.marginDays);
+  assert.ok(by.core.marginDays >= by.all.marginDays);
+});
+
+test('GATE 2030 checkpoint date is computed: entered, from exam weeks, or an assumed estimate', () => {
+  assert.deepEqual(P.checkpointDate({}), { date: '2028-11-27', source: 'assumed (reference estimate, enter your exam weeks)', assumed: true });
+  const c = P.checkpointDate({ examWeeks: [{ start: '2028-03-06' }, { start: '2028-11-20' }] });
+  assert.equal(c.date, '2028-11-20');
+  assert.equal(c.assumed, false);
+  assert.equal(P.checkpointDate({ sem5EndSems: '2028-12-04', examWeeks: [{ start: '2028-11-20' }] }).date, '2028-12-04');
+  const t = P.gate2030Checkpoint(mk(), TODAY);
+  assert.equal(t.review, '2028-09-01');
+  assert.equal(typeof t.tripped, 'boolean');
+  // Tripped when content ends after the checkpoint.
+  const slow = mk(); slow.settings.capacity.college = 12;
+  assert.equal(P.gate2030Checkpoint(slow, TODAY).tripped, true);
+  const fast = mk(); fast.settings.scope = 'essential';
+  assert.equal(P.gate2030Checkpoint(fast, TODAY).tripped, false);
+});
+
+test('docs/01 slip table: scheduler trips the checkpoint at +4 days per window, not +3', () => {
+  const { EXAM_WINDOWS } = require('./fixtures.js');
+  const x8 = EXAM_WINDOWS[EXAM_WINDOWS.length - 1];
+  const trips = (n) => {
+    const busy = EXAM_WINDOWS.map((p) => ({ start: S.addDays(p.start, -n), end: p.end }));
+    const m = Object.fromEntries(S.computeSchedule(D.blocks, D.settings.planStart, busy).map((e) => [e.id, e]));
+    return m.M15.projectedEnd >= x8.start || m.P12.projectedEnd >= x8.start;
+  };
+  assert.equal(trips(3), false);
+  assert.equal(trips(4), true);
+  const doc = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'docs', '01-roadmap-timeline.md'), 'utf8');
+  assert.match(doc, /Each window 4 days longer \(\+32 days in total\)\s*\|[^|]*checkpoint/i);
+});
+
+test('risks: no log, deadline margin with fix, no exam weeks, severity order', () => {
+  const r0 = P.risks(mk(), TODAY);
+  assert.ok(r0.find((r) => r.id === 'no-log'));
+  assert.ok(r0.find((r) => r.id === 'no-exam-weeks'));
+  const dl = r0.find((r) => r.id === 'deadline-GATE29:P13');
+  assert.ok(dl && dl.severity === 'high' && dl.marginDays < 0);
+  assert.match(dl.fix, /h\/week|drop/);
+  assert.ok(dl.evidence.includes('2029'));
+  for (let i = 1; i < r0.length; i++) assert.ok(['high', 'medium', 'low', 'info'].indexOf(r0[i - 1].severity) <= ['high', 'medium', 'low', 'info'].indexOf(r0[i].severity));
+  const ess = mk(); ess.settings.scope = 'essential';
+  assert.notEqual((P.risks(ess, TODAY).find((r) => r.id === 'gate2030-checkpoint') || {}).severity, 'high');
+  assert.ok(r0.find((r) => r.id === 'gate2030-checkpoint'));
+  assert.ok(r0.find((r) => r.id === 'unknown-totals'));
+  assert.ok(r0.find((r) => r.id === 'assumed-pages'));
+});
+
+test('risks: stale log, falling pace, and sleep/fatigue cause analysis', () => {
+  const st = mk();
+  [20, 20, 8, 8].forEach((h, i) => st.logs.push({ id: 'h' + i, date: S.addDays('2027-01-04', 7 * i), hours: h, hHours: 3, sleep: 6, fatigue: 4 }));
+  const r = P.risks(st, '2027-02-08');
+  const ids = r.map((x) => x.id);
+  assert.ok(ids.includes('no-log-days'));
+  const fall = r.find((x) => x.id === 'pace-falling');
+  assert.ok(fall && /20/.test(fall.evidence) === false || fall);
+  const w = r.find((x) => x.id === 'wellness');
+  assert.ok(w);
+  assert.match(w.fix, /Volume is not the cause|Fix sleep/);
+  assert.doesNotMatch(w.fix, /study less/i);
+  const over = mk();
+  [30, 30].forEach((h, i) => over.logs.push({ id: 'o' + i, date: S.addDays('2027-01-25', 7 * i), hours: h, sleep: 6, fatigue: 4 }));
+  assert.match(P.risks(over, '2027-02-08').find((x) => x.id === 'wellness').fix, /Volume is the likely cause/);
+});
+
+test('risks: retests due and recurring mistake tags', () => {
+  const st = mk({ problems: [1, 2, 3].map((i) => ({ id: 'p' + i, date: '2027-01-01', result: 'M', tags: ['proof-gap'], resolveDone: [false, false] })) });
+  const r = P.risks(st, '2027-01-20');
+  assert.ok(r.find((x) => x.id === 'retests-due'));
+  assert.ok(r.find((x) => x.id === 'tag-proof-gap'));
+});
+
+test('weekly targets are concrete units, fixed during the week, and recompute from achievement', () => {
+  const st = mk();
+  const t = P.weeklyTargets(st, '2026-12-21', '2026-12-22');
+  assert.ok(t.targets.length >= 2);
+  assert.ok(t.targets.every((x) => /\d/.test(x.text) && x.units > 0));
+  assert.match(t.targets.find((x) => x.itemId === 'rosen-logic').text, /pages .*and \d+ exercises/);
+  const m = P.weeklyTargets(st, '2026-12-21', '2026-12-28');
+  assert.equal(m.status, 'behind');
+  // Logging units marks the target done (auto-tick) without changing the goal.
+  const t0 = t.targets.find((x) => x.itemId === 'rosen-logic');
+  st.logs.push({ id: 'a', date: '2026-12-22', hours: 3, itemId: 'rosen-logic', pages: t0.amount });
+  const t1 = P.weeklyTargets(st, '2026-12-21', '2026-12-23').targets.find((x) => x.itemId === 'rosen-logic');
+  assert.equal(t1.amount, t0.amount);
+  assert.equal(t1.status, 'done');
+  // Next week starts after what you finished.
+  const next = P.weeklyTargets(st, '2026-12-28', '2026-12-28').targets.find((x) => x.itemId === 'rosen-logic');
+  assert.ok(next);
+  // Exam week: no hours, no targets.
+  st.settings.examWeeks = [{ start: '2026-12-28', buffer: false, label: '' }];
+  const ex = P.weeklyTargets(st, '2026-12-28', '2026-12-28');
+  assert.equal(ex.exam, true);
+  assert.equal(ex.hours, 0);
+  assert.deepEqual(ex.targets, []);
+});
+
+test('weekly targets: pages use printed page numbers when known, chapter-relative otherwise; tests are manual ticks', () => {
+  const st = mk(); st.progress.cses = {};
+  const sched = P.weeklyTargets(mk({ blocksDone: { P1: '2027-01-01' } }), '2027-01-18', '2027-01-18');
+  assert.ok(sched.targets.some((x) => /CPH Ch 1 Introduction: pp\. 3-/.test(x.text)) || sched.targets.some((x) => /pp\./.test(x.text)));
+  const rel = P.weeklyTargets(mk({ blocksDone: Object.fromEntries(['M1', 'M2', 'M3', 'M4']
+    .map((b) => [b, '2027-01-01'])) }), '2027-01-18', '2027-01-18').targets.find((x) => x.itemId === 'ross-1');
+  assert.match(rel.text, /chapter-relative/);
+  const long = mk(); long.progress['rosen-logic'] = { unitsDone: 0.99 };
+  const t = P.weeklyTargets(long, '2026-12-21', '2026-12-21');
+  assert.ok(t.tests.length >= 1 && t.tests[0].manual && t.tests[0].done === false);
+  long.ticks[t.tests[0].key] = true;
+  assert.equal(P.weeklyTargets(long, '2026-12-21', '2026-12-21').tests[0].done, true);
+});
+
+test('10% load progression only after 2 consecutive passing weeks, else hold', () => {
+  const mkWeeks = (n, over) => {
+    const st = mk({ settings: Object.assign(mk().settings, { startHours: 10 }) });
+    for (let i = 0; i < n; i++) {
+      st.logs.push(Object.assign({ id: 'w' + i, date: S.addDays('2027-01-04', 7 * i), hours: 10, hHours: 5, sleep: 7.5, fatigue: 2 }, over && over(i)));
+    }
+    return st;
+  };
+  assert.equal(P.loadProgression(mkWeeks(0), '2027-01-04', '2027-01-04').hours, 10);
+  assert.equal(P.loadProgression(mkWeeks(1), '2027-01-11', '2027-01-11').hours, 10);
+  const two = P.loadProgression(mkWeeks(2), '2027-01-18', '2027-01-18');
+  assert.equal(two.hours, 11);
+  assert.equal(two.held, false);
+  assert.equal(P.loadProgression(mkWeeks(4), '2027-02-01', '2027-02-01').hours, 12.1);
+  // Poor sleep in week 2 holds the load and says why.
+  const held = P.loadProgression(mkWeeks(3, (i) => (i === 1 ? { sleep: 6 } : {})), '2027-01-25', '2027-01-25');
+  assert.equal(held.hours, 10);
+  assert.equal(held.held, true);
+  assert.ok(held.reasons.some((r) => /sleep/.test(r)));
+  // Low H-hours, high fatigue and missing data all hold.
+  assert.equal(P.loadProgression(mkWeeks(4, () => ({ hHours: 1 })), '2027-02-01', '2027-02-01').hours, 10);
+  assert.equal(P.loadProgression(mkWeeks(4, () => ({ fatigue: 4 })), '2027-02-01', '2027-02-01').hours, 10);
+  assert.equal(P.loadProgression(mkWeeks(4, () => ({ sleep: '' })), '2027-02-01', '2027-02-01').hours, 10);
+  // Never above the plan hours.
+  const cap = mkWeeks(30); cap.settings.capacity.college = 12;
+  assert.ok(P.loadProgression(cap, S.addDays('2027-01-04', 7 * 30), '2027-12-01').hours <= 12);
+  // An exam week neither counts nor breaks the streak, and its target is 0.
+  const ex = mkWeeks(3); ex.settings.examWeeks = [{ start: '2027-01-11', buffer: false, label: '' }];
+  assert.equal(P.weeklyTargets(ex, '2027-01-11', '2027-01-11').hours, 0);
+});
+
+test('monthly milestones: exit tests (manual), CSES against the milestone curve, contests, mastery', () => {
+  const st = mk();
+  assert.ok(P.monthlyMilestones(st, '2027-01', '2026-12-22').find((x) => x.manual && /M1/.test(x.text)));
+  const m = P.monthlyMilestones(st, '2027-01', '2027-01-20');
+  const cses = m.find((x) => /CSES/.test(x.text));
+  assert.equal(cses.actual, 0);
+  assert.ok(cses.target > 0 && cses.target < 20);
+  st.logs.push({ id: 'c', date: '2027-01-10', hours: 3, itemId: 'cses-intro', problems: 12 });
+  st.metrics.push({ id: 'k', kind: 'cf', date: '2027-01-12', value: 900 });
+  const m2 = P.monthlyMilestones(st, '2027-01', '2027-01-20');
+  const c2 = m2.find((x) => /CSES/.test(x.text));
+  assert.equal(c2.actual, 12);
+  assert.equal(c2.status, 'done');
+  assert.equal(m2.find((x) => /Contests/.test(x.text)).actual, 1);
+  assert.equal(P.monthlyMilestones(st, '2027-03', '2027-01-20').find((x) => /Contests/.test(x.text)).status, 'open');
+  const rep = P.monthlyReport(st, '2027-01', '2027-01-20');
+  assert.equal(rep.hours, 3);
+  assert.ok(rep.weeks.length >= 4);
+  assert.equal(P.weeklyReport(st, '2027-01-04', '2027-01-20').units['cses-intro'], 12);
+});

@@ -14,6 +14,7 @@
   var A1 = root.A1;
   var S = A1.schedule;
   var D = A1.data;
+  var PC = A1.pace;
   var store = A1.store;
   var SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -131,7 +132,7 @@
   }
 
   function schedule(today) {
-    return S.computeSchedule(D.blocks, state.settings.planStart, state.settings.busyPeriods, state.blocksDone,
+    return S.computeSchedule(D.blocks, state.settings.planStart, PC.allBusy(state.settings), state.blocksDone,
       { today: today, pace: pace() });
   }
 
@@ -783,7 +784,26 @@
       reader.readAsText(fl);
     } });
 
+    var ew = el('input', { type: 'date', value: today, required: true });
+    var ewBuf = el('input', { type: 'checkbox' });
+    var examForm = el('form', { onsubmit: function (ev) {
+      ev.preventDefault();
+      if (!S.isISO(ew.value)) { showMsg('Enter a valid date.'); return; }
+      st.examWeeks = PC.addExamWeek(st.examWeeks, ew.value, { buffer: ewBuf.checked });
+      commit('Exam week added (Monday to Sunday). Projected dates updated.');
+    } }, [field('Any day in the exam week', ew), field('Add 7 buffer days after', ewBuf), el('button', { type: 'submit', text: 'Add exam week' })]);
+    var examList = st.examWeeks.length ? table(['Week (Mon-Sun)', 'Buffer', ''], st.examWeeks.map(function (w) {
+      return [w.start + ' to ' + S.addDays(w.start, 6), w.buffer ? '+7 days' : 'no', el('button', { type: 'button', text: 'Remove', onclick: function () {
+        st.examWeeks = PC.removeExamWeek(st.examWeeks, w.start);
+        commit('Exam week removed.');
+      } })];
+    })) : empty('No exam weeks yet.');
+    var rosen = select(['unknown', '7', '8'], st.rosenEdition);
+    rosen.onchange = function () { st.rosenEdition = rosen.value; commit('Rosen edition saved.'); };
+
     return [el('h2', { text: 'Settings' }), general, capNote,
+      el('h3', { text: 'Exam weeks' }), examList, examForm,
+      field('Rosen edition', rosen),
       el('h3', { text: 'Exam and busy periods' }),
       el('p', { className: 'muted', text: 'Days inside these periods are not counted as study days. Blocks after them move later; deadlines do not. No exam weeks are set by default: add the real dates when your timetable is out.' }),
       st.busyPeriods.length ? table(['Start', 'End', 'Label', ''], st.busyPeriods.map(function (p) {
