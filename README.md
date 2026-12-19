@@ -2,7 +2,7 @@
 
 A study plan from high-school maths to quant trading / quant developer internship applications, written for a tier-4 B.Tech student with a 4 GB laptop and a phone.
 Possible but hard: the plan is built around fixed application deadlines and gives fallback routes at every stage.
-The `docs/` folder is the plan. The `app/` folder is an offline planner (timeline, syllabus, weekly planner, study log, problem log, deadlines, metrics, reviews) that reads the same plan.
+The `docs/` folder is the plan. The `app/` folder is an offline planner that reads the same plan and predicts your dates from what you actually log: pace, risks, weekly and monthly targets, exam weeks and a chapter tracker.
 
 ## Docs
 
@@ -16,11 +16,37 @@ The `docs/` folder is the plan. The `app/` folder is an offline planner (timelin
 | [05 Study method](docs/05-study-method.md) | Exercise rules, S/S*/M/T log, mistake tags, mastery rubric, stuck rule |
 | [06 Milestones, reviews, decisions](docs/06-milestones-reviews-decisions.md) | Milestones by year, quarterly review, decision rules |
 | [07 Weekly structure](docs/07-weekly-structure.md) | College, holiday, exam and deload week templates |
+| [08 Design direction](docs/08-design-direction.md) | Visual choices for the app and why |
+| [09 Book verification](docs/09-book-verification.md) | Which book chapters, page counts and course units were checked against sources, and which were not |
 | [10 GATE 2029 fit](docs/10-gate-2029-fit.md) | Does the full plan fit before GATE 2029; what is cut and why |
 
 ## Planner app
 
-Open [app/index.html](app/index.html). No install, no internet, no account. Plain HTML, CSS and JavaScript.
+Open [app/index.html](app/index.html). No install, no internet, no account, no network calls. Plain HTML, CSS and JavaScript, dependency free.
+
+![Dashboard](docs/screenshots/desktop-dashboard.jpg)
+
+### What it does
+
+- **Pace-based projection.** Every block end date is computed from your logged hours and units (pages, exercises, lectures, problems), not from a fixed calendar. A chapter that takes 3 hours for 9 pages simply stretches its own dates. The estimate gets a range (optimistic to pessimistic) that narrows as you log more weeks.
+- **Risks.** The Risks view lists deadlines you are on course to miss, the GATE 2030 checkpoint, falling pace, low sleep or high fatigue, and stalled items. Each risk shows evidence and a fix: hours per week that would close it, or which stretch items to drop. Risks clear when your logs improve.
+- **Targets.** Weekly targets (hours, units per item, exit tests) and monthly milestones. Hours rise 10% only after two good weeks. Unit targets tick themselves from the study log; tests you tick by hand.
+- **Exam weeks.** Settings has one-click "Add this week as exam week" (Monday to Sunday, optional 7 buffer days). Exam weeks have zero target hours and push projected dates out. Until you add them, the app says dates are optimistic and shows the typical added days.
+- **Chapter tracker.** Syllabus lists every chapter or section per book or course with editable totals, page ranges and done counts. Items whose total is unknown are left out of the projection and flagged "total needed".
+- **Book verification.** Each source shows `verified` or `unverified`. See [docs/09](docs/09-book-verification.md).
+- **Reports.** Weekly and monthly reports, and a fit table for GATE 2029 at essential, core and all scope.
+
+| | |
+|---|---|
+| ![Targets](docs/screenshots/desktop-targets.jpg) | ![Risks](docs/screenshots/desktop-risks.jpg) |
+| ![Timeline](docs/screenshots/desktop-timeline.jpg) | ![Syllabus](docs/screenshots/desktop-syllabus.jpg) |
+| ![Study log](docs/screenshots/desktop-study-log.jpg) | ![Mobile dashboard](docs/screenshots/mobile-dashboard.jpg) |
+
+Screenshots use seeded sample logs dated around 2027-02-10, not real data.
+
+### Reading the GATE 2029 line
+
+The plan is sized for about 22 h per week for two years. If you log 8.8 h per week the dashboard says the plan finishes about 3.4 years after the deadline. That is the plain proportion (22 / 8.8 x 2 years), not a prediction of failure. Use it as a gauge: the card also shows the h/week that would meet the deadline, and Reports lists what to cut. See [docs/10](docs/10-gate-2029-fit.md).
 
 ### Laptop
 
@@ -40,21 +66,30 @@ Open [app/index.html](app/index.html). No install, no internet, no account. Plai
 
 ### First steps in the app
 
-1. Settings: check the plan start date. The app starts with no exam weeks; add your real exam dates when the timetable is out. If your current semester's exams are still ahead, add them first. Projected block dates move; deadlines do not.
-2. Settings: after 4 weeks of logs, set college-week hours to your real average. Fewer than 22 h stretches every projected block.
-3. Timeline: tick a block as done when its exit test is passed. An unticked block past its end is extended to today, so the Conflicts table shows when you are late for a deadline.
-4. Log every study session (Study log) and every problem (Problems). M results get re-solve dates at +3 and +14 days.
+1. Settings: check the plan start date and add your exam weeks (or use the dashboard button for the current week). Projected block dates move; deadlines do not.
+2. Study log: pick the item you studied and enter pages, exercises, problems or lectures. Pace and projections need about 2 to 4 logged weeks to settle.
+3. Syllabus: edit chapter totals and page ranges to match your copy of each book.
+4. Timeline: tick a block as done when its exit test is passed. An unticked block past its end is extended to today, so the Conflicts table shows when you are late for a deadline.
+5. Log every problem (Mistakes). M results get re-solve dates at +3 and +14 days.
 
 ### Your data
 
 - Data is stored in this browser's localStorage only. Clearing browser data, or opening the app in another browser or device, starts empty.
 - Export a JSON backup from Settings every week. Import it to restore or to move between laptop and phone.
 - If saved data is corrupted, the app starts from defaults and shows a message.
+- Data saved by the first version (key `artemis1.v1`) is migrated on load and the old key is kept. Estimated exam windows from that version are dropped because they were guesses.
 
 ## Verify yearly
 
 Dates and resources marked `verify` or `[VERIFY]` come from past cycles or estimates. Recheck every link and date each year (start with docs/04) and edit the date in the app's Deadlines view.
 
+## What is unverified
+
+- Page counts for several books are estimates (60 pages per chapter is assumed for Rosen). See [docs/09](docs/09-book-verification.md) for each source.
+- Reading and solving rates for items you have not logged yet are assumptions, shown with an `ESTIMATE` chip.
+- The checkpoint date for GATE 2030 is assumed (27 Nov 2028) until you add your exam weeks.
+- Tested in headless Chromium on a laptop only. Not tested on a real Android browser or on GitHub Pages.
+
 ## Tests
 
-`node --test tests/` checks the schedule logic, the storage and import validation, deadline margins of the default plan, and that app data matches the docs tables.
+`node --test tests/` checks the schedule logic, the pace, risk and target engine, storage migration and import validation, deadline margins of the default plan, book data, and that app data matches the docs tables. `for f in app/js/*.js; do node --check $f; done` checks syntax.
