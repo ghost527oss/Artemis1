@@ -107,8 +107,8 @@ Source notes:
 - **Mano, Digital Design 5th.** 7 chapters (of 10) and 61 sections from the Pearson contents ([pearson.de](https://www.pearson.de/media/muster/toc/toc_9780273775461.pdf)).
 - **Hamacher 6th (COA).** Chapter titles from the McGraw-Hill contents; no sections listed, so topics are unverified. Patterson and Hennessy was not checked.
 - **OSTEP.** Chapters from the free online table of contents; numbered section headings read from each chapter PDF (32 chapters, 212 sections).
-- **Korth 7th.** 11 printed chapters and 106 sections from [db-book.com/toc-dir/toc.pdf](https://www.db-book.com/toc-dir/toc.pdf), plus online chapter 27 (Formal Relational Query Languages; tuple calculus), whose sections are not listed.
-- **Kurose and Ross 8th.** Chapters 1 to 6 and 47 sections from the authors' official contents PDF. The 9th edition adds HTTP/3 and QUIC.
+- **Korth 7th.** 11 printed chapters and 95 sections from [db-book.com/toc-dir/toc.pdf](https://www.db-book.com/toc-dir/toc.pdf), plus online chapter 27 (Formal Relational Query Languages; tuple calculus), whose sections are not listed.
+- **Kurose and Ross 8th.** Chapters 1 to 6 and 41 sections from the authors' official contents PDF. The 9th edition adds HTTP/3 and QUIC.
 - **Sipser 3rd.** Chapters 0 to 5, 20 sections and printed pages from a library contents record ([gbv.de](https://www.gbv.de/dms/ilmenau/toc/726897930.PDF)). Linz was not checked.
 - **Aho 2nd (Dragon Book).** Chapter titles from the Pearson contents; no sections listed, so topics are unverified.
 - **Harris.** Chapter titles and pages as before; sections not listed in the preview, so topics are unverified.
