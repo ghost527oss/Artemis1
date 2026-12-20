@@ -408,7 +408,7 @@ test('mergeRisks keeps a thin-margin fix when nothing is late, and passes single
   assert.equal(out[0].severity, 'medium');
   assert.equal(out[0].marginDays, 4);
   assert.equal(out[0].fix, 'keep going');
-  assert.match(out[0].evidence, /Maths 2, 4 days to spare/);
+  assert.match(out[0].evidence, /Calculus I, 4 days to spare/);
   assert.equal(out[1].id, 'c');
   assert.deepEqual(P.mergeRisks([]), []);
   const unreachable = [
@@ -552,8 +552,8 @@ test('risks: no deadline or overdue noise before the plan starts; auto start nev
 });
 
 test('plain names: blocks, lanes, plan size, margin text', () => {
-  assert.equal(P.blockName('M5'), 'Maths 5');
-  assert.equal(P.blockName('P13'), 'Programming 13');
+  assert.equal(P.blockName('M5'), 'Probability I');
+  assert.equal(P.blockName('P13'), 'GATE full mocks and CS revision');
   assert.equal(P.blockName('M-extra'), 'Maths extras');
   assert.equal(P.blockName('zzz'), 'zzz');
   assert.equal(P.laneName('M'), 'Maths');
@@ -673,4 +673,57 @@ test('milestoneCurrent reads rating, Zetamac median and CSES from your data', ()
   assert.equal(P.milestoneCurrent(st, '2027-03-01', 'CSES solved'), 0);
   assert.equal(P.milestoneCurrent(st, '2027-03-01', 'GATE 2029'), null);
   assert.equal(P.milestoneCurrent(mk(), '2027-03-01', 'Codeforces rating'), null);
+});
+
+test('blocks already complete from baseline progress get no done date; logged ones use the last contributing log date', () => {
+  const base = mk({ progress: { 'rosen-logic': { unitsDone: 1 } } });
+  assert.equal(P.blockAutoDone(base, '2027-02-01', 'M1'), true);
+  const before = P.project(base, '2027-02-01');
+  const sync = P.syncBlocks(base, '2027-02-01');
+  assert.equal(sync.blocksDone.M1, undefined, 'no date stamped from today');
+  assert.deepEqual(sync.changed, []);
+  const after = P.project(Object.assign({}, base, { blocksDone: sync.blocksDone }), '2027-02-01');
+  assert.equal(blk(after, 'M5').likely.end, blk(before, 'M5').likely.end);
+  // a later log on the item gives the block that log's date, not today
+  const logged = mk({ logs: [{ id: 'a', date: '2027-01-10', hours: 2, itemId: 'rosen-logic', chapters: 1 }, { id: 'b', date: '2027-01-12', hours: 1, itemId: 'rosen-logic', chapters: 0 }] });
+  const s2 = P.syncBlocks(logged, '2027-02-01');
+  assert.equal(s2.blocksDone.M1, '2027-01-12');
+  assert.equal(s2.blocksAuto.M1, '2027-01-12');
+});
+
+test('typical exam allowance: one shared helper, about 19% of the remaining span, never above it', () => {
+  const p = P.project(mk(), TODAY), end = p.lanes.M.end.likely, span = S.diffDays(end, TODAY);
+  assert.equal(p.exam.typicalAddedDays, P.typicalExamDays(end, TODAY, null));
+  assert.ok(Math.abs(p.exam.typicalAddedDays - 0.186 * span) <= 1);
+  assert.ok(p.exam.typicalAddedDays > 0 && p.exam.typicalAddedDays < span);
+  assert.match(P.examAllowanceText(p.exam), new RegExp('about ' + p.exam.typicalAddedDays + ' days'));
+  assert.ok(p.notices.some((n) => n.includes(P.examAllowanceText(p.exam))), 'Risks notice uses the same sentence');
+  // slower pace gives a longer span and a proportionally larger figure, still the same share
+  const slow = P.project(mk(), TODAY, { hours: 9 });
+  assert.ok(slow.exam.typicalAddedDays > p.exam.typicalAddedDays);
+  assert.ok(slow.exam.typicalAddedDays < S.diffDays(slow.lanes.M.end.likely, TODAY));
+  // after the last entered exam week only the later span counts
+  assert.equal(P.typicalExamDays('2028-01-01', '2027-01-01', '2027-07-01'), Math.round(0.186 * S.diffDays('2028-01-01', '2027-07-01')));
+});
+
+test('block names come from titles: short, unique, no leftover codes; risk titles use them', () => {
+  const names = D.blocks.map((b) => P.blockName(b.id));
+  assert.equal(new Set(names).size, names.length, 'names are unique');
+  names.forEach((n) => { assert.ok(n.length <= 36 && !/[(:]/.test(n) && !/^[MP]\d+$/.test(n), n); });
+  assert.equal(P.blockName('M6'), 'Calculus III');
+  assert.equal(P.blockName('M1'), 'Proofs');
+  assert.equal(P.shortBlockTitle('Complete search, greedy, binary search, two pointers, prefix sums'), 'Complete search, greedy');
+  const r = P.risks(mk(), TODAY).filter((x) => /^deadline-/.test(x.id));
+  assert.ok(r.length > 0);
+  r.forEach((x) => assert.ok(!/\b[MP]\d+ vs\b/.test(x.title), x.title));
+  assert.ok(r.some((x) => /^Probability I vs /.test(x.title)));
+});
+
+test('plainNames converts whole block ids only and leaves the CSES counts string alone', () => {
+  const cses = D.targets.find((t) => /cumulative/.test(t.item)).min;
+  assert.equal(cses, 'P1 10, P2 34, P3 44, P4 52, P5 68');
+  assert.equal(P.plainNames(cses), cses);
+  assert.equal(P.plainNames('M5 and P13 slip'), 'Probability I and GATE full mocks and CS revision slip');
+  assert.equal(P.plainNames('M-extra, M99, scope core'), 'Maths extras, M99, plan size Standard');
+  assert.equal(P.plainNames('see docs/06'), 'see the plan notes');
 });

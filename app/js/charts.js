@@ -64,6 +64,37 @@
     return s;
   }
 
+  // ---- pure helpers (no DOM; unit tested) ----
+  // Ring fraction clamped to 0..1, whole percent, and the dash length of the filled arc.
+  function ringFrac(frac) { return isFinite(frac) ? Math.max(0, Math.min(1, frac)) : 0; }
+  function ringPercent(frac) { return Math.round(ringFrac(frac) * 100); }
+  function ringDash(frac, size) {
+    var sw = Math.max(6, size / 10), r = size / 2 - sw / 2 - 1, C = 2 * Math.PI * r;
+    return { circumference: C, filled: C * ringFrac(frac) };
+  }
+  // x position of a date on an axis from `from` to `to` mapped to [left, right]; dates outside are clamped.
+  function dateX(date, from, to, left, right) {
+    var span = Math.max(1, S.diffDays(to, from));
+    return left + (right - left) * Math.max(0, Math.min(1, S.diffDays(date, from) / span));
+  }
+  // Text anchors for labels along an axis so neighbours do not overlap. items: [{x, text}] left to right,
+  // width: axis width. Works right to left: each label tries middle, then end (grows leftwards), then start;
+  // the last one is end-anchored. Returns an array of 'start' | 'middle' | 'end' (same order).
+  var CHAR_W = 6.4;
+  function labelAnchors(items, width) {
+    var out = [], nextLeft = Infinity;
+    for (var i = items.length - 1; i >= 0; i--) {
+      var x = items[i].x, w = String(items[i].text).length * CHAR_W, opts = i === items.length - 1 ? ['end', 'middle', 'start'] : ['middle', 'end', 'start'], pick = null;
+      for (var k = 0; k < opts.length && !pick; k++) {
+        var a = opts[k], l = a === 'middle' ? x - w / 2 : a === 'end' ? x - w : x, r = l + w;
+        if (r + 3 <= nextLeft && l >= 0 && r <= width) pick = { a: a, l: l };
+      }
+      if (!pick) pick = { a: 'middle', l: x - w / 2 };
+      out[i] = pick.a; nextLeft = pick.l;
+    }
+    return out;
+  }
+
   function nice(max) {
     if (!(max > 0)) return 10;
     var step = max <= 10 ? 2 : max <= 30 ? 5 : 10;
@@ -167,7 +198,7 @@
   // Progress ring. frac 0..1 (clamped). The centre shows opts.center (default the percentage).
   function ring(frac, opts) {
     var o = opts || {}, size = o.size || 72, c = size / 2, sw = Math.max(6, size / 10), r = c - sw / 2 - 1, C = 2 * Math.PI * r;
-    var f = isFinite(frac) ? Math.max(0, Math.min(1, frac)) : 0;
+    var f = ringFrac(frac);
     var s = svg('svg', { viewBox: '0 0 ' + size + ' ' + size, 'class': 'ring', role: 'img', 'aria-label': o.label || (Math.round(f * 100) + ' percent'), focusable: 'false' });
     s.appendChild(svg('circle', { cx: c, cy: c, r: r, 'class': 'ring-track', 'stroke-width': sw }));
     if (f > 0) s.appendChild(svg('circle', { cx: c, cy: c, r: r, 'class': 'ring-fill' + (f >= 1 ? ' ok' : ''), 'stroke-width': sw, 'stroke-dasharray': (C * f).toFixed(2) + ' ' + C.toFixed(2), transform: 'rotate(-90 ' + c + ' ' + c + ')' }));
@@ -186,12 +217,15 @@
     s.appendChild(svg('rect', { x: L, y: y, width: w, height: bh, rx: 2, 'class': 'lv-track' }));
     if (info.frac > 0) s.appendChild(svg('rect', { x: L, y: y, width: Math.max(2, w * info.frac), height: bh, rx: 2, 'class': 'lv-fill' + (info.reachedName ? ' ok' : '') }));
     var top = info.levels[info.levels.length - 1].target;
+    var xs = info.levels.map(function (l) { return L + w * (top > 0 ? l.target / top : 1); });
+    var nums = info.levels.map(function (l, i) { return { x: xs[i], text: String(l.text).replace(/^>=\s*/, '') }; });
+    var names = info.levels.map(function (l, i) { return { x: xs[i], text: l.name === 'ambitious' ? 'amb.' : l.name === 'exceptional' ? 'exc.' : 'min' }; });
+    var numAnchor = labelAnchors(nums, W), nameAnchor = labelAnchors(names, W);
     info.levels.forEach(function (l, i) {
-      var x = L + w * (top > 0 ? l.target / top : 1), last = i === info.levels.length - 1;
+      var x = xs[i];
       s.appendChild(svg('line', { x1: x, x2: x, y1: y - 4, y2: y + bh + 4, 'class': 'lv-tick' + (l.reached ? ' ok' : '') }));
-      var anchor = last ? 'end' : 'middle';
-      s.appendChild(svg('text', { x: x, y: y - 7, 'text-anchor': anchor, 'class': 'axis' }, String(l.text).replace(/^>=\s*/, '')));
-      s.appendChild(svg('text', { x: x, y: H - 4, 'text-anchor': anchor, 'class': 'axis' }, l.name === 'ambitious' ? 'amb.' : l.name === 'exceptional' ? 'exc.' : 'min'));
+      s.appendChild(svg('text', { x: x, y: y - 7, 'text-anchor': numAnchor[i], 'class': 'axis' }, nums[i].text));
+      s.appendChild(svg('text', { x: x, y: H - 4, 'text-anchor': nameAnchor[i], 'class': 'axis' }, names[i].text));
     });
     return s;
   }
@@ -203,8 +237,7 @@
     var RH = o.rowH || 18, GH = o.groupH !== undefined ? o.groupH : 16, from = o.from, to = o.to;
     var flags = (o.flags || []).filter(function (f) { return S.isISO(f.date) && f.date >= from && f.date <= to; });
     var marks = (o.marks || []).filter(function (m) { return S.isISO(m.date) && m.date >= from && m.date <= to; });
-    var span = Math.max(1, S.diffDays(to, from));
-    function x(d) { return LW + (W - LW - R) * Math.max(0, Math.min(1, S.diffDays(d, from) / span)); }
+    function x(d) { return dateX(d, from, to, LW, W - R); }
     function fit(text, px) { var n = Math.max(3, Math.floor(px / 6.4)); return text.length > n ? text.slice(0, n - 1) + '.' : text; }
     // Flag rows: stagger labels so they do not overlap; unlabeled flags keep their line.
     var fEnd = [], fMax = o.flagRows || 3, flagPos = [];
@@ -276,5 +309,5 @@
     return s;
   }
 
-  A1.charts = { icon: icon, bars: bars, sparkline: sparkline, bands: bands, ring: ring, levelBar: levelBar, gantt: gantt, svg: svg };
-})(window);
+  A1.charts = { icon: icon, bars: bars, sparkline: sparkline, bands: bands, ring: ring, levelBar: levelBar, gantt: gantt, svg: svg, ringFrac: ringFrac, ringPercent: ringPercent, ringDash: ringDash, dateX: dateX, labelAnchors: labelAnchors, niceMax: nice };
+})(typeof window !== 'undefined' ? window : globalThis);

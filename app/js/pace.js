@@ -428,6 +428,17 @@
 
   function bandOf(x) { return { optimistic: x.optimistic, likely: x.likely, pessimistic: x.pessimistic }; }
 
+  // Typical exam time added to a plan end date: examDayShare of the calendar span after the last entered
+  // exam week (or after today when none is entered). The dashboard banner, the Risks notice and docs/10 all use this.
+  function typicalExamDays(end, today, lastExam) {
+    var from = lastExam && lastExam > today ? lastExam : today;
+    return Math.max(0, Math.round(K.examDayShare * S.diffDays(end, from)));
+  }
+  // One sentence for the dashboard banner and the Risks notice (exam = project().exam).
+  function examAllowanceText(exam) {
+    return 'Typical exam weeks would push the end of the plan back by about ' + exam.typicalAddedDays + ' days.';
+  }
+
   function project(state, today, opts) {
     var o = opts || {}, st = state.settings || {};
     var ctx = makeCtx(state, today, o);
@@ -437,10 +448,7 @@
     names.forEach(function (n) { runs[n] = runScenario(ctx, o.hours && n === 'likely' ? o.hours : (o.hours ? o.hours * band[n] / band.likely : band[n])); });
     var noExams = !(st.examWeeks && st.examWeeks.length);
     var lastExam = (st.examWeeks || []).reduce(function (m, w) { return S.maxISO(m, S.addDays(w.start, w.buffer ? 13 : 6)); }, null);
-    function added(end) {
-      var from = lastExam && lastExam > today ? lastExam : today;
-      return Math.max(0, Math.round(K.examDayShare * S.diffDays(end, from)));
-    }
+    function added(end) { return typicalExamDays(end, today, lastExam); }
     var blocks = [];
     ['M', 'P'].forEach(function (lane) {
       laneSequence(ctx, lane).forEach(function (b) {
@@ -486,7 +494,7 @@
     if (assumed.length) out.push('Page totals assumed (equal share of the book total) for ' + assumed.length + ' item(s): ' + itemLabels(assumed.map(function (i) { return i.id; })) + '. Enter the real pages from your copy.');
     var unknown = ctx.items.filter(function (i) { return i.excludedUnknown && i.tag !== 'optional'; });
     if (unknown.length) out.push('No known total, left out of projections: ' + itemLabels(unknown.map(function (i) { return i.id; })) + '. Enter a total to include them.');
-    if (!exam.entered) out.push('No exam weeks entered: dates are optimistic. A typical year adds about ' + Math.round(K.examDayShare * 100) + '% extra calendar days (' + exam.typicalAddedDays + ' days to the end of lane M).');
+    if (!exam.entered) out.push('No exam weeks entered, so dates are optimistic. ' + examAllowanceText(exam) + ' (about ' + Math.round(K.examDayShare * 100) + '% of the time left to the end of the maths lane.)');
     else if (exam.typicalAddedDays > 0) out.push('Exam weeks are entered up to ' + exam.coveredUntil + '. Later exam weeks are still unknown, so a typical allowance of about ' + exam.typicalAddedDays + ' days is added after that to the end of lane M in the "with typical exams" margins.');
     if (st.rosenEdition !== '7' && st.rosenEdition !== '8') out.push('Rosen edition not set. Chapter titles are verified for the 7th edition only; 60 pages per chapter is assumed.');
     if (st.rosenEdition === '8') out.push('Rosen 8th edition: chapter grouping follows the 7th edition and is unverified for the 8th.');
@@ -630,8 +638,8 @@
       var fix = d.margin.likely >= 0 ? 'Margin is thin: keep at least ' + round1(p.hours.likely) + ' h/week and log every session so the estimate tightens.'
         : (need !== null ? 'About ' + need + ' h/week (now ' + round1(p.hours.likely) + ') would close it' : 'More hours alone cannot close it')
           + (drop && drop.dropped.length ? '; or drop ' + drop.dropped.length + ' stretch/optional item(s): ' + itemLabels(drop.dropped) + (drop.fits ? '' : ' (still not enough)') : '.');
-      add('deadline-' + key, sev, d.blockId + ' vs ' + d.title,
-        d.blockId + ' likely ends ' + d.end.likely + ' (range ' + d.end.optimistic + ' to ' + d.end.pessimistic + '), deadline ' + d.date + (d.margin.likely - d.marginWithTypicalExams <= 0 ? '' : (p.exam.entered ? '; exam weeks not yet entered after ' + p.exam.coveredUntil : '; without exam weeks') + ', typical exam time adds about ' + (d.margin.likely - d.marginWithTypicalExams) + ' days'),
+      add('deadline-' + key, sev, blockName(d.blockId) + ' vs ' + d.title,
+        blockName(d.blockId) + ' likely ends ' + d.end.likely + ' (range ' + d.end.optimistic + ' to ' + d.end.pessimistic + '), deadline ' + d.date + (d.margin.likely - d.marginWithTypicalExams <= 0 ? '' : (p.exam.entered ? '; exam weeks not yet entered after ' + p.exam.coveredUntil : '; without exam weeks') + ', typical exam time adds about ' + (d.margin.likely - d.marginWithTypicalExams) + ' days'),
         d.margin.likely, fix, {
           deadlineId: d.deadlineId, blockId: d.blockId, deadlineTitle: d.title,
           hoursNeeded: d.margin.likely < 0 ? need : undefined, dropCount: drop ? drop.dropped.length : 0, dropFits: drop ? drop.fits : true
@@ -823,7 +831,7 @@
     proj.blocks.forEach(function (b) {
       if (!b.done && b.likely.end >= mon && b.likely.end <= end && BLOCK_ITEMS[b.id]) {
         var key = mon + '|test:' + b.id, blk = D.blocks.filter(function (x) { return x.id === b.id; })[0];
-        tests.push({ key: key, blockId: b.id, text: 'Exit test ' + b.id + ': ' + (blk ? blk.exitTest : ''), done: !!(state.ticks && state.ticks[key]), manual: true });
+        tests.push({ key: key, blockId: b.id, text: 'Exit test ' + blockName(b.id) + ': ' + (blk ? blk.exitTest : ''), done: !!(state.ticks && state.ticks[key]), manual: true });
       }
     });
     var open = targets.length ? targets : [];
@@ -902,12 +910,29 @@
 
   var LANE_NAME = { M: 'Maths', P: 'Programming' };
   function laneName(lane) { return LANE_NAME[lane] || String(lane); }
-  // 'M5' -> 'Maths 5', 'P13' -> 'Programming 13', 'M-extra' -> 'Maths extras'. Ids stay M1/P1 internally.
+  // Short subject name of a block title: the part before the first '(' or ':', cut at a comma or space
+  // when still longer than 36 characters. 'Calculus III (series, Taylor; 2 wk) then ...' -> 'Calculus III'.
+  function shortBlockTitle(title) {
+    var t = String(title).split(/\s*[(:]/)[0].replace(/\s+/g, ' ').trim();
+    if (t.length <= 36) return t;
+    var cut = t.slice(0, 36), c = cut.lastIndexOf(',');
+    return (c > 12 ? cut.slice(0, c) : cut.slice(0, cut.lastIndexOf(' ')).replace(/[,\s]+$/, '').replace(/(\s+(and|or|of|the|for|to|with|\+))+$/i, ''));
+  }
+  // 'M5' -> 'Probability I', 'P13' -> 'GATE full mocks and CS revision', 'M-extra' -> 'Maths extras'. Ids stay M1/P1 internally.
   function blockName(id) {
-    var m = /^([MP])(\d+)$/.exec(String(id));
-    if (m) return LANE_NAME[m[1]] + ' ' + m[2];
+    var b = D.blocks.filter(function (x) { return x.id === String(id); })[0];
+    if (b) return shortBlockTitle(b.title);
     var x = /^([MP])-extra$/.exec(String(id));
     return x ? LANE_NAME[x[1]] + ' extras' : String(id);
+  }
+  // Replace whole block ids (M5, P13, M-extra) in prose with block names. A bare id followed by a number
+  // ('P1 10, P2 34' cumulative CSES counts) is data, not a block, and is left alone. Also words docs/NN and scope names.
+  function plainNames(text) {
+    return String(text === undefined || text === null ? '' : text)
+      .replace(/\s*\((?:[a-z ]+ )?docs\/\d+\)/gi, '').replace(/,\s*docs\/\d+/g, '').replace(/\bdocs\/\d+\b/g, 'the plan notes')
+      .replace(/\b([MP])-extra\b/g, function (m) { return blockName(m); })
+      .replace(/\b([MP])(\d{1,2})\b(?!\s+\d)/g, function (m) { return D.blocks.some(function (b) { return b.id === m; }) ? blockName(m) : m; })
+      .replace(/\bscope (essential|core|all)\b/gi, function (m, sc) { return 'plan size ' + scopeName(sc); });
   }
   var SCOPE_NAME = { all: 'All', core: 'Standard', essential: 'Essential' };
   function scopeName(scope) { return SCOPE_NAME[scope] || String(scope); }
@@ -968,6 +993,13 @@
     return ess.every(function (i) { return i.total !== null && i.remaining === 0; });
   }
 
+  function lastLogDate(state, today, itemIds) {
+    var set = {}; itemIds.forEach(function (x) { set[x] = true; });
+    return (state.logs || []).reduce(function (m, l) {
+      return l && set[l.itemId] && S.isISO(l.date) && l.date <= today && (!m || l.date > m) ? l.date : m;
+    }, null);
+  }
+
   // blocksDone stays {blockId: iso} (what the schedule reads). Two small maps record intent:
   //   blocksAuto {id: iso}  entries of blocksDone that were set automatically (removed again if the items are no longer finished)
   //   blocksOpen {id: true} blocks the user unticked by hand; auto never marks these done again
@@ -975,13 +1007,16 @@
   // Returns {blocksDone, blocksAuto, changed: [ids newly auto-done], reopened: [ids]} without touching state.
   function syncBlocks(state, today, doneDate) {
     var done = Object.assign({}, state.blocksDone || {}), auto = Object.assign({}, state.blocksAuto || {}), open = state.blocksOpen || {};
-    var changed = [], reopened = [], date = doneDate && S.isISO(doneDate) ? doneDate : today;
+    var changed = [], reopened = [];
     var items = itemList(state, today, {}), byId = {};
     items.forEach(function (i) { byId[i.id] = i; });
     Object.keys(BLOCK_ITEMS).forEach(function (id) {
       var ess = BLOCK_ITEMS[id].map(function (x) { return byId[x]; }).filter(function (i) { return i && i.tag === 'essential'; });
       var auto_ = ess.length > 0 && ess.every(function (i) { return i.total !== null && i.remaining === 0; });
-      if (auto_ && !open[id] && !done[id]) { done[id] = date; auto[id] = date; changed.push(id); }
+      // Done date = last log that contributed to this block's items. Blocks finished by baseline progress alone
+      // get no done date: stamping today would move projections without any logging.
+      var date = lastLogDate(state, today, BLOCK_ITEMS[id]);
+      if (auto_ && !open[id] && !done[id]) { if (date) { done[id] = date; auto[id] = date; changed.push(id); } }
       else if (!auto_ && auto[id]) { delete done[id]; delete auto[id]; reopened.push(id); }
       else if (auto[id] && !done[id]) delete auto[id];
     });
@@ -1087,9 +1122,9 @@
     K: K, RATES: RATES, BLOCK_ITEMS: BLOCK_ITEMS, LANE_OF: LANE_OF, LANE_SHARE: LANE_SHARE,
     mondayOf: mondayOf, addExamWeek: addExamWeek, removeExamWeek: removeExamWeek, examBusy: examBusy, allBusy: allBusy,
     statusFor: statusFor, checkpointDate: checkpointDate, itemList: itemList, rateFor: rateFor, weeklyHoursBand: weeklyHoursBand, weeklyBase: weeklyBase, hoursSetting: hoursSetting, planStartOf: planStartOf,
-    project: project, gate2030Checkpoint: gate2030Checkpoint, hoursNeeded: hoursNeeded, dropToFit: dropToFit, fitReport: fitReport,
+    project: project, typicalExamDays: typicalExamDays, examAllowanceText: examAllowanceText, gate2030Checkpoint: gate2030Checkpoint, hoursNeeded: hoursNeeded, dropToFit: dropToFit, fitReport: fitReport,
     risks: risks, riskCounts: riskCounts, mergeRisks: mergeRisks, logSession: logSession, syncBlocks: syncBlocks, setBlockDone: setBlockDone, blockAutoDone: blockAutoDone,
-    milestoneLevels: milestoneLevels, milestoneCurrent: milestoneCurrent, milestoneNumber: milestoneNumber, laneName: laneName, blockName: blockName, scopeName: scopeName, marginText: marginText, itemLabel: itemLabel, itemLabels: itemLabels, weeklyReport: weeklyReport, monthlyReport: monthlyReport, loadProgression: loadProgression,
+    milestoneLevels: milestoneLevels, milestoneCurrent: milestoneCurrent, milestoneNumber: milestoneNumber, laneName: laneName, blockName: blockName, shortBlockTitle: shortBlockTitle, plainNames: plainNames, scopeName: scopeName, marginText: marginText, itemLabel: itemLabel, itemLabels: itemLabels, weeklyReport: weeklyReport, monthlyReport: monthlyReport, loadProgression: loadProgression,
     weeklyTargets: weeklyTargets, monthlyMilestones: monthlyMilestones, monthEnd: monthEnd
   };
 

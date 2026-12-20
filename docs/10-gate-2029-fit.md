@@ -31,6 +31,7 @@ Weekly hours the likely case needs for a 0-day margin: essential only 19 h (none
 - Essential + stretch fits only if you hold about 23.5 h with no exam weeks, or 28.5 h with typical exam weeks. At 22 h it misses by 42 days (no exams) to 178 days (reference windows).
 - Essential only fits at 22 h with no exam weeks, with the full 17-day margin. With typical exam weeks it misses by 9 days at 22 h and needs about 23 h.
 - The pessimistic band (a spread of 20% of the plan hours, since nothing is logged) misses in every scope. The estimate narrows once you log a few weeks of hours and units.
+- "Typical exam weeks" means about 19% extra calendar days on the time left to the end of the maths lane, computed by one shared function (`typicalExamDays` in `app/js/pace.js`) that the dashboard banner and the Risks notice also use. At the plan pace that is about 4 to 5 months; at a slow pace the span is longer, so the figure grows with it.
 - The sem 5 checkpoint trips in every scope except essential-only without exam weeks. With typical exam weeks, expect GATE 2030 as the main attempt unless pace or scope changes. This matches the rule in docs/06.
 
 ## What is cut, and why
