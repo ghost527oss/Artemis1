@@ -14,6 +14,8 @@ globalThis.localStorage = {
 };
 require('../app/js/schedule.js');
 const data = require('../app/js/data.js');
+require('../app/js/toc.js');
+require('../app/js/books.js');
 require('../app/js/store.js');
 const store = globalThis.A1.store;
 
@@ -21,7 +23,7 @@ const valid = () => JSON.parse(JSON.stringify(store.defaults()));
 
 test('defaults start with no exam windows and do not share objects', () => {
   const d = store.defaults();
-  assert.equal(d.version, 3);
+  assert.equal(d.version, 4);
   assert.deepEqual(d.settings.busyPeriods, []);
   d.settings.busyPeriods.push({ start: '2000-01-01', end: '2000-01-02', label: 'x' });
   assert.equal(data.settings.busyPeriods.length, 0);
@@ -136,7 +138,7 @@ test('v1 data migrates: logs, problems, metrics kept; estimated windows dropped;
     metrics: [{ id: 'm', kind: 'cf', date: '2027-01-03', value: 1000 }]
   };
   const st = store.normalize(v1);
-  assert.equal(st.version, 3);
+  assert.equal(st.version, 4);
   assert.deepEqual(st.settings.busyPeriods.map((p) => p.label), ['real']);
   assert.equal(st.logs.length, 1);
   assert.equal(st.problems.length, 1);
@@ -152,7 +154,7 @@ test('load migrates the artemis1.v1 key into artemis1.v2 and keeps the old key',
   mem.clear();
   mem.set('artemis1.v1', JSON.stringify({ version: 1, logs: [{ id: 'a', date: '2027-01-02', hours: 2 }] }));
   const st = store.load();
-  assert.equal(st.version, 3);
+  assert.equal(st.version, 4);
   assert.equal(st.logs.length, 1);
   assert.ok(mem.has('artemis1.v2'));
   assert.ok(mem.has('artemis1.v1'));
@@ -213,12 +215,13 @@ test('v2 data loads with blocksDone, ticks and progress intact; new block maps d
     logs: [{ id: 'a', date: '2027-01-02', hours: 2, itemId: 'rosen-logic', pages: 5 }]
   };
   const st = store.normalize(raw);
-  assert.equal(st.version, 3);
+  assert.equal(st.version, 4);
   assert.deepEqual(st.blocksDone, { M1: '2027-01-30', P1: '2027-02-01' });
   assert.deepEqual(st.ticks, { '2027-01-04|test:M1': true });
-  assert.equal(st.progress['rosen-logic'].pagesRead, 40);
-  assert.equal(st.progress['rosen-logic'].mastery, 10);
+  assert.equal(st.progress['rosen-1'].pagesRead, 40);
+  assert.equal(st.progress['rosen-1'].mastery, 10);
   assert.equal(st.logs[0].pages, 5);
+  assert.equal(st.logs[0].itemId, 'rosen-1');
   assert.deepEqual(st.blocksAuto, {});
   assert.deepEqual(st.blocksOpen, {});
 });

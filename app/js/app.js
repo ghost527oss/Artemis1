@@ -582,49 +582,187 @@
     ]);
   }
 
-  function chapterEditor(r, it, today) {
-    var pr = state.progress[r.id] || {}, meta = itemMeta[r.id], isPages = r.unit === 'pages';
-    var UNIT_DONE = { chapters: 'Chapters done', lectures: 'Lectures done', problems: 'Problems done', exercises: 'Problem sets done' };
-    var fields = [];
-    if (r.track) fields.push(el('p', { className: 'muted wide', text: 'This row is a topic from your plan. Its block runs on planned weeks, so only the finish date counts.' }));
-    else if (isPages) {
-      fields.push(field('First page', numIn(r.id, 'pageStart', 'First page', pr.pageStart !== undefined ? pr.pageStart : (meta.pageStart === null ? '' : meta.pageStart), { placeholder: 'from' })));
-      fields.push(field('Last page', numIn(r.id, 'pageEnd', 'Last page', pr.pageEnd !== undefined ? pr.pageEnd : (meta.pageEnd === null ? '' : meta.pageEnd), { placeholder: 'to' })));
-      fields.push(field('Pages read', numIn(r.id, 'pagesRead', 'Pages read', pr.pagesRead || 0)));
+  // A <details> whose body is built the first time it opens, so a page with hundreds of topics stays light.
+  function lazy(det, build) {
+    det._build = function () { if (det._built) return; det._built = true; build(); };
+    det.addEventListener('toggle', function () { if (det.open) det._build(); });
+    return det;
+  }
+
+  function meter(pct, cls) {
+    return el('span', { className: 'meter' + (cls ? ' ' + cls : ''), role: 'img', 'aria-label': pct + ' percent' }, el('i', { style: 'width:' + Math.min(100, pct) + '%' }));
+  }
+
+  var WORK_LABEL = { pages: 'Pages read', chapters: 'Pages read', lectures: 'Lectures done', problems: 'Problems done', exercises: 'Problem sets done' };
+
+  // One topic: tick, name, priority, and "Not needed" with a one-line reason. Your own topics can be renamed and removed.
+  function topicRow(chapterId, t, today, redraw) {
+    var cb = el('input', { type: 'checkbox', checked: t.done, 'aria-label': t.title, onchange: function (ev) {
+      var r = PC.setTopicDone(state, chapterId, t.id, ev.target.checked, today);
+      state.topics = r.topics; state.progress = r.progress; commit();
+    } });
+    var name = t.official ? el('span', { className: 'tname', text: (t.key ? t.key + ' ' : '') + t.title }) :
+      el('input', { type: 'text', className: 'tedit', value: t.title, maxlength: 150, 'aria-label': 'Topic name', onchange: function (ev) {
+        var next = PC.renameCustomTopic(state, chapterId, t.id, ev.target.value);
+        if (!next) { showMsg('A topic needs a name.'); render(); return; }
+        state.customTopics = next; commit();
+      } });
+    var actions = [];
+    if (t.official) {
+      var form = el('form', { className: 'tskip', hidden: true, onsubmit: function (ev) {
+        ev.preventDefault();
+        var reason = ev.target.elements.reason.value.trim();
+        if (!reason) { ev.target.elements.reason.focus(); return; }
+        state.topics = PC.setTopicSkip(state, t.id, true, reason); commit();
+      } }, [el('input', { type: 'text', name: 'reason', maxlength: 200, placeholder: 'Why not needed? (one line)', 'aria-label': 'Reason for ' + t.title }),
+        el('button', { type: 'submit', className: 'small', text: 'Save' }), el('button', { type: 'button', className: 'small', text: 'Cancel', onclick: function () { form.hidden = true; btn.hidden = false; } })]);
+      var btn = el('button', { type: 'button', className: 'small ghost', text: 'Not needed', onclick: function () { form.hidden = false; btn.hidden = true; form.elements.reason.focus(); } });
+      actions = [btn, form];
     } else {
-      fields.push(field('Total ' + r.unit, numIn(r.id, 'total', 'Total', pr.total !== undefined ? pr.total : (meta.total === null ? '' : meta.total), { placeholder: 'enter' })));
-      fields.push(field(UNIT_DONE[r.unit] || 'Done', numIn(r.id, 'unitsDone', 'Done', pr.unitsDone || 0)));
+      actions = [el('button', { type: 'button', className: 'small ghost', text: 'Remove', onclick: function () {
+        var r = PC.removeCustomTopic(state, chapterId, t.id); state.customTopics = r.customTopics; state.topics = r.topics; commit();
+      } })];
     }
-    if (!r.track) fields.push(field('Exercises done', numIn(r.id, 'exercisesDone', 'Exercises done', pr.exercisesDone || 0)));
+    return el('div', { className: 'trow' + (t.done ? ' done' : '') }, [el('label', { className: 'tcheck' }, [cb, name]), el('span', { className: 'chip ' + t.tag, text: t.priority }), actions]);
+  }
+
+  function topicsBlock(r, it, meta, today) {
+    var list = PC.topicList(state, r.id), needed = list.filter(function (t) { return !t.skip; }), skipped = list.filter(function (t) { return t.skip; });
+    var kids = [];
+    if (meta.atomic) { if (needed.length) kids.push(el('p', { className: 'muted', text: 'Your topics for this row:' })); }
+    else if (!meta.topicsVerified) kids.push(el('p', { className: 'note' }, [el('b', { text: 'Topics unverified. ' }), 'Add topics from your copy.']));
+    else kids.push(el('p', { className: 'muted', text: 'Topics from ' + (bookById[meta.book].title) + ' (' + needed.length + ' needed). Source: ' }, [link('contents', meta.topicsSource), '.']));
+    if (needed.length) kids.push(el('div', { className: 'topics' }, needed.map(function (t) { return topicRow(r.id, t, today); })));
+    if (skipped.length) {
+      kids.push(el('details', { className: 'notneeded' }, [el('summary', { 'data-key': 'tskip-' + r.id, text: 'Topics not needed (' + skipped.length + ')' }),
+        el('ul', { className: 'plain' }, skipped.map(function (t) {
+          return el('li', null, [el('b', { text: (t.key ? t.key + ' ' : '') + t.title + ': ' }), t.reason || 'Not needed.', ' ',
+            el('button', { type: 'button', className: 'small ghost', text: 'Needed again', onclick: function () { state.topics = PC.setTopicSkip(state, t.id, false, ''); commit(); } })]);
+        }))]));
+    }
+    kids.push(el('form', { className: 'tadd', onsubmit: function (ev) {
+      ev.preventDefault();
+      var next = PC.addCustomTopic(state, r.id, ev.target.elements.title.value);
+      if (!next) { ev.target.elements.title.focus(); return; }
+      state.customTopics = next; commit();
+    } }, [el('input', { type: 'text', name: 'title', maxlength: 150, placeholder: 'Add a topic', 'aria-label': 'Add a topic to ' + r.title }), el('button', { type: 'submit', className: 'small', text: 'Add topic' })]));
+    return el('div', { className: 'tblock' }, kids);
+  }
+
+  function chapterEditor(r, it, today) {
+    var pr = state.progress[r.id] || {}, meta = itemMeta[r.id], isPages = r.unit === 'pages', isCh = r.unit === 'chapters';
+    var fields = [];
+    var ppc = it.pagesPerChapter || 1;
+    if (!r.track && it.total !== null) {
+      // One number per field: what you entered plus what your logged sessions added. Editing it changes the entered part only.
+      var workShown = isPages ? it.entered + it.logged : (isCh ? (it.entered + it.logged) * ppc : it.entered + it.logged);
+      if (isPages || isCh) {
+        fields.push(field('First page', numIn(r.id, 'pageStart', 'First page', pr.pageStart !== undefined ? pr.pageStart : (meta.pageStart === null ? '' : meta.pageStart), { placeholder: 'from' })));
+        fields.push(field('Last page', numIn(r.id, 'pageEnd', 'Last page', pr.pageEnd !== undefined ? pr.pageEnd : (meta.pageEnd === null ? '' : meta.pageEnd), { placeholder: 'to' })));
+      }
+      fields.push(field(WORK_LABEL[r.unit] || 'Done', el('input', { type: 'number', min: 0, step: 'any', value: round1(workShown), 'aria-label': 'Done ' + r.id, onchange: function (ev) {
+        var v = Number(ev.target.value);
+        if (ev.target.value === '' || !isFinite(v) || v < 0) { showMsg('Enter a number of 0 or more.'); render(); return; }
+        var units = isCh ? v / ppc : v;
+        setProg(r.id, { [isPages ? 'pagesRead' : 'unitsDone']: Math.max(0, round1(units - it.logged)) }); commit();
+      } })));
+      if (!isPages && !isCh) fields.push(field('Total ' + r.unit, numIn(r.id, 'total', 'Total', pr.total !== undefined ? pr.total : (meta.total === null ? '' : meta.total), { placeholder: 'enter' })));
+    } else if (!r.track) {
+      fields.push(field(WORK_LABEL[r.unit] || 'Done', el('input', { type: 'number', min: 0, step: 'any', value: round1(it.entered + it.logged), 'aria-label': 'Done ' + r.id, onchange: function (ev) {
+        var v = Number(ev.target.value);
+        if (ev.target.value === '' || !isFinite(v) || v < 0) { showMsg('Enter a number of 0 or more.'); render(); return; }
+        setProg(r.id, { unitsDone: Math.max(0, round1(v - it.logged)) }); commit();
+      } })));
+    }
+    if (!r.track) fields.push(field('Exercises done', el('input', { type: 'number', min: 0, step: 'any', value: round1(it.exDone), 'aria-label': 'Exercises done ' + r.id, onchange: function (ev) {
+      var v = Number(ev.target.value);
+      if (ev.target.value === '' || !isFinite(v) || v < 0) { showMsg('Enter a number of 0 or more.'); render(); return; }
+      setProg(r.id, { exercisesDone: Math.max(0, round1(v - (it.exDone - it.exEntered))) }); commit();
+    } })));
     fields.push(field('Mastery /12', numIn(r.id, 'mastery', 'Mastery', pr.mastery === undefined ? '' : pr.mastery, null, 0, 12)));
     fields.push(field('Started', dateIn(r.id, 'startDate', 'Start date', pr.startDate)));
     fields.push(field('Finished', dateIn(r.id, 'doneDate', 'Finish date', pr.doneDate)));
     fields.push(el('label', { className: 'wide' }, ['Notes', el('input', { type: 'text', maxlength: 1000, value: pr.notes || '', 'aria-label': 'Notes ' + r.id, onchange: function (ev) { setProg(r.id, { notes: ev.target.value }); commit(); } })]));
-    var now = '';
-    if (it && !r.track && it.total) now = isPages ? 'Now ' + round1(it.done) + ' of ' + it.total + ' pages' : (r.unit === 'chapters' ? 'Now about ' + Math.round(100 * it.done / it.total) + '% of the chapter' : 'Now ' + round1(it.done) + ' of ' + it.total + ' ' + r.unit);
-    var mark = el('button', { type: 'button', className: 'small', text: r.finished ? 'Finished' : 'Mark finished', disabled: r.finished && !r.track ? true : false, onclick: function () {
+    var mark = el('button', { type: 'button', className: 'small', text: r.finished ? 'Finished' : 'Mark finished', disabled: r.finished && !!pr.doneDate, onclick: function () {
       var patch = { doneDate: today };
-      if (!r.track && it && it.total) patch[isPages ? 'pagesRead' : 'unitsDone'] = it.total;
+      if (!r.track && it.total !== null) patch[isPages ? 'pagesRead' : 'unitsDone'] = Math.max(0, round1((isPages ? it.total : (isCh ? 1 : it.total)) - it.logged));
       setProg(r.id, patch); commit('Marked finished.');
     } });
-    return el('div', { className: 'ceditor' }, [
-      el('p', { className: 'muted' }, ['Why ' + r.priority.toLowerCase() + ': ' + meta.tagReason + ' ', link('Source', meta.source)]),
-      meta.note && !r.track ? el('p', { className: 'muted', text: meta.note }) : '',
-      now ? el('p', { className: 'mono', text: now }) : '',
-      el('div', { className: 'cform' }, fields),
-      el('div', { className: 'row' }, [mark])
-    ]);
+    return el('details', { className: 'cdetails' }, [el('summary', { 'data-key': 'ced-' + r.id, text: 'Pages, exercises, mastery, dates, notes' }), el('div', { className: 'ceditor' }, [el('div', { className: 'cform' }, fields), el('div', { className: 'row' }, [mark])])]);
+  }
+
+  // The one line that says where a chapter's percentage comes from. Every figure is read from the same item.
+  function progressLine(r, it) {
+    var bits = [];
+    if (it.topicsNeeded) bits.push(it.topicsDone + ' of ' + it.topicsNeeded + ' topics ticked');
+    if (!r.track && it.total !== null) {
+      if (r.unit === 'pages') bits.push(round1(it.entered + it.logged) + ' of ' + it.total + ' pages read');
+      else if (r.unit === 'chapters') bits.push(round1((it.entered + it.logged) * (it.pagesPerChapter || 1)) + ' of about ' + it.pagesPerChapter + ' pages read');
+      else bits.push(round1(it.entered + it.logged) + ' of ' + it.total + ' ' + r.unit + ' done');
+    }
+    return el('p', { className: 'mono pline', text: it.pct + '% done' + (bits.length ? ': ' + bits.join(', ') : '') });
   }
 
   function chapterRow(r, itemsById, today) {
+    var meta = itemMeta[r.id], it = itemsById[r.id];
     var pagesChip = r.pagesAssumed && !r.track ? el('span', { className: 'chip assumed', title: 'Pages per chapter are a guess until you enter yours', text: 'pages assumed' }) : '';
+    var unv = !meta.topicsVerified && !meta.atomic ? el('span', { className: 'chip unverified', title: 'The section list was not checked', text: 'topics unverified' }) : '';
     var sum = el('summary', { className: 'chap', 'data-key': 'ch-' + r.id }, [
       el('span', { className: 'cname', text: r.title }),
-      el('span', { className: 'cmeta' }, [el('span', { className: 'chip ' + r.tag, text: r.priority }), r.goalNames.map(function (g) { return el('span', { className: 'goal', text: g }); }), pagesChip]),
+      el('span', { className: 'cmeta' }, [el('span', { className: 'chip ' + r.tag, text: r.priority }), r.goalNames.map(function (g) { return el('span', { className: 'goal', text: g }); }), pagesChip, unv]),
       el('span', { className: 'cwhen', text: r.when }),
-      el('span', { className: 'cstat' }, [el('span', { className: 'chip ' + r.status.toLowerCase().replace(/ /g, '-'), text: r.status }), r.status === 'In progress' ? el('span', { className: 'mono', text: ' ' + r.pct + '%' }) : ''])
+      el('span', { className: 'cstat' }, [el('span', { className: 'chip ' + r.status.toLowerCase().replace(/ /g, '-'), text: r.status }), meter(r.pct, r.finished ? 'ok' : ''), el('span', { className: 'mono', text: r.pct + '%' })])
     ]);
-    return el('details', { className: 'chapter' }, [sum, chapterEditor(r, itemsById[r.id], today)]);
+    var det = el('details', { className: 'chapter' }, sum);
+    return lazy(det, function () {
+      append(det, el('div', { className: 'cbody' }, [
+        el('p', { className: 'muted' }, ['Why ' + r.priority.toLowerCase() + ': ' + meta.tagReason + ' ', link('Source', meta.source)]),
+        meta.note && !r.track ? el('p', { className: 'muted', text: meta.note }) : '',
+        progressLine(r, it),
+        topicsBlock(r, it, meta, today),
+        chapterEditor(r, it, today)
+      ]));
+    });
+  }
+
+  // GATE CS 2027: the official syllabus by subject and topic, with where each topic is studied. Progress is read from the book rows.
+  function gateSection(today, items) {
+    var secs = PC.gateTopics(state, today, { items: items }), total = 0, done = 0;
+    secs.forEach(function (s) { total += s.count; done += s.done; });
+    var pct = total ? Math.round(secs.reduce(function (a, s) { return a + s.pct * s.count; }, 0) / total) : 0;
+    var det = el('details', { className: 'bookbox gatebox' }, el('summary', { className: 'book', 'data-key': 'gate-syllabus' }, [
+      el('span', { className: 'bname', text: 'GATE CS 2027 syllabus (official)' }),
+      el('span', { className: 'bcount', text: done + ' of ' + total + ' topics done' }),
+      meter(pct, total && done === total ? 'ok' : ''),
+      el('span', { className: 'bess', text: secs.length + ' subjects' })
+    ]));
+    return lazy(det, function () {
+      append(det, [
+        el('p', { className: 'muted' }, ['Subjects and topics as published by the GATE 2027 organizing institute. ', link('Official syllabus', A1.gate.source), '.']),
+        el('p', { className: 'muted', text: 'Each topic shows where you study it. A topic you tick in a book counts here too, so nothing is tracked twice.' }),
+        el('div', { className: 'chapters' }, secs.map(function (s) {
+          var sd = el('details', { className: 'chapter gsub' }, el('summary', { className: 'chap', 'data-key': 'gate-' + s.id }, [
+            el('span', { className: 'cname', text: s.title }),
+            el('span', { className: 'cmeta' }),
+            el('span', { className: 'cwhen mono', text: s.done + ' of ' + s.count + ' topics done' }),
+            el('span', { className: 'cstat' }, [meter(s.pct, s.count && s.done === s.count ? 'ok' : ''), el('span', { className: 'mono', text: s.pct + '%' })])
+          ]));
+          return lazy(sd, function () {
+            var area = null, kids = [];
+            s.topics.forEach(function (t) {
+              if (t.area && t.area !== area) { area = t.area; kids.push(el('h4', { className: 'garea', text: area })); }
+              kids.push(el('div', { className: 'grow' + (t.done ? ' done' : '') }, [
+                el('div', { className: 'gtop' }, [el('span', { className: 'gtitle', text: t.title }),
+                  el('span', { className: 'chip ' + (t.done ? 'done' : t.pct > 0 ? 'in-progress' : 'not-started'), text: t.done ? 'Done' : t.pct > 0 ? t.pct + '%' : 'Not started' })]),
+                el('div', { className: 'gwhere' }, [el('span', { className: 'muted', text: 'Studied in: ' })].concat(t.where.map(function (w) {
+                  return el('span', { className: 'src' + (w.skip ? ' skipped' : ''), text: w.name + (w.skip ? ' (not needed)' : ' ' + w.pct + '%') });
+                })))]));
+            });
+            append(sd, el('div', { className: 'gbody' }, kids));
+          });
+        }))
+      ]);
+    });
   }
 
   function viewSyllabus(today) {
@@ -635,17 +773,22 @@
     shown.forEach(function (b) { needed += b.counts.needed; done += b.counts.done; });
     var out = [el('div', { className: 'pagehead' }, [el('h2', { text: 'Syllabus' }),
       el('p', { className: 'muted', text: 'Every chapter you need to finish by the end of your degree, book by book: ' + done + ' of ' + needed + ' done.' })]),
-      el('p', { className: 'muted', text: 'Open a book to see its chapters. Each chapter shows how important it is, which goals it serves (GATE, Quant, AI/ML, SWE) and when the plan schedules it at your pace. Open a chapter to log pages, exercises and mastery.' })];
+      el('p', { className: 'muted', text: 'Open a book to see its chapters, and a chapter to see its topics. Progress is whichever is higher: topics ticked or pages read. Mark finished ticks every topic.' }),
+      gateSection(today, pr.items)];
     shown.forEach(function (b) {
-      var kids = [bookSummary(b)];
-      if (b.caution) kids.push(noteBox(b.caution));
-      kids.push(el('p', { className: 'muted' }, [b.edition ? 'Edition: ' + b.edition + '. ' : '', 'Source: ', link('link', b.source), '.']));
-      kids.push(el('div', { className: 'chapters' }, b.rows.map(function (r) { return chapterRow(r, itemsById, today); })));
-      if (b.skipped.length) {
-        kids.push(el('details', { className: 'notneeded' }, [el('summary', { 'data-key': 'skip-' + b.id, text: 'Not needed (' + b.skipped.length + ')' }),
-          el('ul', { className: 'plain' }, b.skipped.map(function (r) { return el('li', null, [el('b', { text: r.title + ': ' }), itemMeta[r.id].tagReason]); }))]));
-      }
-      out.push(el('details', { className: 'bookbox' }, kids));
+      var holder = el('div', { className: 'chapters' });
+      var det = el('details', { className: 'bookbox' }, [bookSummary(b)]);
+      lazy(det, function () {
+        if (b.caution) append(det, noteBox(b.caution));
+        append(det, el('p', { className: 'muted' }, [b.edition ? 'Edition: ' + b.edition + '. ' : '', 'Source: ', link('link', b.source), '.']));
+        b.rows.forEach(function (r) { holder.appendChild(chapterRow(r, itemsById, today)); });
+        append(det, holder);
+        if (b.skipped.length) {
+          append(det, el('details', { className: 'notneeded' }, [el('summary', { 'data-key': 'skip-' + b.id, text: 'Not needed (' + b.skipped.length + ')' }),
+            el('ul', { className: 'plain' }, b.skipped.map(function (r) { return el('li', null, [el('b', { text: r.title + ': ' }), itemMeta[r.id].tagReason]); }))]));
+        }
+      });
+      out.push(det);
     });
     if (hidden.length) {
       out.push(el('details', { className: 'notneeded' }, [el('summary', { 'data-key': 'skip-books', text: 'Books you do not need (' + hidden.length + ')' }),
@@ -1381,6 +1524,8 @@
       sleep: el('input', { type: 'number', min: 0, max: 24, step: 0.5 }),
       notes: el('textarea', { maxlength: 1000 })
     };
+    var topicSel = el('select', { id: 'logtopic', 'aria-label': 'Topic' });
+    var topicDone = el('input', { type: 'checkbox', id: 'logtopicdone' });
     var thisWeek = wt.targets.map(function (t) { return t.itemId; });
     var groups = [];
     if (thisWeek.length) groups.push(el('optgroup', { label: 'This week\'s targets' }, thisWeek.map(function (id) { return el('option', { value: id, text: PC.itemLabel(id) }); })));
@@ -1388,6 +1533,7 @@
       groups.push(el('optgroup', { label: PC.laneName(PC.LANE_OF[b.id]) + ': ' + b.title }, BK.items.filter(function (i) { return i.book === b.id; }).map(function (i) { return el('option', { value: i.id, text: i.title }); })));
     });
     var itemSel = el('select', { id: 'logitem' }, [el('option', { value: '', text: 'Hours only (no chapter)' })].concat(groups));
+    var topicField = el('label', { className: 'wide' }, ['Topic (optional)', topicSel]), topicDoneField = el('label', { className: 'check wide' }, [topicDone, ' Mark this topic done']);
     var countLabel = el('span', { text: 'Pages read' }), exLabel = el('span', { text: 'Exercises done' });
     var countField = el('label', null, [countLabel, f.count]), exField = el('label', null, [exLabel, f.exercises]), laneField = el('label', null, ['Subject', f.lane]);
     var hint = el('p', { className: 'muted wide', style: 'flex:1 1 100%;margin:0' });
@@ -1396,15 +1542,21 @@
       var it = itemMeta[itemSel.value], uf = it ? UNIT_FIELD[it.unit] : null;
       countField.hidden = !uf; exField.hidden = !it || it.unit === 'exercises'; laneField.hidden = !!it;
       if (uf) countLabel.textContent = uf[1];
-      hint.textContent = it ? (it.unit === 'chapters' ? 'Chapters are counted as pages; the plan converts them.' : 'Counts toward this item, this week\'s target and its block.') : 'Hours still count toward this week\'s hours target.';
+      var tl = it ? PC.topicList(state, it.id).filter(function (t) { return !t.skip; }) : [];
+      topicSel.textContent = '';
+      append(topicSel, [el('option', { value: '', text: 'Whole chapter' })].concat(tl.map(function (t) { return el('option', { value: t.id, text: (t.key ? t.key + ' ' : '') + t.title }); })));
+      topicField.hidden = !tl.length; topicDoneField.hidden = !tl.length || !topicSel.value;
+      hint.textContent = it ? (it.unit === 'chapters' ? 'Pages count toward the chapter; the plan converts them.' : 'Counts toward this item, this week\'s target and its block.') : 'Hours still count toward this week\'s hours target.';
     }
     itemSel.addEventListener('change', sync);
+    topicSel.addEventListener('change', function () { topicDoneField.hidden = !topicSel.value; if (!topicSel.value) topicDone.checked = false; });
     var dlg = el('dialog', { className: 'logdlg', id: 'logdlg', 'aria-labelledby': 'logdlg-t' });
     function close() { if (dlg.close) dlg.close(); else dlg.removeAttribute('open'); }
     var form = el('form', { onsubmit: function (ev) {
       ev.preventDefault();
       var it = itemMeta[itemSel.value], uf = it ? UNIT_FIELD[it.unit] : null;
       var input = { date: f.date.value, itemId: itemSel.value || undefined, lane: f.lane.value, hours: f.hours.value, hHours: f.hHours.value, fatigue: f.fatigue.value, sleep: f.sleep.value, notes: f.notes.value };
+      if (topicSel.value) { input.topicId = topicSel.value; input.topicDone = topicDone.checked; }
       if (uf && f.count.value !== '') input[uf[0]] = f.count.value;
       if (it && it.unit !== 'exercises' && f.exercises.value !== '') input.exercises = f.exercises.value;
       var r = PC.logSession(state, input, today);
@@ -1414,7 +1566,7 @@
       commit('Session logged' + (r.newlyDone.length ? '. Finished: ' + r.newlyDone.map(PC.blockName).join(', ') + '.' : '.'));
     } }, [
       el('label', null, ['Date', f.date]), el('label', null, ['Hours studied', f.hours]),
-      el('label', { className: 'wide' }, ['What did you study?', itemSel]), laneField, countField, exField, hint,
+      el('label', { className: 'wide' }, ['What did you study?', itemSel]), topicField, topicDoneField, laneField, countField, exField, hint,
       el('details', null, [el('summary', { text: 'More (optional)' }), el('div', null, [
         el('label', null, ['H-hours (hard, unaided)', f.hHours]), el('label', null, ['Fatigue 1-5', f.fatigue]), el('label', null, ['Sleep last night (h)', f.sleep]), el('label', { className: 'wide' }, ['Notes', f.notes])])]),
       err,
@@ -1489,7 +1641,16 @@
       var view = el('div', { className: 'view' });
       append(view, VIEWS[route](todayISO()));
       main.appendChild(view);
-      Array.prototype.forEach.call(view.querySelectorAll('details > summary'), function (sm) { if (openKeys[sm.getAttribute('data-key') || sm.textContent]) sm.parentNode.open = true; });
+      // Re-open what was open. Lazy sections build their body when opened, which can add more sections, so repeat until nothing new appears.
+      for (var pass = 0, more = true; more && pass < 6; pass++) {
+        more = false;
+        Array.prototype.forEach.call(view.querySelectorAll('details > summary'), function (sm) {
+          if (sm._seen) return;
+          sm._seen = true; more = true;
+          var d = sm.parentNode;
+          if (openKeys[sm.getAttribute('data-key') || sm.textContent]) { d.open = true; if (d._build) d._build(); }
+        });
+      }
     } catch (err) {
       main.textContent = '';
       append(main, el('div', { className: 'state error' }, [CH.icon('alert'),

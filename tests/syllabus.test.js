@@ -68,14 +68,14 @@ test('post-GATE chapters are scheduled after GATE 2029; GATE chapters before it'
   const rows = {};
   P.syllabusBooks(mk(), TODAY).forEach((b) => b.rows.forEach((r) => { rows[r.id] = r; }));
   for (const id of ['o18650-reg', 'islp-3', 'harris-4']) assert.ok(rows[id].whenISO > '2029-02-03', id + ' ' + rows[id].whenISO);
-  for (const id of ['ross-1', 'strang-5', 'rosen-logic']) assert.ok(rows[id].whenISO < '2029-02-03', id);
+  for (const id of ['ross-1', 'strang-5', 'rosen-1']) assert.ok(rows[id].whenISO < '2029-02-03', id);
 });
 
 test('progress: finished, in progress and not started; topic rows use the finish date', () => {
-  const st = mk({ progress: { 'rosen-logic': { unitsDone: 1 }, 'ross-1': { pagesRead: 5 }, 'sipser-1': { doneDate: '2027-02-01' } } });
+  const st = mk({ progress: { 'rosen-1': { unitsDone: 1 }, 'ross-1': { pagesRead: 5 }, 'sipser-1': { doneDate: '2027-02-01' } } });
   const rows = {};
   P.syllabusBooks(st, TODAY).forEach((b) => b.rows.forEach((r) => { rows[r.id] = r; }));
-  assert.equal(rows['rosen-logic'].status, 'Done');
+  assert.equal(rows['rosen-1'].status, 'Done');
   assert.equal(rows['ross-1'].status, 'In progress');
   assert.equal(rows['ross-2'].status, 'Not started');
   assert.equal(rows['sipser-1'].status, 'Done');
@@ -122,7 +122,7 @@ test('saved progress, logs, ticks and block ticks survive loading with the new d
   old.ticks = { somekey: true };
   const st = store.normalize(old);
   assert.deepEqual(st.progress['ross-1'], old.progress['ross-1']);
-  assert.equal(st.progress['rosen-logic'].unitsDone, 0.5);
+  assert.equal(st.progress['rosen-1'].unitsDone, 0.5);
   assert.equal(st.logs.length, 1);
   assert.equal(st.blocksDone.M1, '2027-01-24');
   assert.equal(st.ticks.somekey, true);

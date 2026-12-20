@@ -158,7 +158,7 @@ test('weekly hours band blends the plan with your last completed non-exam weeks'
   st.settings.examWeeks = [{ start: '2027-01-25', buffer: false, label: '' }];
   assert.equal(P.weeklyHoursBand(st, '2027-02-01').weeksLogged, 3);
   // Less logged time pushes dates out.
-  const slow = mk({ logs: [{ id: 'a', date: '2027-01-04', hours: 6, itemId: 'rosen-logic', pages: 10 }] });
+  const slow = mk({ logs: [{ id: 'a', date: '2027-01-04', hours: 6, itemId: 'rosen-1', pages: 10 }] });
   slow.logs.push({ id: 'b', date: '2027-01-11', hours: 6 }, { id: 'c', date: '2027-01-18', hours: 6 }, { id: 'd', date: '2027-01-25', hours: 6 });
   const fast = mk();
   const pf = P.project(fast, '2027-02-01'), ps = P.project(slow, '2027-02-01');
@@ -249,17 +249,17 @@ test('weekly targets are concrete units, fixed during the week, and recompute fr
   const t = P.weeklyTargets(st, '2026-12-21', '2026-12-22');
   assert.ok(t.targets.length >= 2);
   assert.ok(t.targets.every((x) => /\d/.test(x.text) && x.units > 0));
-  assert.match(t.targets.find((x) => x.itemId === 'rosen-logic').text, /pages .*and \d+ exercises/);
+  assert.match(t.targets.find((x) => x.itemId === 'rosen-1').text, /pages .*and \d+ exercises/);
   const m = P.weeklyTargets(st, '2026-12-21', '2026-12-28');
   assert.equal(m.status, 'behind');
   // Logging units marks the target done (auto-tick) without changing the goal.
-  const t0 = t.targets.find((x) => x.itemId === 'rosen-logic');
-  st.logs.push({ id: 'a', date: '2026-12-22', hours: 3, itemId: 'rosen-logic', pages: t0.amount });
-  const t1 = P.weeklyTargets(st, '2026-12-21', '2026-12-23').targets.find((x) => x.itemId === 'rosen-logic');
+  const t0 = t.targets.find((x) => x.itemId === 'rosen-1');
+  st.logs.push({ id: 'a', date: '2026-12-22', hours: 3, itemId: 'rosen-1', pages: t0.amount });
+  const t1 = P.weeklyTargets(st, '2026-12-21', '2026-12-23').targets.find((x) => x.itemId === 'rosen-1');
   assert.equal(t1.amount, t0.amount);
   assert.equal(t1.status, 'done');
   // Next week starts after what you finished.
-  const next = P.weeklyTargets(st, '2026-12-28', '2026-12-28').targets.find((x) => x.itemId === 'rosen-logic');
+  const next = P.weeklyTargets(st, '2026-12-28', '2026-12-28').targets.find((x) => x.itemId === 'rosen-1');
   assert.ok(next);
   // Exam week: no hours, no targets.
   st.settings.examWeeks = [{ start: '2026-12-28', buffer: false, label: '' }];
@@ -276,7 +276,7 @@ test('weekly targets: pages use printed page numbers when known, chapter-relativ
   const rel = P.weeklyTargets(mk({ blocksDone: Object.fromEntries(['M1', 'M2', 'M3', 'M4']
     .map((b) => [b, '2027-01-01'])) }), '2027-01-18', '2027-01-18').targets.find((x) => x.itemId === 'ross-1');
   assert.match(rel.text, /pp\. 1-21/); // Ross pages are verified, so printed page numbers are used
-  const long = mk(); long.progress['rosen-logic'] = { unitsDone: 0.99 };
+  const long = mk(); long.progress['rosen-1'] = { unitsDone: 0.99 };
   const t = P.weeklyTargets(long, '2026-12-21', '2026-12-21');
   assert.ok(t.tests.length >= 1 && t.tests[0].manual && t.tests[0].done === false);
   long.ticks[t.tests[0].key] = true;
@@ -369,7 +369,7 @@ test('monthly milestones are pro-rated inside the current month', () => {
 
 test('risk counts: one definition for badge, card and link; they equal the merged rows shown', () => {
   const st = mk({ settings: Object.assign(mk().settings, { scope: 'all' }) });
-  for (let w = 0; w < 4; w++) st.logs.push({ id: 'c' + w, date: S.addDays('2027-01-04', 7 * w), hours: 8.8, hHours: 3, itemId: 'rosen-logic', pages: 20 });
+  for (let w = 0; w < 4; w++) st.logs.push({ id: 'c' + w, date: S.addDays('2027-01-04', 7 * w), hours: 8.8, hHours: 3, itemId: 'rosen-1', pages: 20 });
   const raw = P.risks(st, '2027-02-10');
   const rs = P.mergeRisks(raw);
   const c = P.riskCounts(raw);
@@ -427,17 +427,17 @@ test('mergeRisks keeps a thin-margin fix when nothing is late, and passes single
 
 test('risk text names chapters, not item ids, and caps the list', () => {
   assert.equal(P.itemLabel('ross-9'), 'Ross Ch 9 Additional Topics in Probability');
-  assert.equal(P.itemLabel('rosen-boolean'), 'Rosen Boolean algebra and modeling computation');
+  assert.equal(P.itemLabel('rosen-12'), 'Rosen Ch 12 Boolean Algebra');
   assert.equal(P.itemLabel('nope'), 'nope');
-  const ids = ['rosen-boolean', 'ross-9', 'strang-7', 'o1801-u4', 'o1806-u3', 'cph-17', 'cph-18'];
+  const ids = ['rosen-12', 'ross-9', 'strang-7', 'o1801-u4', 'o1806-u3', 'cph-17', 'cph-18'];
   const txt = P.itemLabels(ids);
   assert.match(txt, /\+2 more$/);
   assert.equal(txt.split(',').length, 5);
   assert.equal(P.itemLabels(ids.slice(0, 2)).includes('more'), false);
   const st = mk({ settings: Object.assign(mk().settings, { scope: 'all' }) });
-  for (let w = 0; w < 4; w++) st.logs.push({ id: 'c' + w, date: S.addDays('2027-01-04', 7 * w), hours: 8.8, hHours: 3, itemId: 'rosen-logic', pages: 20 });
+  for (let w = 0; w < 4; w++) st.logs.push({ id: 'c' + w, date: S.addDays('2027-01-04', 7 * w), hours: 8.8, hHours: 3, itemId: 'rosen-1', pages: 20 });
   const all = P.risks(st, '2027-02-10').map((r) => r.fix + ' ' + r.evidence).join(' ');
-  for (const id of ['rosen-boolean', 'ross-9', 'strang-7', 'o1801-u4', 'o1806-u3', 'cph-17']) assert.equal(all.includes(id), false, id);
+  for (const id of ['rosen-12', 'ross-9', 'strang-7', 'o1801-u4', 'o1806-u3', 'cph-17']) assert.equal(all.includes(id), false, id);
 });
 
 test('fewer than 2 completed logged weeks: the plan default is used and labelled', () => {
@@ -500,7 +500,7 @@ test('optional ramp-up starts below the weekly hours and is labelled, never abov
 });
 
 test('weeks before the plan start are never graded and carry no target', () => {
-  const st = mkAuto(15, { logs: [{ id: 'a', date: '2027-01-11', hours: 2, itemId: 'rosen-logic', pages: 5 }] }); // start 11 Jan
+  const st = mkAuto(15, { logs: [{ id: 'a', date: '2027-01-11', hours: 2, itemId: 'rosen-1', pages: 5 }] }); // start 11 Jan
   const before = P.weeklyTargets(st, '2027-01-04', '2027-01-20');
   assert.equal(before.beforeStart, true);
   assert.equal(before.status, 'before plan start');
@@ -528,7 +528,7 @@ test('the week in progress is not "behind" in its first days; nothing logged at 
   // With a log elsewhere (so the user has started): day 1 and 2 with 0 done are in progress, day 5 is behind.
   const logs = [{ id: 'z', date: '2026-12-21', hours: 0.5, itemId: 'cses-intro', problems: 1 }];
   const st = mkAuto(15, { logs });
-  const day = (d) => P.weeklyTargets(st, '2026-12-21', d).targets.find((t) => t.itemId === 'rosen-logic').status;
+  const day = (d) => P.weeklyTargets(st, '2026-12-21', d).targets.find((t) => t.itemId === 'rosen-1').status;
   assert.equal(day('2026-12-21'), 'in progress');
   assert.equal(day('2026-12-22'), 'in progress');
   assert.equal(day('2026-12-25'), 'behind');
@@ -576,25 +576,25 @@ test('plain names: blocks, lanes, plan size, margin text', () => {
 
 test('logSession: one entry feeds targets, chapter progress and block progress', () => {
   const st = mk();
-  const before = P.itemList(st, '2027-01-05', {}).find((i) => i.id === 'rosen-logic');
-  const r = P.logSession(st, { date: '2027-01-05', itemId: 'rosen-logic', pages: 12, exercises: 5, hours: 3, hHours: 1, fatigue: 2, sleep: 7.5, notes: ' ok ' }, '2027-01-05');
+  const before = P.itemList(st, '2027-01-05', {}).find((i) => i.id === 'rosen-1');
+  const r = P.logSession(st, { date: '2027-01-05', itemId: 'rosen-1', pages: 12, exercises: 5, hours: 3, hHours: 1, fatigue: 2, sleep: 7.5, notes: ' ok ' }, '2027-01-05');
   assert.equal(r.ok, true);
   assert.equal(st.logs.length, 0, 'input state untouched');
   assert.equal(r.state.logs.length, 1);
   assert.equal(r.entry.lane, 'M');
   assert.equal(r.entry.notes, 'ok');
   assert.ok(r.entry.topic.startsWith('Rosen'));
-  const after = P.itemList(r.state, '2027-01-05', {}).find((i) => i.id === 'rosen-logic');
+  const after = P.itemList(r.state, '2027-01-05', {}).find((i) => i.id === 'rosen-1');
   assert.ok(Math.abs(after.done - before.done - 12 / 60) < 1e-9, 'Rosen counts chapters, 60 pages each');
   const wk = P.weeklyTargets(r.state, '2027-01-04', '2027-01-05');
-  const t = wk.targets.find((x) => x.itemId === 'rosen-logic');
+  const t = wk.targets.find((x) => x.itemId === 'rosen-1');
   assert.ok(t && t.done === 0.2, JSON.stringify(t));
   assert.ok(P.weeklyReport(r.state, '2027-01-04', '2027-01-05').hours >= 3);
 });
 
 test('logSession rejects bad input and keeps ids unique', () => {
   const st = mk();
-  const ok = { date: '2027-01-05', hours: 1, itemId: 'rosen-logic', pages: 1 };
+  const ok = { date: '2027-01-05', hours: 1, itemId: 'rosen-1', pages: 1 };
   assert.match(P.logSession(st, Object.assign({}, ok, { date: 'x' }), TODAY).error, /date/);
   assert.match(P.logSession(st, Object.assign({}, ok, { itemId: 'nope' }), TODAY).error, /Unknown item/);
   assert.match(P.logSession(st, Object.assign({}, ok, { hours: '' }), TODAY).error, /Hours/);
@@ -615,13 +615,13 @@ test('blocks are auto-done when every essential item in scope is done, and can b
   const st = mk();
   assert.equal(P.blockAutoDone(st, TODAY, 'M1'), false);
   assert.equal(P.blockAutoDone(st, TODAY, 'nope'), false);
-  const it = P.itemList(st, TODAY, {}).find((i) => i.id === 'rosen-logic');
+  const it = P.itemList(st, TODAY, {}).find((i) => i.id === 'rosen-1');
   assert.equal(it.tag, 'essential');
-  const r = P.logSession(st, { date: '2027-01-05', hours: 5, itemId: 'rosen-logic', chapters: 1 }, '2027-01-05');
+  const r = P.logSession(st, { date: '2027-01-05', hours: 5, itemId: 'rosen-1', chapters: 1 }, '2027-01-05');
   assert.equal(r.ok, true);
   // one chapter logged finishes the item (chapter items count chapters)
-  const left = P.itemList(r.state, '2027-01-05', {}).find((i) => i.id === 'rosen-logic').remaining;
-  if (left > 0) r.state.logs.push({ id: 'x', date: '2027-01-05', hours: 1, itemId: 'rosen-logic', chapters: left });
+  const left = P.itemList(r.state, '2027-01-05', {}).find((i) => i.id === 'rosen-1').remaining;
+  if (left > 0) r.state.logs.push({ id: 'x', date: '2027-01-05', hours: 1, itemId: 'rosen-1', chapters: left });
   assert.equal(P.blockAutoDone(r.state, '2027-01-05', 'M1'), true);
   const sync = P.syncBlocks(r.state, '2027-01-05', '2027-01-05');
   assert.ok(sync.blocksDone.M1 === '2027-01-05' && sync.blocksAuto.M1 === '2027-01-05');
@@ -637,8 +637,8 @@ test('blocks are auto-done when every essential item in scope is done, and can b
   const s2 = P.syncBlocks(Object.assign({}, st, manualDone), '2027-01-08');
   assert.equal(s2.blocksDone.M2, '2027-01-07');
   assert.equal(s2.blocksAuto.M2, undefined);
-  // auto entries reopen if the items stop being finished (e.g. total raised)
-  const grown = Object.assign({}, r.state, sync, { progress: { 'rosen-logic': { total: 99 } } });
+  // auto entries reopen if the items stop being finished (e.g. the logs are removed)
+  const grown = Object.assign({}, r.state, sync, { logs: [] });
   assert.equal(P.syncBlocks(grown, '2027-01-08').blocksDone.M1, undefined);
 });
 
@@ -683,7 +683,7 @@ test('milestoneCurrent reads rating, Zetamac median and CSES from your data', ()
 });
 
 test('blocks already complete from baseline progress get no done date; logged ones use the last contributing log date', () => {
-  const base = mk({ progress: { 'rosen-logic': { unitsDone: 1 } } });
+  const base = mk({ progress: { 'rosen-1': { unitsDone: 1 } } });
   assert.equal(P.blockAutoDone(base, '2027-02-01', 'M1'), true);
   const before = P.project(base, '2027-02-01');
   const sync = P.syncBlocks(base, '2027-02-01');
@@ -692,7 +692,7 @@ test('blocks already complete from baseline progress get no done date; logged on
   const after = P.project(Object.assign({}, base, { blocksDone: sync.blocksDone }), '2027-02-01');
   assert.equal(blk(after, 'M5').likely.end, blk(before, 'M5').likely.end);
   // a later log on the item gives the block that log's date, not today
-  const logged = mk({ logs: [{ id: 'a', date: '2027-01-10', hours: 2, itemId: 'rosen-logic', chapters: 1 }, { id: 'b', date: '2027-01-12', hours: 1, itemId: 'rosen-logic', chapters: 0 }] });
+  const logged = mk({ logs: [{ id: 'a', date: '2027-01-10', hours: 2, itemId: 'rosen-1', chapters: 1 }, { id: 'b', date: '2027-01-12', hours: 1, itemId: 'rosen-1', chapters: 0 }] });
   const s2 = P.syncBlocks(logged, '2027-02-01');
   assert.equal(s2.blocksDone.M1, '2027-01-12');
   assert.equal(s2.blocksAuto.M1, '2027-01-12');

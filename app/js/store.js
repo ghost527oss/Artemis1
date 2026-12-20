@@ -5,7 +5,8 @@
  * State is one JSON object under KEY. load() never throws: missing or corrupt
  * data falls back to defaults (and reports it via lastError).
  *
- * State shape (version 3; version 1 and 2 files and the artemis1.v1 key migrate on load, keeping blocksDone, ticks and progress)
+ * State shape (version 4; version 1, 2 and 3 files and the artemis1.v1 key migrate on load, keeping blocksDone, ticks, progress and logs)
+ *   Version 4 moved the Syllabus from grouped rows to one row per real chapter (books.js legacyIds) and added topics.
  *   settings: {planStart: iso | '' (auto), capacity: {college: hours per week | '' (not set), holiday, exam},
  *              busyPeriods: [{start, end, label, estimate}],   defaults: empty
  *              examsAsked: iso | '',   date the user said no exams are due before X1
@@ -13,7 +14,10 @@
  *              rosenEdition: '7'|'8'|'unknown', scope: 'essential'|'core'|'all',
  *              startHours: number | '', sem5EndSems: iso | ''}
  *   progress: {itemId: {pagesRead, exercisesDone, unitsDone, mastery 0-12 | '', notes, startDate,
- *              doneDate, total, pageStart, pageEnd}}   baseline progress and edited totals (books.js ids)
+ *              doneDate, total, pageStart, pageEnd}}   what the user entered for a chapter (books.js ids); logged sessions add to it.
+ *              Nothing is pre-filled: a fresh state has no progress entries and every chapter reads zero.
+ *   topics: {topicId: {done: iso | '', skip: bool, reason}}   ticked topics and topics the user marked not needed (or needed again)
+ *   customTopics: {itemId: [{id, title}]}                      topics the user added to a chapter
  *   ticks: {key: true}                    manual ticks (exit tests, monthly milestones)
  *   blocksDone: {blockId: iso}            actual end dates (schedule actualEnds)
  *   blocksAuto: {blockId: iso}            subset of blocksDone set automatically (all essential items done); manual ticks are not listed
@@ -36,11 +40,11 @@
   var S = A1.schedule;
   var KEY = 'artemis1.v2';
   var LEGACY_KEY = 'artemis1.v1';
-  var VERSION = 3;
+  var VERSION = 4;
   var OLD_DEFAULT_START = '2026-12-21';
   var UNIT_FIELDS = ['pages', 'exercises', 'problems', 'lectures', 'chapters'];
   var ARRAYS = ['logs', 'problems', 'customDeadlines', 'metrics', 'reviews'];
-  var OBJECTS = ['blocksDone', 'blocksAuto', 'blocksOpen', 'syllabus', 'deadlines', 'milestones', 'progress', 'ticks'];
+  var OBJECTS = ['blocksDone', 'blocksAuto', 'blocksOpen', 'syllabus', 'deadlines', 'milestones', 'progress', 'ticks', 'topics', 'customTopics'];
 
   function isObj(v) { return v !== null && typeof v === 'object' && !Array.isArray(v); }
   function num(v, d) { var n = Number(v); return isFinite(n) ? n : d; }
@@ -78,14 +82,16 @@
       reviews: [],
       milestones: {},
       progress: {},
-      ticks: {}
+      ticks: {},
+      topics: {},
+      customTopics: {}
     };
   }
 
   // Coerce any parsed object into a safe state. Throws on wrong top-level shape.
   function normalize(raw) {
     if (!isObj(raw)) throw new Error('File is not a JSON object.');
-    if (raw.version !== VERSION && raw.version !== 2 && raw.version !== 1) throw new Error('Unsupported version: ' + raw.version + ' (expected ' + VERSION + ').');
+    if (raw.version !== VERSION && raw.version !== 3 && raw.version !== 2 && raw.version !== 1) throw new Error('Unsupported version: ' + raw.version + ' (expected ' + VERSION + ').');
     var st = defaults();
     var rs = isObj(raw.settings) ? raw.settings : {};
     // '' = automatic. Earlier versions stored the hard-coded default 2026-12-21; it was never a user choice, so it becomes automatic.
@@ -145,6 +151,19 @@
       o.doneDate = S.isISO(p.doneDate) ? p.doneDate : '';
       st.progress[k] = o;
     });
+    filterValues(st.topics, isObj);
+    Object.keys(st.topics).forEach(function (k) {
+      var t = st.topics[k], o = { done: S.isISO(t.done) ? t.done : '' };
+      if (typeof t.skip === 'boolean') { o.skip = t.skip; o.reason = typeof t.reason === 'string' ? t.reason.slice(0, 200) : ''; }
+      if (o.done === '' && o.skip === undefined) delete st.topics[k]; else st.topics[k] = o;
+    });
+    filterValues(st.customTopics, Array.isArray);
+    Object.keys(st.customTopics).forEach(function (k) {
+      var seen = {};
+      st.customTopics[k] = st.customTopics[k].filter(function (t) { return isObj(t) && typeof t.id === 'string' && typeof t.title === 'string' && t.title.trim() && !seen[t.id] && (seen[t.id] = true); })
+        .map(function (t) { return { id: t.id, title: t.title.trim().slice(0, 150) }; });
+      if (!st.customTopics[k].length) delete st.customTopics[k];
+    });
     filterValues(st.syllabus, isObj);
     Object.keys(st.syllabus).forEach(function (k) {
       var s = st.syllabus[k], m = Number(s.mastery);
@@ -171,7 +190,90 @@
         st.planner.tasks[k] = Array.isArray(st.planner.tasks[k]) ? st.planner.tasks[k].filter(isObj) : [];
       });
     }
+    if (raw.version < 4) moveToChapters(st);
+    dropEmptyProgress(st);
     return st;
+  }
+
+  // A progress record the user never filled in (all zero or blank) carries no information. Versions before 4 could leave
+  // such records behind by merely typing and clearing a field; they are dropped so nothing looks pre-filled.
+  function dropEmptyProgress(st) {
+    Object.keys(st.progress).forEach(function (k) {
+      var p = st.progress[k];
+      if (!p.pagesRead && !p.exercisesDone && !p.unitsDone && p.mastery === '' && !p.notes && !p.startDate && !p.doneDate &&
+          p.total === undefined && p.pageStart === undefined && p.pageEnd === undefined) delete st.progress[k];
+    });
+  }
+
+  // Version 3 and older tracked grouped rows (Rosen "ch 2-4" and so on). Move logs, progress and finished marks onto the real
+  // chapters in books.legacyIds. Nothing is dropped: the units you entered are filled into the chapters in order, and a log
+  // goes to the chapter where its running total falls. Rows whose meaning changed (ISLP) are converted.
+  function moveToChapters(st) {
+    var B = A1.books;
+    if (!B || !B.legacyIds) return;
+    var L = B.legacyIds, by = B.byId;
+    function cap(id) {
+      var it = by[id];
+      if (!it) return 1;
+      return it.unit === 'problems' && it.total ? it.total : 1;
+    }
+    // Logs: assign each old-id log to a chapter of its group by running units, in date order.
+    var groups = {};
+    st.logs.forEach(function (l, i) { if (l.itemId && L[l.itemId]) (groups[l.itemId] = groups[l.itemId] || []).push({ l: l, i: i }); });
+    Object.keys(groups).forEach(function (oid) {
+      var T = L[oid], run = 0;
+      groups[oid].sort(function (a, b) { return a.l.date < b.l.date ? -1 : a.l.date > b.l.date ? 1 : a.i - b.i; });
+      groups[oid].forEach(function (g) {
+        var l = g.l, at = 0, acc = 0;
+        if (T.length > 1 && T.every(function (t) { return !!by[t]; }) && by[T[0]].track !== true) {
+          for (var k = 0; k < T.length; k++) { if (run < acc + cap(T[k]) || k === T.length - 1) { at = k; break; } acc += cap(T[k]); }
+        }
+        var units = num(l.chapters, 0) + num(l.pages, 0) / 60 + num(l.lectures, 0) + num(l.problems, 0) + num(l.exercises, 0) * 0;
+        if (oid.indexOf('rosen-') === 0 || oid === 'bh-all') units = num(l.chapters, 0) + num(l.pages, 0) / 60;
+        else if (oid === 'stat110-all') units = num(l.lectures, 0);
+        else if (oid === 'mit6006-psets') units = 0;
+        else if (oid === 'leetcode-150') units = num(l.problems, 0);
+        else units = 0;
+        l.fromItem = oid; l.itemId = T[at];
+        run += units;
+      });
+    });
+    // Progress: records of old ids move to their chapters; others stay.
+    var moved = {}, old = {};
+    Object.keys(st.progress).forEach(function (k) { if (L[k]) { old[k] = st.progress[k]; delete st.progress[k]; } });
+    Object.keys(old).forEach(function (oid) {
+      var p = old[oid], T = L[oid], left = num(p.unitsDone, 0), track = by[T[0]] && by[T[0]].track === true;
+      T.forEach(function (t, k) {
+        var q = { pagesRead: 0, exercisesDone: 0, unitsDone: 0, mastery: '', notes: '', startDate: '', doneDate: p.doneDate || '' };
+        if (k === 0) { q.exercisesDone = p.exercisesDone; q.mastery = p.mastery; q.notes = p.notes; q.startDate = p.startDate; if (p.pagesRead) q.pagesRead = p.pagesRead; }
+        if (!track) { var c = cap(t), take = k === T.length - 1 ? left : Math.min(c, left); q.unitsDone = Math.max(0, take); left -= take; }
+        var m = moved[t];
+        if (!m) moved[t] = q;
+        else { // two old rows landed on one chapter: keep the larger amounts and any date or note
+          ['pagesRead', 'exercisesDone', 'unitsDone'].forEach(function (f) { m[f] = Math.max(m[f], q[f]); });
+          if (m.mastery === '') m.mastery = q.mastery;
+          if (!m.notes) m.notes = q.notes; if (!m.startDate) m.startDate = q.startDate; if (!m.doneDate) m.doneDate = q.doneDate;
+        }
+      });
+    });
+    Object.keys(moved).forEach(function (t) {
+      var m = moved[t], ex = st.progress[t];
+      if (ex) { ['pagesRead', 'exercisesDone', 'unitsDone'].forEach(function (f) { m[f] = Math.max(m[f], ex[f]); }); m.mastery = ex.mastery === '' ? m.mastery : ex.mastery; m.notes = ex.notes || m.notes; m.startDate = ex.startDate || m.startDate; m.doneDate = ex.doneDate || m.doneDate; }
+      st.progress[t] = m;
+    });
+    // ISLP rows counted chapters; they now count printed pages (a logged chapter becomes that chapter's pages).
+    st.logs.forEach(function (l) {
+      var it = l.itemId && l.itemId.indexOf('islp-') === 0 ? by[l.itemId] : null;
+      if (it && it.unit === 'pages' && num(l.chapters, 0) > 0) { l.pages = num(l.pages, 0) + Math.round(Math.min(1, l.chapters) * it.total); delete l.chapters; }
+    });
+    // ISLP rows counted a fraction of a chapter; they now count printed pages.
+    Object.keys(st.progress).forEach(function (k) {
+      if (k.indexOf('islp-') !== 0) return;
+      var it = by[k], p = st.progress[k];
+      if (!it || it.unit !== 'pages') return;
+      if (p.unitsDone) { p.pagesRead = Math.max(p.pagesRead, Math.round(Math.min(1, p.unitsDone) * it.total)); p.unitsDone = 0; }
+      delete p.total;
+    });
   }
 
   // No v2 data: read the old v1 key (kept until reset), migrate it and save under the v2 key.
