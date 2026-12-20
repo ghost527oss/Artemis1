@@ -37,17 +37,31 @@ Open [app/index.html](app/index.html). No install, no internet, no account, no n
 - **Book verification.** Each source shows `verified` or `unverified`. See [docs/09](docs/09-book-verification.md).
 - **Reports.** Weekly and monthly reports, and a fit table for GATE 2029 at essential, core and all scope.
 
+Every main page puts visuals on top (rings, bars, level bars) and a short "About this goal" block at the bottom.
+
 | | |
 |---|---|
-| ![Targets](docs/screenshots/desktop-targets.jpg) | ![Risks](docs/screenshots/desktop-risks.jpg) |
-| ![Timeline](docs/screenshots/desktop-timeline.jpg) | ![Syllabus](docs/screenshots/desktop-syllabus.jpg) |
+| ![Targets: rings and hours bars on top, unit targets below](docs/screenshots/desktop-targets.jpg) | ![Risks: one line per risk, tap for numbers](docs/screenshots/desktop-risks.jpg) |
+| ![Timeline: one chart of projected block dates](docs/screenshots/desktop-timeline.jpg) | ![Syllabus: chapter tracker](docs/screenshots/desktop-syllabus.jpg) |
 | ![Study log](docs/screenshots/desktop-study-log.jpg) | ![Mobile dashboard](docs/screenshots/mobile-dashboard.jpg) |
+| ![Mobile targets](docs/screenshots/mobile-targets.jpg) | |
 
-Screenshots show a fresh install on 20 Dec 2026 with no logs and no weekly hours set, so pace figures use a reference 22 h per week and the dashboard asks for your real hours. The GATE 2029 card says so until you set them and log about 2 weeks.
+Milestones: this month's rings and year-end level bars on top, month and year goals below, goal description at the bottom.
+
+![Milestones](docs/screenshots/desktop-milestones.jpg)
+
+Screenshots show 13 sample study sessions logged between 21 Dec 2026 and 18 Jan 2027, viewed on 20 Jan 2027 with 20 h per week set. The dashboard fits one screen at 1440x900 (about 800 px tall, down from about 2750 px).
 
 ![Dashboard in dark mode](docs/screenshots/desktop-dashboard-dark.jpg)
 
 The app follows your system light or dark setting.
+
+### How to mark progress
+
+- Log session (sidebar button, or the middle tab on a phone) updates this week's targets, chapter progress and block status in one step.
+- Weekly tests and non-count milestones are ticked by hand, next to the target on Targets.
+- Month goals with a count (CSES, contests) fill from your logs. Tick the others on Milestones.
+- Year goals: set minimum, ambitious or exceptional in the status box on Milestones.
 
 ### Reading the GATE 2029 line
 

@@ -24,6 +24,7 @@ The app is a study and quant-prep cockpit, so the look is an engineer's drawing 
 - Type: system UI font stack for text, system monospace for numbers and labels. No remote fonts and no font files, so no extra load.
 - Colour: paper `#f5f3ee`, ink `#16191f`, accent `#b3361b`; status green, amber and red are used only for state. Body text and chips meet WCAG AA (4.5:1) in both themes. Colour is never the only signal: every chip also carries text.
 - Charts: inline SVG only. Weekly hours bars with the target line, rate sparklines, projection bands (optimistic to pessimistic) for each lane against GATE 2029, and a timeline with the checkpoint date line. Each chart has a text equivalent in a table or caption.
+- Page pattern: Dashboard, Targets and Milestones follow the same order. Visuals first (rings, hours bars, level bars, one timeline strip), then the table or list to act on, then an "About this goal" block at the bottom with the goal and how the numbers work. The dashboard fits one screen (about 800 px tall at 1440x900) instead of a long scroll.
 - Layout: left rail at 900 px and wider; a bottom tab bar with a "More" sheet below that. One content column up to 1120 px. Tables scroll inside their own container, never the page.
 - Motion: a 120 ms fade on view change and bar growth on charts. All of it is removed under `prefers-reduced-motion`.
 - Cost: no blur, no shadows beyond one 1 px border, no images, no animation loops. The whole stylesheet is plain CSS variables.
