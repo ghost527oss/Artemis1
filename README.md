@@ -74,7 +74,7 @@ If you set an optional ramp-up start below your weekly hours, targets rise 10% o
 ### First steps in the app
 
 1. Settings: check the plan start date and add your exam weeks (or use the dashboard button for the current week). Projected block dates move; deadlines do not.
-2. Study log: pick the item you studied and enter pages, exercises, problems or lectures. Pace and projections need about 2 to 4 logged weeks to settle.
+2. Log session (button in the sidebar, or the middle tab on a phone): pick the item you studied and enter pages, exercises, problems or lectures. It updates this week's targets, chapter progress and block status. Pace and projections need about 2 to 4 logged weeks to settle.
 3. Syllabus: edit chapter totals and page ranges to match your copy of each book.
 4. Timeline: tick a block as done when its exit test is passed. An unticked block past its end is extended to today, so the Conflicts table shows when you are late for a deadline.
 5. Log every problem (Mistakes). M results get re-solve dates at +3 and +14 days.
