@@ -91,9 +91,10 @@ test('rate blending: default fades into the logged rate with weight min(1, sessi
   assert.equal(P.rateFor(st, 'ross', '2027-02-01').sessions, 0);
 });
 
-test('user pace data: Rosen default is about 2.75 pages/hour (60 pages per chapter assumed)', () => {
+test('user pace data: Rosen default is about 2.75 pages/hour (Rosen rows count real printed pages)', () => {
   const r = P.rateFor(mk(), 'rosen', TODAY);
-  assert.ok(Math.abs(r.perHour * 60 - 2.75) < 1e-9);
+  assert.ok(Math.abs(r.perHour - 2.75) < 1e-9);
+  assert.equal(P.RATES.rosen.pagesPerUnit, undefined, 'no assumed pages per chapter for Rosen');
   assert.ok(P.RATES.rosen.perHour >= 2.5 && P.RATES.rosen.perHour <= 3);
 });
 
@@ -249,7 +250,7 @@ test('weekly targets are concrete units, fixed during the week, and recompute fr
   const t = P.weeklyTargets(st, '2026-12-21', '2026-12-22');
   assert.ok(t.targets.length >= 2);
   assert.ok(t.targets.every((x) => /\d/.test(x.text) && x.units > 0));
-  assert.match(t.targets.find((x) => x.itemId === 'rosen-1').text, /pages .*and \d+ exercises/);
+  assert.match(t.targets.find((x) => x.itemId === 'rosen-1').text, /pp\. 1-\d+ and \d+ exercises/);
   const m = P.weeklyTargets(st, '2026-12-21', '2026-12-28');
   assert.equal(m.status, 'behind');
   // Logging units marks the target done (auto-tick) without changing the goal.
@@ -276,7 +277,7 @@ test('weekly targets: pages use printed page numbers when known, chapter-relativ
   const rel = P.weeklyTargets(mk({ blocksDone: Object.fromEntries(['M1', 'M2', 'M3', 'M4']
     .map((b) => [b, '2027-01-01'])) }), '2027-01-18', '2027-01-18').targets.find((x) => x.itemId === 'ross-1');
   assert.match(rel.text, /pp\. 1-21/); // Ross pages are verified, so printed page numbers are used
-  const long = mk(); long.progress['rosen-1'] = { unitsDone: 0.99 };
+  const long = mk(); long.progress['rosen-1'] = { pagesRead: 119 };
   const t = P.weeklyTargets(long, '2026-12-21', '2026-12-21');
   assert.ok(t.tests.length >= 1 && t.tests[0].manual && t.tests[0].done === false);
   long.ticks[t.tests[0].key] = true;
@@ -585,10 +586,10 @@ test('logSession: one entry feeds targets, chapter progress and block progress',
   assert.equal(r.entry.notes, 'ok');
   assert.ok(r.entry.topic.startsWith('Rosen'));
   const after = P.itemList(r.state, '2027-01-05', {}).find((i) => i.id === 'rosen-1');
-  assert.ok(Math.abs(after.done - before.done - 12 / 60) < 1e-9, 'Rosen counts chapters, 60 pages each');
+  assert.ok(Math.abs(after.done - before.done - 12) < 1e-9, 'Rosen counts printed pages');
   const wk = P.weeklyTargets(r.state, '2027-01-04', '2027-01-05');
   const t = wk.targets.find((x) => x.itemId === 'rosen-1');
-  assert.ok(t && t.done === 0.2, JSON.stringify(t));
+  assert.ok(t && t.done === 12, JSON.stringify(t));
   assert.ok(P.weeklyReport(r.state, '2027-01-04', '2027-01-05').hours >= 3);
 });
 
@@ -617,11 +618,11 @@ test('blocks are auto-done when every essential item in scope is done, and can b
   assert.equal(P.blockAutoDone(st, TODAY, 'nope'), false);
   const it = P.itemList(st, TODAY, {}).find((i) => i.id === 'rosen-1');
   assert.equal(it.tag, 'essential');
-  const r = P.logSession(st, { date: '2027-01-05', hours: 5, itemId: 'rosen-1', chapters: 1 }, '2027-01-05');
+  const r = P.logSession(st, { date: '2027-01-05', hours: 5, itemId: 'rosen-1', pages: 120 }, '2027-01-05');
   assert.equal(r.ok, true);
-  // one chapter logged finishes the item (chapter items count chapters)
+  // the whole chapter (pp 1-120) logged finishes the item
   const left = P.itemList(r.state, '2027-01-05', {}).find((i) => i.id === 'rosen-1').remaining;
-  if (left > 0) r.state.logs.push({ id: 'x', date: '2027-01-05', hours: 1, itemId: 'rosen-1', chapters: left });
+  if (left > 0) r.state.logs.push({ id: 'x', date: '2027-01-05', hours: 1, itemId: 'rosen-1', pages: left });
   assert.equal(P.blockAutoDone(r.state, '2027-01-05', 'M1'), true);
   const sync = P.syncBlocks(r.state, '2027-01-05', '2027-01-05');
   assert.ok(sync.blocksDone.M1 === '2027-01-05' && sync.blocksAuto.M1 === '2027-01-05');
@@ -683,7 +684,7 @@ test('milestoneCurrent reads rating, Zetamac median and CSES from your data', ()
 });
 
 test('blocks already complete from baseline progress get no done date; logged ones use the last contributing log date', () => {
-  const base = mk({ progress: { 'rosen-1': { unitsDone: 1 } } });
+  const base = mk({ progress: { 'rosen-1': { pagesRead: 120 } } });
   assert.equal(P.blockAutoDone(base, '2027-02-01', 'M1'), true);
   const before = P.project(base, '2027-02-01');
   const sync = P.syncBlocks(base, '2027-02-01');
@@ -692,7 +693,7 @@ test('blocks already complete from baseline progress get no done date; logged on
   const after = P.project(Object.assign({}, base, { blocksDone: sync.blocksDone }), '2027-02-01');
   assert.equal(blk(after, 'M5').likely.end, blk(before, 'M5').likely.end);
   // a later log on the item gives the block that log's date, not today
-  const logged = mk({ logs: [{ id: 'a', date: '2027-01-10', hours: 2, itemId: 'rosen-1', chapters: 1 }, { id: 'b', date: '2027-01-12', hours: 1, itemId: 'rosen-1', chapters: 0 }] });
+  const logged = mk({ logs: [{ id: 'a', date: '2027-01-10', hours: 2, itemId: 'rosen-1', pages: 120 }, { id: 'b', date: '2027-01-12', hours: 1, itemId: 'rosen-1', pages: 0 }] });
   const s2 = P.syncBlocks(logged, '2027-02-01');
   assert.equal(s2.blocksDone.M1, '2027-01-12');
   assert.equal(s2.blocksAuto.M1, '2027-01-12');

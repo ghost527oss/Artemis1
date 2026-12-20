@@ -1,6 +1,6 @@
 # 02 Syllabus
 
-Subject -> block -> sections. Block dates and exit tests: [01-roadmap-timeline.md](01-roadmap-timeline.md). Section titles for books are from recent editions; where marked, verify in your edition.
+Subject -> block -> sections. Block dates and exit tests: [01-roadmap-timeline.md](01-roadmap-timeline.md). Section titles for books are from recent editions; where marked, verify in your edition. Rosen numbers are for the 8th edition (McGraw-Hill, ISBN 978-1-259-67651-2), verified against its contents pages: [09-book-verification.md](09-book-verification.md).
 
 ## Exercise selection rules
 
@@ -12,15 +12,31 @@ Subject -> block -> sections. Block dates and exit tests: [01-roadmap-timeline.m
 | CPH + CSES | Read the chapter, then the matching CSES problems in list order. Stuck rule from [05-study-method.md](05-study-method.md). |
 | GATE subjects | Book chapters for concepts, then GATE Overflow PYQs topic-wise, then a timed subject set. |
 
-## Discrete maths (Rosen)
+## Discrete maths (Rosen, 8th edition)
 
 | Block | Sections | Focus families |
 |---|---|---|
 | M1 | Week 1: 1.1-1.5 recap, cold pre-test only. Then 1.6 Rules of inference, 1.7 Introduction to proofs, 1.8 Proof methods and strategy | Direct proof, contraposition, contradiction, cases, existence/uniqueness |
 | M4 | 2.1 Sets, 2.2 Set operations, 2.3 Functions, 2.4 Sequences and summations; 5.1 Mathematical induction, 5.2 Strong induction and well-ordering, 5.3 Recursive definitions and structural induction; 6.1 Basics of counting, 6.2 Pigeonhole principle, 6.3 Permutations and combinations, 6.4 Binomial coefficients and identities, 6.5 Generalized permutations and combinations | Induction proofs, sum formulas, counting with and without repetition, pigeonhole |
-| M10 | 8.1 Applications of recurrence relations, 8.2 Solving linear recurrence relations, generating functions (8.4 in 7th and 8th ed; verify in your edition); 9.1 Relations and their properties, 9.5 Equivalence relations, 9.6 Partial orderings (incl. lattices); 10.1-10.8 Graphs (connectivity, Euler and Hamilton paths, planarity, colouring); 11.1 Introduction to trees; groups, monoids, semigroups from GATE Overflow material | GATE PYQ topics |
+| M10 | 8.1 Applications of recurrence relations, 8.2 Solving linear recurrence relations, 8.4 Generating functions, 8.5 Inclusion-exclusion; 9.1 Relations and their properties, 9.5 Equivalence relations, 9.6 Partial orderings (incl. lattices); 10.1-10.8 Graphs (connectivity, Euler and Hamilton paths, planarity, colouring); 11.1 Introduction to trees; groups, monoids, semigroups from Applied Discrete Structures (below) | GATE PYQ topics |
 
 M4 is 12 sections in 6 weeks: about 2 per week.
+
+Rosen 8th is 942 printed pages in 13 chapters (ch 1 pp 1-120, ch 2 pp 121-200, ch 3 pp 201-250, ch 4 pp 251-330, ch 5 pp 331-404, ch 6 pp 405-468, ch 7 pp 469-526, ch 8 pp 527-598, ch 9 pp 599-672, ch 10 pp 673-780, ch 11 pp 781-846, ch 12 pp 847-884, ch 13 pp 885-942). The section numbers and titles are the same as in the 7th edition (US).
+
+### Groups and monoids (not in Rosen 8th)
+
+The GATE topic "Monoids, Groups" is not in the printed 8th edition of Rosen. Use the free Applied Discrete Structures (Doerr and Levasseur, [discretemath.org](https://discretemath.org/)), in M10:
+
+| Chapter | Sections | Tag |
+|---|---|---|
+| 11 Algebraic Structures | 11.1 Operations, 11.2 Algebraic Systems (monoids, groups), 11.3 Some General Properties of Groups, 11.5 Subsystems (subgroups) | Essential |
+| 11 Algebraic Structures | 11.4 GCD and the integers modulo n, 11.6 Direct products, 11.7 Isomorphisms | Stretch |
+| 15 Group Theory and Applications | 15.1 Cyclic Groups, 15.2 Cosets and Factor Groups (Lagrange) | Essential |
+| 15 Group Theory and Applications | 15.3 Permutation Groups | Stretch |
+| 15 Group Theory and Applications | 15.4 Normal subgroups and homomorphisms, 15.5 Coding theory | Optional, skipped |
+
+Then GATE Overflow group-theory past questions topic-wise. A semigroup is a monoid without the identity: the book has no section on it.
 
 ## Calculus (from scratch)
 

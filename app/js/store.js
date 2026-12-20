@@ -5,13 +5,15 @@
  * State is one JSON object under KEY. load() never throws: missing or corrupt
  * data falls back to defaults (and reports it via lastError).
  *
- * State shape (version 4; version 1, 2 and 3 files and the artemis1.v1 key migrate on load, keeping blocksDone, ticks, progress and logs)
+ * State shape (version 5; version 1 to 4 files and the artemis1.v1 key migrate on load, keeping blocksDone, ticks, progress and logs)
+ *   Version 5 moved Rosen to the 8th edition: Rosen rows count printed pages (progress and logs in chapters become pages), the
+ *   7th Global chapter 12 moves to Applied Discrete Structures, and settings.rosenEdition becomes '8'.
  *   Version 4 moved the Syllabus from grouped rows to one row per real chapter (books.js legacyIds) and added topics.
  *   settings: {planStart: iso | '' (auto), capacity: {college: hours per week | '' (not set), holiday, exam},
  *              busyPeriods: [{start, end, label, estimate}],   defaults: empty
  *              examsAsked: iso | '',   date the user said no exams are due before X1
  *              examWeeks: [{start: Monday iso, buffer: bool, label}],  exam weeks (pace.examBusy)
- *              rosenEdition: '7'|'8'|'unknown', scope: 'essential'|'core'|'all',
+ *              rosenEdition: '8' by default | '7' | 'unknown' (the app's data is for the 8th edition), scope: 'essential'|'core'|'all',
  *              startHours: number | '', sem5EndSems: iso | ''}
  *   progress: {itemId: {pagesRead, exercisesDone, unitsDone, mastery 0-12 | '', notes, startDate,
  *              doneDate, total, pageStart, pageEnd}}   what the user entered for a chapter (books.js ids); logged sessions add to it.
@@ -40,7 +42,7 @@
   var S = A1.schedule;
   var KEY = 'artemis1.v2';
   var LEGACY_KEY = 'artemis1.v1';
-  var VERSION = 4;
+  var VERSION = 5;
   var OLD_DEFAULT_START = '2026-12-21';
   var UNIT_FIELDS = ['pages', 'exercises', 'problems', 'lectures', 'chapters'];
   var ARRAYS = ['logs', 'problems', 'customDeadlines', 'metrics', 'reviews'];
@@ -64,7 +66,7 @@
         busyPeriods: s.busyPeriods.map(copyPeriod),
         examsAsked: '',
         examWeeks: [],
-        rosenEdition: 'unknown',
+        rosenEdition: '8',
         scope: 'core',
         startHours: '',
         sem5EndSems: ''
@@ -91,7 +93,7 @@
   // Coerce any parsed object into a safe state. Throws on wrong top-level shape.
   function normalize(raw) {
     if (!isObj(raw)) throw new Error('File is not a JSON object.');
-    if (raw.version !== VERSION && raw.version !== 3 && raw.version !== 2 && raw.version !== 1) throw new Error('Unsupported version: ' + raw.version + ' (expected ' + VERSION + ').');
+    if (raw.version !== VERSION && raw.version !== 4 && raw.version !== 3 && raw.version !== 2 && raw.version !== 1) throw new Error('Unsupported version: ' + raw.version + ' (expected ' + VERSION + ').');
     var st = defaults();
     var rs = isObj(raw.settings) ? raw.settings : {};
     // '' = automatic. Earlier versions stored the hard-coded default 2026-12-21; it was never a user choice, so it becomes automatic.
@@ -191,6 +193,7 @@
       });
     }
     if (raw.version < 4) moveToChapters(st);
+    if (raw.version < 5) { st.settings.rosenEdition = '8'; moveRosenTo8(st); }
     dropEmptyProgress(st);
     return st;
   }
@@ -274,6 +277,74 @@
       if (p.unitsDone) { p.pagesRead = Math.max(p.pagesRead, Math.round(Math.min(1, p.unitsDone) * it.total)); p.unitsDone = 0; }
       delete p.total;
     });
+  }
+
+  // Version 5: Rosen is the 8th edition and counts printed pages. Nothing is dropped.
+  //  - Rosen chapter rows (rosen-1 .. rosen-13) counted chapters; progress.unitsDone and logs' chapters become pages of that chapter.
+  //    A page range you typed that equals the real one is dropped (it adds nothing); a different one is kept and still wins.
+  //  - Section numbers and titles of the 7th (US) edition equal the 8th, so topic ids and ticks stay as they are.
+  //  - The 7th Global chapter 12 (rosen-g12) moves to Applied Discrete Structures ch 11 (books.legacyItems, legacyTopics).
+  function moveRosenTo8(st) {
+    var B = A1.books;
+    if (!B || !B.byId) return;
+    var by = B.byId, i, k;
+    function pagesOf(id) {
+      var it = by[id], p = st.progress[id];
+      if (p && p.pageStart !== undefined && p.pageEnd !== undefined && p.pageEnd >= p.pageStart) return p.pageEnd - p.pageStart + 1;
+      return it && it.unit === 'pages' && it.total ? it.total : 0;
+    }
+    // 1. Global chapter 12 first, so its data lands on ads-11 as chapters.
+    var LI = B.legacyItems || {}, LT = B.legacyTopics || {};
+    Object.keys(LI).forEach(function (oid) {
+      var nid = LI[oid];
+      if (st.progress[oid]) {
+        var q = st.progress[oid], m = st.progress[nid];
+        if (!m) st.progress[nid] = q;
+        else {
+          ['pagesRead', 'exercisesDone', 'unitsDone'].forEach(function (f) { m[f] = Math.max(m[f], q[f]); });
+          if (m.mastery === '') m.mastery = q.mastery;
+          if (!m.notes) m.notes = q.notes; if (!m.startDate) m.startDate = q.startDate; if (!m.doneDate) m.doneDate = q.doneDate;
+        }
+        delete st.progress[oid];
+      }
+      st.logs.forEach(function (l) { if (l.itemId === oid) { l.fromItem = l.fromItem || oid; l.itemId = nid; } });
+      if (st.syllabus[oid]) { if (!st.syllabus[nid]) st.syllabus[nid] = st.syllabus[oid]; delete st.syllabus[oid]; }
+      if (st.customTopics[oid]) { st.customTopics[nid] = (st.customTopics[nid] || []).concat(st.customTopics[oid]); delete st.customTopics[oid]; }
+    });
+    Object.keys(LT).forEach(function (oldId) {
+      var t = st.topics[oldId], to = LT[oldId].to;
+      if (!t) return;
+      if (to && by[to.split(':')[0]]) {
+        var d = st.topics[to];
+        if (!d) st.topics[to] = t;
+        else { if (!d.done && t.done) d.done = t.done; if (d.skip === undefined && t.skip !== undefined) { d.skip = t.skip; d.reason = t.reason; } }
+        delete st.topics[oldId];
+      } else {
+        // No counterpart: keep it as a topic you added to ads-11, same id, same tick.
+        var list = st.customTopics['ads-11'] = st.customTopics['ads-11'] || [];
+        if (!list.some(function (c) { return c.id === oldId; })) list.push({ id: oldId, title: LT[oldId].title });
+      }
+    });
+    Object.keys(st.customTopics).forEach(function (k2) { if (!st.customTopics[k2].length) delete st.customTopics[k2]; });
+    // 2. Rosen chapters: chapters -> pages.
+    for (i = 1; i <= 13; i++) {
+      var id = 'rosen-' + i, it = by[id], p = st.progress[id];
+      if (!it || it.unit !== 'pages') continue;
+      var real = it.total;
+      if (p) {
+        if (p.pageStart === it.pageStart && p.pageEnd === it.pageEnd) { delete p.pageStart; delete p.pageEnd; }
+        var n = pagesOf(id), fromUnits = p.unitsDone ? Math.round(Math.min(1, p.unitsDone) * n) : 0;
+        p.pagesRead = Math.max(p.pagesRead, fromUnits);
+        p.unitsDone = 0;
+        delete p.total;
+      }
+      var ppc = pagesOf(id) || real;
+      st.logs.forEach(function (l) {
+        if (l.itemId !== id || l.chapters === undefined) return;
+        l.pages = (l.pages === undefined ? 0 : l.pages) + Math.round(l.chapters * ppc);
+        delete l.chapters;
+      });
+    }
   }
 
   // No v2 data: read the old v1 key (kept until reset), migrate it and save under the v2 key.

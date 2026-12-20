@@ -64,10 +64,12 @@ test('known counts: one row per real chapter, section counts from the contents p
   assert.equal(byBook('cph').length, 30);
   assert.equal(byBook('ross').length, 10);
   assert.equal(byBook('strang').length, 8);
-  assert.equal(byBook('rosen').length, 14, '13 chapters of the 7th edition plus the Global edition chapter');
-  assert.equal(byBook('rosen').filter((i) => /^\d+$/.test(i.key)).length, 13);
+  assert.equal(byBook('rosen').length, 13, '13 chapters of the 8th edition');
+  assert.equal(byBook('rosen').reduce((a, i) => a + i.topics.length, 0), 72, '72 sections');
+  assert.equal(byBook('ads').length, 2);
   const get = (id) => B.books.find((b) => b.id === id);
   assert.equal(get('ross').total, 467);
+  assert.equal(get('rosen').total, 942);
   assert.equal(get('strang').total, 458); // Appendix A starts on p 459 (your tracker said 459)
   assert.equal(get('cph').pageStart, 3);
   assert.equal(byBook('islp').length, 13);
@@ -94,7 +96,7 @@ test('unverified chapter pages are flagged, mappings and editions are present', 
   assert.ok(byBook('ross').concat(byBook('strang')).every((i) => i.verified === true && i.topicsVerified === true));
   assert.ok(byBook('codeforces').concat(byBook('quantpz'), byBook('gateoverflow'), byBook('bh')).every((i) => i.verified === false));
   assert.ok(B.mappings.length >= 3);
-  assert.deepEqual(B.editions.map((e) => e.edition), ['7th', '8th']);
+  assert.deepEqual(B.editions.map((e) => e.edition), ['8th', '7th']);
   assert.ok(byBook('bh').every((i) => i.tag === 'optional'));
   assert.ok(byBook('stat110').every((i) => i.tag === 'optional'));
 });

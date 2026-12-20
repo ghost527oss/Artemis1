@@ -120,10 +120,10 @@ test('GATE progress is read from the chapter rows, never stored twice', () => {
   assert.equal(find('EM-1').pct, 100);
   assert.equal(find('EM-1').done, true);
   assert.deepEqual(Object.keys(st).sort(), Object.keys(fresh()).sort(), 'no gate state is stored');
-  // A section target counts one section: 1 of the 3 mapped rows of "Graphs: connectivity, matching, colouring".
+  // A section target counts one section: 1 of the 4 mapped rows of "Graphs: connectivity, matching, colouring".
   st = Object.assign({}, st, P.setTopicDone(st, 'rosen-10', 'rosen-10:10.4', true, TODAY));
-  assert.equal(find('EM-4').pct, 33);
-  assert.equal(find('EM-4').where.length, 3);
+  assert.equal(find('EM-4').pct, 25);
+  assert.equal(find('EM-4').where.length, 4);
   assert.equal(find('EM-4').done, false);
 });
 
@@ -155,15 +155,16 @@ test('chapter progress is one rule: topics ticked, or work done, whichever is la
 });
 
 test('regression: logged work shows the same percent in the chapter and in the fields (was 89% with 0 chapters done)', () => {
-  // Rosen ch 2: 53 pages logged against the assumed 60 pages per chapter gave "89% in progress" while the
-  // chapters-done field read only the entered amount (0). Now the field is the entered amount plus logged units.
+  // Rosen ch 2 (printed pp 121-200, 80 pages): 53 pages logged gave "89% in progress" while the chapters-done field
+  // read only the entered amount (0). The field is the entered amount plus logged units, and the percent comes from the same number.
   const st = fresh();
   st.logs = [{ id: 'a', date: '2026-12-22', hours: 3, itemId: 'rosen-2', pages: 53 }];
   const it = P.itemList(st, '2026-12-23', {}).find((i) => i.id === 'rosen-2');
-  assert.equal(it.pct, 88);
+  assert.equal(it.total, 80);
+  assert.equal(it.pct, 66);
   assert.equal(it.loggedPages, 53);
-  assert.equal(it.pagesPerChapter, 60);
-  assert.equal(Math.round(100 * (it.entered * it.pagesPerChapter + it.loggedPages) / it.pagesPerChapter), it.pct);
+  assert.equal(it.entered + it.logged, 53);
+  assert.equal(it.assumedTotal, false);
   assert.equal(it.finished, false);
   // Entering the chapter's real pages changes the same single number.
   st.progress = { 'rosen-2': { pagesRead: 0, exercisesDone: 0, unitsDone: 0, mastery: '', notes: '', startDate: '', doneDate: '', pageStart: 117, pageEnd: 216 } };
@@ -261,7 +262,7 @@ test('migration from grouped rows keeps every log, entered value and finished ma
   old.blocksDone = { M1: '2027-01-24' };
   old.ticks = { k: true };
   const st = store.normalize(JSON.parse(JSON.stringify(old)));
-  assert.equal(st.version, 4);
+  assert.equal(st.version, 5);
   // Logs: all kept, hours unchanged, ids valid.
   assert.equal(st.logs.length, 6);
   assert.equal(st.logs.reduce((a, l) => a + l.hours, 0), 11);
@@ -271,14 +272,16 @@ test('migration from grouped rows keeps every log, entered value and finished ma
   assert.equal(st.logs[0].exercises, 8);
   assert.equal(st.logs[0].topic, 'a');
   // Progress: entered amounts fill the chapters in order; nothing is lost; nothing appears from nowhere.
-  assert.equal(st.progress['rosen-2'].unitsDone, 1);
-  assert.equal(st.progress['rosen-3'].unitsDone, 0.5);
+  // Rosen now counts printed pages: a whole chapter is its real page count (ch 2 = 80 pages), half of ch 3 (50 pages) is 25.
+  assert.equal(st.progress['rosen-2'].pagesRead, 80);
+  assert.equal(st.progress['rosen-2'].unitsDone, 0);
+  assert.equal(st.progress['rosen-3'].pagesRead, 25);
   assert.equal(st.progress['rosen-4'], undefined, 'empty chapters get no record');
   assert.equal(st.progress['rosen-2'].exercisesDone, 12);
   assert.equal(st.progress['rosen-2'].mastery, 8);
   assert.equal(st.progress['rosen-2'].notes, 'mine');
   assert.equal(st.progress['rosen-1'].doneDate, '2027-01-30');
-  assert.equal(st.progress['rosen-1'].unitsDone, 1);
+  assert.equal(st.progress['rosen-1'].pagesRead, 120);
   // Finished marks move to every chapter the old row covered.
   assert.equal(st.progress['clrs-3'].doneDate, '2027-02-01');
   assert.equal(st.progress['clrs-4'].doneDate, '2027-02-01');
@@ -297,7 +300,7 @@ test('migration from grouped rows keeps every log, entered value and finished ma
   assert.equal(st.ticks.k, true);
   // Loading the migrated state again changes nothing.
   assert.deepEqual(store.normalize(JSON.parse(JSON.stringify(st))), st);
-  // The result reads sensibly in the app: Rosen ch 1 is done, ch 2 is done by pages (60 of 60), and no chapter is "89% with 0 done".
+  // The result reads sensibly in the app: Rosen ch 1 is done, ch 2 is done by pages (80 of 80), and no chapter is "89% with 0 done".
   const items = P.itemList(st, '2027-02-01', {});
   assert.equal(items.find((i) => i.id === 'rosen-1').finished, true);
   const r2 = items.find((i) => i.id === 'rosen-2');
@@ -312,7 +315,7 @@ test('v1 and v2 files still load, and a v3 file with no grouped rows is unchange
   const st = store.normalize(v3);
   assert.equal(st.progress['ross-2'].pagesRead, 10);
   assert.equal(st.logs[0].itemId, 'ross-2');
-  assert.equal(st.version, 4);
+  assert.equal(st.version, 5);
   assert.equal(store.importText(JSON.stringify(Object.assign(fresh(), { version: 1 }))).ok, true);
   assert.equal(store.importText(JSON.stringify(Object.assign(fresh(), { version: 9 }))).ok, false);
 });

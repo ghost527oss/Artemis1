@@ -67,22 +67,23 @@
   };
   var LANE_SHARE = { M: 0.55, P: 0.45 };   // docs: lane M 10-12 h, lane P 8-10 h of ~22 h
   var LANE_OF = {
-    rosen: 'M', ross: 'M', strang: 'M', o1801: 'M', o1806: 'M', stat110: 'M', bh: 'M',
+    rosen: 'M', ads: 'M', ross: 'M', strang: 'M', o1801: 'M', o1806: 'M', stat110: 'M', bh: 'M',
     cph: 'P', cses: 'P', learncpp: 'P', mit6006: 'P', leetcode: 'P', codeforces: 'P',
     o1802: 'M', o18650: 'M', islp: 'M', d2l: 'M', harris: 'M', sipser: 'M', aho: 'M', gateoverflow: 'M', quantpz: 'M',
     clrs: 'P', mano: 'P', coa: 'P', ostep: 'P', korth: 'P', kurose: 'P'
   };
   var BOOK_LABEL = {
-    rosen: 'Rosen', ross: 'Ross', strang: 'Strang', o1801: '18.01SC', o1806: '18.06SC', stat110: 'Stat 110',
+    rosen: 'Rosen', ads: 'Applied Discrete Structures', ross: 'Ross', strang: 'Strang', o1801: '18.01SC', o1806: '18.06SC', stat110: 'Stat 110',
     bh: 'B&H', cph: 'CPH', cses: 'CSES', learncpp: 'learncpp', mit6006: '6.006', leetcode: 'LeetCode', codeforces: 'Codeforces',
     o1802: '18.02SC', o18650: '18.650', islp: 'ISLP', d2l: 'd2l.ai', harris: 'Harris', clrs: 'CLRS', mano: 'Mano', coa: 'COA book', ostep: 'OSTEP',
     korth: 'Korth', kurose: 'Kurose', sipser: 'TOC book', aho: 'Compilers book', gateoverflow: 'GATE Overflow', quantpz: 'Quant puzzles'
   };
   // Defaults in the item's unit per hour of study (reading plus working through it), and planned
   // exercises per unit with minutes each. All flagged estimates. Rosen: your 9 pages in 3 h and
-  // 10 pages in 4 h give 2.5-3 pages/h; chapter page counts are not verified, so 60 pages per chapter is assumed.
+  // 10 pages in 4 h give 2.5-3 pages/h. Rosen rows count printed pages (8th edition, verified), so the rate is pages per hour.
   var RATES = {
-    rosen: { perHour: 2.75, pagesPerUnit: 60, exPerUnit: 25, minPerEx: 8, basis: 'your 9 pages in 3 h and 10 pages in 4 h; 60 pages per chapter assumed' },
+    rosen: { perHour: 2.75, exPerUnit: 0.42, minPerEx: 8, basis: 'your 9 pages in 3 h and 10 pages in 4 h; about 25 exercises per 60 pages' },
+    ads: { perHour: 0.125, exPerUnit: 0, minPerEx: 0, basis: 'assumed 8 h per chapter including exercises (ch 11 is 7 sections, ch 15 is 5; only the needed sections are read)' },
     ross: { perHour: 2.5, exPerUnit: 0.25, minPerEx: 10, basis: 'assumed from your Rosen rate, probability reading is slower per page' },
     strang: { perHour: 3, exPerUnit: 0.25, minPerEx: 8, basis: 'assumed from your Rosen rate' },
     o1801: { perHour: 0.15, exPerUnit: 0, minPerEx: 0, basis: 'assumed 6-7 h per OCW part including problem sets' },
@@ -117,7 +118,7 @@
     M7: ['strang-1', 'strang-2', 'strang-3', 'strang-4', 'o1806-u1'],
     M8: ['strang-5', 'strang-6', 'strang-7', 'o1806-u2', 'o1806-u3'],
     M9: ['ross-7', 'ross-8', 'ross-9'],
-    M10: range('rosen-', 9, 13),
+    M10: range('rosen-', 9, 13).concat(['ads-11', 'ads-15']),
     P1: ['learncpp-0', 'learncpp-1', 'learncpp-2', 'learncpp-3', 'learncpp-4', 'learncpp-5', 'learncpp-6', 'learncpp-o', 'learncpp-7', 'learncpp-8', 'cses-intro'],
     P2: ['cph-1', 'cph-2', 'cph-3', 'cph-4', 'cses-sorting'],
     P3: ['cph-5', 'cph-6', 'cph-8'],
@@ -666,8 +667,7 @@
     if (unknown.length) out.push('No known total, left out of projections: ' + itemLabels(unknown.map(function (i) { return i.id; })) + '. Enter a total to include them.');
     if (!exam.entered) out.push('No exam weeks entered, so dates are optimistic. ' + examAllowanceText(exam) + ' (about ' + Math.round(K.examDayShare * 100) + '% of the time left to the end of the maths lane.)');
     else if (exam.typicalAddedDays > 0) out.push('Exam weeks are entered up to ' + exam.coveredUntil + '. Later exam weeks are still unknown, so a typical allowance of about ' + exam.typicalAddedDays + ' days is added after that to the end of lane M in the "with typical exams" margins.');
-    if (st.rosenEdition !== '7' && st.rosenEdition !== '8') out.push('Rosen edition not set. Chapter titles are verified for the 7th edition only; 60 pages per chapter is assumed.');
-    if (st.rosenEdition === '8') out.push('Rosen 8th edition: chapter grouping follows the 7th edition and is unverified for the 8th.');
+    if (st.rosenEdition !== '8') out.push('Rosen edition is set to ' + (st.rosenEdition === '7' ? '7th' : 'not set') + '. The app\'s chapters, sections and pages are verified for the 8th edition only; check them against your copy.');
     var def = ctx.items.filter(function (i) { return i.included && i.rateEstimate && i.remaining > 0; }).map(function (i) { return i.book; });
     if (def.length) out.push('Rates are estimates until you log units (pages, problems) with your hours for: ' + uniq(def).join(', ') + '.');
     return out;
@@ -1127,7 +1127,7 @@
   var GOAL_NAME = { gate: 'GATE', quant: 'Quant', aiml: 'AI/ML', swe: 'SWE' };
   var PRIORITY_NAME = { essential: 'Essential', stretch: 'Stretch', optional: 'Optional' };
   // Order of the book rows: your main books first, then GATE subject books, then the later resources.
-  var BOOK_ORDER = ['rosen', 'ross', 'strang', 'o1801', 'o1806', 'o1802', 'cph', 'cses', 'learncpp', 'stat110', 'mit6006', 'leetcode', 'codeforces',
+  var BOOK_ORDER = ['rosen', 'ads', 'ross', 'strang', 'o1801', 'o1806', 'o1802', 'cph', 'cses', 'learncpp', 'stat110', 'mit6006', 'leetcode', 'codeforces',
     'clrs', 'mano', 'coa', 'ostep', 'korth', 'kurose', 'sipser', 'aho', 'gateoverflow', 'quantpz', 'o18650', 'islp', 'harris', 'd2l', 'bh'];
   var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   // '2027-02-14' -> 'Feb 2027'.
@@ -1161,7 +1161,7 @@
         id: i.id, book: i.book, title: i.title, tag: i.tag, priority: PRIORITY_NAME[i.tag], goals: i.goals.slice(), goalNames: i.goals.map(function (g) { return GOAL_NAME[g]; }),
         skip: i.skip, track: i.track, block: block, blockName: blockName(block), when: when, whenISO: whenISO, finished: i.finished, pct: i.pct,
         status: i.finished ? 'Done' : (i.frac > 0 || i.logged > 0 || i.entered > 0 ? 'In progress' : 'Not started'),
-        total: i.total, unit: i.unit, verified: i.verified, pagesAssumed: i.assumedTotal || (i.unit === 'chapters' && !i.track && i.total !== null),
+        total: i.total, unit: i.unit, verified: i.verified, pagesAssumed: i.assumedTotal || (i.unit === 'chapters' && !i.track && i.total !== null && !!(RATES[i.book] && RATES[i.book].pagesPerUnit)),
         topicsNeeded: i.topicsNeeded, topicsDone: i.topicsDone, topicsVerified: !!(meta && meta.topicsVerified), item: i
       };
       (byBook[i.book] = byBook[i.book] || []).push(row);

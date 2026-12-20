@@ -9,6 +9,8 @@
  *
  * Shape of A1.gate
  *   source, checkedOn
+ *   Rosen entries use the 8th edition (McGraw-Hill 2019). The 8th edition has no semigroups, monoids or groups, so "Monoids, Groups" maps to
+ *   Applied Discrete Structures ch 11 and 15 (books.js 'ads'); every other Rosen entry was checked against the section text (docs/09).
  *   sections: [{id, title, topics: [{id, area|null, title, map: [item id | topic id]}]}]
  *     map says where the topic is studied. Each entry is a chapter id from books.js ('rosen-9') or one topic of a chapter ('rosen-9:9.5').
  *     GATE progress is read from those rows (pace.gateTopics); it is never stored twice.
@@ -22,11 +24,11 @@
     checkedOn: '2026-12-20',
     sections: [
       { id: 'EM', title: 'Engineering Mathematics', topics: [
-        { id: 'EM-1', area: 'Discrete Mathematics', title: 'Propositional and first order logic', map: ['rosen-1'] },
-        { id: 'EM-2', area: 'Discrete Mathematics', title: 'Sets, relations, functions, partial orders and lattices', map: ['rosen-2:2.1', 'rosen-2:2.2', 'rosen-2:2.3', 'rosen-9:9.1', 'rosen-9:9.5', 'rosen-9:9.6'] },
-        { id: 'EM-3', area: 'Discrete Mathematics', title: 'Monoids, Groups', map: ['rosen-g12:12.2'] },
-        { id: 'EM-4', area: 'Discrete Mathematics', title: 'Graphs: connectivity, matching, colouring', map: ['rosen-10:10.4', 'rosen-10:10.8', 'cph-20:20.3'] },
-        { id: 'EM-5', area: 'Discrete Mathematics', title: 'Combinatorics: counting, recurrence relations, generating functions', map: ['rosen-6', 'rosen-8:8.1', 'rosen-8:8.2', 'rosen-8:8.4'] },
+        { id: 'EM-1', area: 'Discrete Mathematics', title: 'Propositional and first order logic', map: ['rosen-1:1.1', 'rosen-1:1.3', 'rosen-1:1.4', 'rosen-1:1.5', 'rosen-1:1.6'] },
+        { id: 'EM-2', area: 'Discrete Mathematics', title: 'Sets, relations, functions, partial orders and lattices', map: ['rosen-2:2.1', 'rosen-2:2.2', 'rosen-2:2.3', 'rosen-9:9.1', 'rosen-9:9.4', 'rosen-9:9.5', 'rosen-9:9.6'] },
+        { id: 'EM-3', area: 'Discrete Mathematics', title: 'Monoids, Groups', map: ['ads-11:11.1', 'ads-11:11.2', 'ads-11:11.3', 'ads-11:11.5', 'ads-15:15.1', 'ads-15:15.2'] },
+        { id: 'EM-4', area: 'Discrete Mathematics', title: 'Graphs: connectivity, matching, colouring', map: ['rosen-10:10.2', 'rosen-10:10.4', 'rosen-10:10.8', 'cph-20:20.3'] },
+        { id: 'EM-5', area: 'Discrete Mathematics', title: 'Combinatorics: counting, recurrence relations, generating functions', map: ['rosen-6', 'rosen-8:8.1', 'rosen-8:8.2', 'rosen-8:8.4', 'rosen-8:8.5'] },
         { id: 'EM-6', area: 'Linear Algebra', title: 'Matrices, determinants, system of linear equations', map: ['strang-1', 'strang-2:2.2', 'strang-4'] },
         { id: 'EM-7', area: 'Linear Algebra', title: 'Eigenvalues and eigenvectors', map: ['strang-5:5.1', 'strang-5:5.2', 'o1806-u2'] },
         { id: 'EM-8', area: 'Linear Algebra', title: 'LU decomposition', map: ['strang-1:1.5', 'o1806-u1:5'] },
@@ -61,13 +63,13 @@
       { id: 'AL', title: 'Algorithms', topics: [
         { id: 'AL-1', area: null, title: 'Searching, sorting, hashing', map: ['clrs-2', 'clrs-7', 'clrs-8', 'clrs-11', 'cph-3'] },
         { id: 'AL-2', area: null, title: 'Asymptotic worst case time and space complexity', map: ['clrs-3', 'rosen-3:3.2', 'rosen-3:3.3', 'cph-2'] },
-        { id: 'AL-3', area: null, title: 'Algorithm design techniques: greedy, dynamic programming and divide-and-conquer', map: ['clrs-4', 'clrs-15', 'clrs-16', 'cph-6', 'cph-7'] },
+        { id: 'AL-3', area: null, title: 'Algorithm design techniques: greedy, dynamic programming and divide-and-conquer', map: ['clrs-4', 'clrs-15', 'clrs-16', 'rosen-8:8.3', 'cph-6', 'cph-7'] },
         { id: 'AL-4', area: null, title: 'Graph traversals', map: ['clrs-22', 'cph-12'] },
         { id: 'AL-5', area: null, title: 'Minimum spanning trees', map: ['clrs-23', 'cph-15'] },
         { id: 'AL-6', area: null, title: 'Shortest paths', map: ['clrs-24', 'cph-13'] }
       ] },
       { id: 'TC', title: 'Theory of Computation', topics: [
-        { id: 'TC-1', area: null, title: 'Regular expressions and finite automata', map: ['sipser-1:1.1', 'sipser-1:1.2', 'sipser-1:1.3', 'rosen-13:13.3'] },
+        { id: 'TC-1', area: null, title: 'Regular expressions and finite automata', map: ['sipser-1:1.1', 'sipser-1:1.2', 'sipser-1:1.3', 'rosen-13:13.3', 'rosen-13:13.4'] },
         { id: 'TC-2', area: null, title: 'Context-free grammars and push-down automata', map: ['sipser-2:2.1', 'sipser-2:2.2', 'rosen-13:13.1'] },
         { id: 'TC-3', area: null, title: 'Regular and context-free languages, pumping lemma', map: ['sipser-1:1.4', 'sipser-2:2.3'] },
         { id: 'TC-4', area: null, title: 'Turing machines and undecidability', map: ['sipser-3', 'sipser-4', 'sipser-5', 'rosen-13:13.5'] }

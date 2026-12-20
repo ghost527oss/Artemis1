@@ -78,7 +78,7 @@
       { id: 'M7', lane: 'M', short: 'Linear algebra I', title: 'Linear algebra I', weeks: 6, notBefore: null, sources: 'Strang ch 1-4, 18.06SC Unit I + start of Unit II', exitTest: '18.06SC Unit I exam timed, >=70%', dependsDeadline: [] },
       { id: 'M8', lane: 'M', short: 'Linear algebra II', title: 'Linear algebra II', weeks: 6, notBefore: null, sources: 'Strang ch 5-7, 18.06SC Units II-III', exitTest: 'Unit II and Unit III exams timed, >=70%', dependsDeadline: [] },
       { id: 'M9', lane: 'M', short: 'Probability III', title: 'Probability III', weeks: 5, notBefore: null, sources: 'B&H ch 8-10, Stat 110', exitTest: 'Stat 110 final-exam questions timed, >=65%', dependsDeadline: ['PROS28'] },
-      { id: 'M10', lane: 'M', short: 'GATE discrete maths', title: 'GATE discrete maths completion', weeks: 6, notBefore: null, sources: 'Rosen 8, 9, 10, 11.1; GATE Overflow PYQs', exitTest: 'GATE DM PYQ set timed, >=70%', dependsDeadline: [GATE] },
+      { id: 'M10', lane: 'M', short: 'GATE discrete maths', title: 'GATE discrete maths completion', weeks: 6, notBefore: null, sources: 'Rosen 8, 9, 10, 11.1; Applied Discrete Structures ch 11, 15; GATE Overflow PYQs', exitTest: 'GATE DM PYQ set timed, >=70%', dependsDeadline: [GATE] },
       { id: 'M11', lane: 'M', short: 'Multivariable + GATE maths', title: 'Multivariable, selective (2 wk), then GATE engineering maths PYQs (2 wk)', weeks: 4, notBefore: null, sources: '18.02SC Unit 2, Unit 3 Part A; GATE Overflow', exitTest: 'GATE engineering-maths PYQ set timed, >=70%', dependsDeadline: [GATE] },
       { id: 'M12', lane: 'M', short: 'Quant probability I', title: 'Quant probability I (entry: M9 done, Stat 110 topics >=9/12)', weeks: 6, notBefore: null, sources: 'Brainstellar, Mosteller', exitTest: '20 unseen Brainstellar medium in 3 h, >=60%', dependsDeadline: [] },
       { id: 'M13', lane: 'M', short: 'TOC for GATE', title: 'TOC for GATE', weeks: 5, notBefore: null, sources: 'Sipser or Linz; GATE Overflow', exitTest: 'GATE TOC PYQ set timed, >=70%', dependsDeadline: [GATE] },
@@ -151,10 +151,10 @@
 
       { id: 'M9-a', blockId: 'M9', title: 'B&H 8 Transformations, 9 Conditional expectation, 10 Inequalities and limit theorems', source: 'B&H + Stat 110', guidance: 'Strategic practice + HW, then final-exam questions timed', target: 'Exam questions >=65%' },
 
-      { id: 'M10-a', blockId: 'M10', title: 'Rosen 8.1 Applications of recurrence relations, 8.2 Solving linear recurrence relations, generating functions (8.4 in 7th and 8th ed; verify in your edition)', source: 'Rosen', guidance: 'Book for concepts, then GATE PYQs', target: 'GATE PYQ topics' },
+      { id: 'M10-a', blockId: 'M10', title: 'Rosen 8.1 Applications of recurrence relations, 8.2 Solving linear recurrence relations, 8.4 Generating functions, 8.5 Inclusion-exclusion (Rosen 8th edition numbering)', source: 'Rosen', guidance: 'Book for concepts, then GATE PYQs', target: 'GATE PYQ topics' },
       { id: 'M10-b', blockId: 'M10', title: 'Rosen 9.1 Relations and their properties, 9.5 Equivalence relations, 9.6 Partial orderings (incl. lattices)', source: 'Rosen', guidance: 'Book for concepts, then GATE PYQs', target: 'GATE PYQ topics' },
       { id: 'M10-c', blockId: 'M10', title: 'Rosen 10.1-10.8 Graphs (connectivity, Euler and Hamilton paths, planarity, colouring); 11.1 Introduction to trees', source: 'Rosen', guidance: 'Book for concepts, then GATE PYQs', target: 'GATE PYQ topics' },
-      { id: 'M10-d', blockId: 'M10', title: 'Groups, monoids, semigroups', source: 'GATE Overflow material', guidance: 'PYQs topic-wise', target: 'GATE DM PYQ set >=70%' },
+      { id: 'M10-d', blockId: 'M10', title: 'Groups, monoids, semigroups: Applied Discrete Structures 11.1-11.3, 11.5, 15.1, 15.2 (needed because Rosen 8th does not cover them)', source: 'Applied Discrete Structures (free); GATE Overflow', guidance: 'Read the free book first, then GATE Overflow group-theory PYQs topic-wise (the site blocked the link checker, so its tag page is unverified)', target: 'GATE DM PYQ set >=70%' },
 
       { id: 'M11-a', blockId: 'M11', title: '18.02SC Unit 2 Partial Derivatives; Unit 3 Part A double integrals (weeks 1-2)', source: '18.02SC', guidance: 'Partial derivatives, gradient, Lagrange multipliers, double integrals only. Skip line/surface integrals', target: 'Problem sets done' },
       { id: 'M11-b', blockId: 'M11', title: 'GATE engineering maths PYQs (weeks 3-4)', source: 'GATE Overflow', guidance: 'Topic-wise, then timed set', target: 'PYQ set >=70%' },
@@ -335,7 +335,8 @@
 
     resources: {
       core: [
-        { subject: 'Discrete maths', name: 'Rosen, Discrete Mathematics and Its Applications', cost: 'Owned', links: [], blocks: 'M1, M4, M10' },
+        { subject: 'Discrete maths', name: 'Rosen, Discrete Mathematics and Its Applications, 8th edition', cost: 'Owned', links: [], blocks: 'M1, M4, M10' },
+        { subject: 'Discrete maths: groups and monoids', name: 'Doerr and Levasseur, Applied Discrete Structures, ch 11 and 15 (Rosen 8th has no groups or monoids)', cost: 'Free', links: [{ label: 'discretemath.org', url: 'https://discretemath.org/' }], blocks: 'M10' },
         { subject: 'Calculus, single variable', name: 'MIT 18.01SC Single Variable Calculus', cost: 'Free', links: [{ label: 'OCW 18.01SC', url: 'https://ocw.mit.edu/courses/18-01sc-single-variable-calculus-fall-2010/' }], blocks: 'M2, M3, M6' },
         { subject: 'Linear algebra', name: 'Strang, Introduction to Linear Algebra + MIT 18.06SC', cost: 'Book: library or used; course free', links: [{ label: 'OCW 18.06SC', url: 'https://ocw.mit.edu/courses/18-06sc-linear-algebra-fall-2011/' }], blocks: 'M7, M8' },
         { subject: 'Probability', name: 'Blitzstein and Hwang, Introduction to Probability + Harvard Stat 110', cost: 'Free', links: [{ label: 'probabilitybook.net', url: 'http://probabilitybook.net/' }, { label: 'stat110.net (unverified)', url: 'https://www.stat110.net/' }, { label: 'Stat 110 lectures', url: 'https://www.youtube.com/playlist?list=PL2SOU6wwxB0uwwH80KTQ6ht66KWxbzTIo' }], blocks: 'M5, M6, M9' },

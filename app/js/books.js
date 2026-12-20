@@ -11,13 +11,14 @@
  *            verified, source, topicsSource, topicsVerified, note?, caution, rowWord, chaptersNote?}]
  *   items: [{id, book, key, title, unit: 'pages'|'chapters'|'lectures'|'problems'|'exercises', total|null, pageStart|null, pageEnd|null,
  *            tag: 'essential'|'stretch'|'optional', tagReason, verified, source, note?, goals, skip, track,
- *            topics: [{id, key, title, tag, skip, reason}], topicsVerified, atomic, topicsSource}]
+ *            topics: [{id, key, title, page|null, tag, skip, reason}], topicsVerified, atomic, topicsSource}]
  *     atomic:true marks a row that is one unit with no sections by nature (a lecture, a problem set, open-ended practice).
  *     One item per real chapter (or unit, section, lecture, problem set) of a resource, in book order. total is null only
  *     when it could not be verified; pageStart/pageEnd are null unless printed page numbers were read from a source.
  *     topics are the sections of the chapter. topicsVerified:false means the section list was not read from a source:
  *     topics is empty and the app asks the user to add topics from their own copy.
- *   mappings, editions, legacyIds (old item id -> [new item ids], used by store.js to migrate saved data)
+ *   mappings, editions, legacyIds (old item id -> [new item ids], used by store.js to migrate saved data),
+ *   legacyTopics (old topic id -> {to: new topic id | null, title}) and legacyItems (old item id -> new item id) for Rosen 7th Global ch 12
  *
  * An item with unit 'pages' has total === pageEnd - pageStart + 1.
  * track:true marks a row the pace engine ignores (the block uses its planned weeks).
@@ -36,9 +37,8 @@
     learncpp: 'https://www.learncpp.com/',
     o1801: 'https://ocw.mit.edu/courses/18-01sc-single-variable-calculus-fall-2010/',
     o1806: 'https://ocw.mit.edu/courses/18-06sc-linear-algebra-fall-2011/',
-    rosen7: 'https://highered.mheducation.com/sites/0073383090/information_center_view0/table_of_contents.html',
-    rosenSec: 'https://w3.cs.jmu.edu/mayfiecs/cs228/rosen7toc.txt',
-    rosenGlobal: 'https://external.dandelon.com/download/attachments/dandelon/ids/DE0045F1BEEF11C2A1BD1C1257BE500418A02.pdf',
+    rosen8: 'https://www.mheducation.com/unitas/highered/changes/rosen-dm-8e.pdf',
+    ads: 'https://discretemath.org/',
     strang: 'https://www.cengage.com/c/linear-algebra-and-its-applications-4e-strang/9780030105678/',
     strangToc: 'https://rksmvv.ac.in/wp-content/uploads/2021/04/Gilbert_Strang_Linear_Algebra_and_Its_Applicatio_230928_225121.pdf',
     ross: 'https://www.pearsonhighered.com/assets/preface/0/1/3/4/0134753119.pdf',
@@ -85,7 +85,7 @@
     var tags = o.topicTags || {}, skips = o.topicSkip || {};
     var topics = topicsVerified ? secs.map(function (s) {
       var skip = !!skips[s[0]];
-      return { id: id + ':' + s[0], key: s[0], title: s[1], tag: skip ? 'optional' : (tags[s[0]] || o.tag), skip: skip, reason: skip ? skips[s[0]] : '' };
+      return { id: id + ':' + s[0], key: s[0], title: s[1], page: s[2] || null, tag: skip ? 'optional' : (tags[s[0]] || o.tag), skip: skip, reason: skip ? skips[s[0]] : '' };
     }) : [];
     var it = {
       id: id, book: book, key: key, title: o.title || t.t, unit: unit, total: total,
@@ -98,8 +98,8 @@
     return it;
   }
 
-  /* ---- Rosen, 7th edition (US): 13 chapters and their sections; the Global edition has one extra chapter ---- */
-  var ROSEN_NOTE = 'Chapter and section titles verified for the 7th edition (US). The 7th Global Edition numbers some sections differently (it has 1.7 Normal Forms and a chapter on algebraic structures). Page numbers not verified: edition unknown, so the app counts chapters, not pages.';
+  /* ---- Rosen, 8th edition (McGraw-Hill 2019, ISBN 978-1-259-67651-2): 13 chapters, printed pp 1-942, chapter and section pages read from the contents ---- */
+  var ROSEN_NOTE = 'Chapters, sections and start pages read from the contents pages of the 8th edition (a copy examined; not linked) and checked against the printed page of every chapter and section start. A chapter runs to the page before the next one; chapter 13 ends on p 942, before Appendix 1. The McGraw-Hill list of changes confirms the ISBN and the new edition. This edition has no chapter on groups or monoids: see Applied Discrete Structures below.';
   var ROSEN = [
     ['1', 'essential', 'GATE discrete maths and every proof in the maths lane start here.', {}, {}],
     ['2', 'essential', 'Sets and functions are GATE DM core.', { '2.6': 'stretch' }, {}],
@@ -116,9 +116,18 @@
     ['13', 'stretch', 'Overlaps TOC (M13). Skim unless a gap shows up there.', {}, {}]
   ];
   ROSEN.forEach(function (r) {
-    chapter('rosen', r[0], { title: 'Ch ' + r[0] + ' ' + TOC.rosen[r[0]].t, tag: r[1], why: r[2], topicTags: r[3], topicSkip: r[4], source: URL.rosen7, topicsSource: URL.rosenSec, note: ROSEN_NOTE });
+    chapter('rosen', r[0], { title: 'Ch ' + r[0] + ' ' + TOC.rosen[r[0]].t, tag: r[1], why: r[2], topicTags: r[3], topicSkip: r[4], source: URL.rosen8, topicsSource: URL.rosen8, note: ROSEN_NOTE });
   });
-  chapter('rosen', 'g12', { title: 'Ch 12 (Global edition only) Algebraic Structures and Coding Theory', tag: 'stretch', why: 'Only in the 7th Global Edition. GATE tests monoids and groups (12.2); the rest is not in GATE.', topicTags: { '12.1': 'optional', '12.3': 'optional', '12.4': 'optional', '12.5': 'optional', '12.6': 'optional', '12.7': 'optional' }, topicSkip: { '12.3': 'Not in the GATE syllabus.', '12.4': 'Not in the GATE syllabus.', '12.5': 'Not in the GATE syllabus.', '12.6': 'Not in the GATE syllabus.', '12.7': 'Not in the GATE syllabus.' }, source: URL.rosenGlobal, note: 'Read from the contents of the 7th Global Edition (Krithivasan). Skip this row if your copy is the US edition: it has no such chapter.' });
+
+  /* ---- Applied Discrete Structures (Doerr and Levasseur, free): the GATE topic "Monoids, Groups" is not in Rosen 8th ---- */
+  var ADS_NOTE = 'Needed because Rosen 8th does not cover monoids or groups (only a one-line remark on p 258). Free book, version 3-14 (Chapters 11-16 PDF), chapters and sections read from its contents. Read it online or from the PDF; section numbers are the same in both.';
+  var ADS = [
+    ['11', 'essential', 'Needed because Rosen 8th has no monoids or groups. 11.2 defines monoids and groups, 11.3 gives the first theorems, 11.5 subgroups.', { '11.4': 'stretch', '11.6': 'stretch', '11.7': 'stretch' }, {}],
+    ['15', 'essential', 'Needed because Rosen 8th has no groups. Read 15.1 (cyclic groups) and 15.2 (cosets, Lagrange); the rest is not in GATE.', { '15.3': 'stretch', '15.4': 'optional', '15.5': 'optional' }, { '15.4': 'Normal subgroups and homomorphisms are beyond the GATE syllabus.', '15.5': 'Coding theory is not in the GATE syllabus.' }]
+  ];
+  ADS.forEach(function (r) {
+    chapter('ads', r[0], { title: 'Ch ' + r[0] + ' ' + TOC.ads[r[0]].t, unit: 'chapters', total: 1, tag: r[1], why: r[2], topicTags: r[3], topicSkip: r[4], source: URL.ads, note: ADS_NOTE });
+  });
 
   /* ---- Ross, A First Course in Probability, 10th ed.: titles, sections and pages from the Pearson front matter ---- */
   var ROSS_NOTE = 'Chapter titles, sections and start pages read from the contents of the 10th edition (Pearson front matter). A chapter runs from its start page to the page before the next one; chapter 10 ends at p 467, before Answers to Selected Problems (p 468).';
@@ -424,7 +433,7 @@
 
   /* ---- goals: gate (GATE CS), quant, aiml (AI/ML), swe (software engineering) ---- */
   var BOOK_GOALS = {
-    rosen: ['gate'], ross: ['gate', 'quant', 'aiml'], strang: ['gate', 'aiml', 'quant'], o1801: ['gate', 'aiml', 'quant'], o1806: ['gate', 'aiml', 'quant'],
+    rosen: ['gate'], ads: ['gate'], ross: ['gate', 'quant', 'aiml'], strang: ['gate', 'aiml', 'quant'], o1801: ['gate', 'aiml', 'quant'], o1806: ['gate', 'aiml', 'quant'],
     cph: ['swe'], cses: ['swe', 'quant'], learncpp: ['swe', 'quant'], stat110: ['quant', 'aiml'], bh: ['quant'],
     mit6006: ['gate', 'swe'], leetcode: ['swe'], codeforces: ['swe', 'quant'],
     o18650: ['quant', 'aiml'], islp: ['aiml', 'quant'], d2l: ['aiml'], harris: ['quant'],
@@ -450,7 +459,8 @@
   });
 
   var books = [
-    { id: 'rosen', title: 'Discrete Mathematics and Its Applications', author: 'Kenneth H. Rosen', edition: 'unknown (7th or 8th)', unit: 'chapters', pageStart: null, pageEnd: null, role: 'primary', verified: true, source: URL.rosen7, topicsSource: URL.rosenSec, topicsVerified: true, note: 'You own a physical copy and the edition is unknown. Chapters and sections follow the 7th edition (US), verified. The 8th edition could not be checked. The 7th Global Edition adds a chapter on algebraic structures (listed as Ch 12, Global edition only).' },
+    { id: 'rosen', title: 'Discrete Mathematics and Its Applications', author: 'Kenneth H. Rosen', edition: '8th (McGraw-Hill, ISBN 978-1-259-67651-2)', unit: 'pages', pageStart: 1, pageEnd: 942, role: 'primary', verified: true, source: URL.rosen8, topicsSource: URL.rosen8, topicsVerified: true, note: 'Verified against the contents pages of the 8th edition: 13 chapters, 72 sections, body pp 1-942 (Appendix 1 starts after p 942). Page numbers are those of the printed ISBN 978-1-259-67651-2 book; an international or reprint copy may differ.' },
+    { id: 'ads', title: 'Applied Discrete Structures (groups and monoids)', author: 'Alan Doerr, Kenneth Levasseur', edition: 'free, version 3-14 (Chapters 11-16 PDF)', unit: 'chapters', pageStart: null, pageEnd: null, role: 'companion', verified: true, source: URL.ads, topicsSource: URL.ads, topicsVerified: true, note: 'Only ch 11 and ch 15 are in the plan, for the GATE topic Monoids, Groups. Rosen 8th does not cover it.' },
     { id: 'ross', title: 'A First Course in Probability', author: 'Sheldon M. Ross', edition: '10th', unit: 'pages', pageStart: 1, pageEnd: 467, role: 'primary', verified: true, source: URL.ross, topicsSource: URL.ross, topicsVerified: true, note: 'Verified against the contents of the 10th edition: 10 chapters, 67 sections, body pp 1-467 (solutions and index follow).' },
     { id: 'strang', title: 'Linear Algebra and Its Applications', author: 'Gilbert Strang', edition: '4th', unit: 'pages', pageStart: 1, pageEnd: 458, role: 'primary', verified: true, source: URL.strang, topicsSource: URL.strangToc, topicsVerified: true, note: 'Verified against the contents of the 4th edition: 8 chapters, 42 sections, body pp 1-458. Your tracker says 459; Appendix A starts on p 459, so the last chapter ends on p 458.' },
     { id: 'o1801', title: 'MIT OCW 18.01SC Single Variable Calculus', author: 'MIT', edition: 'Fall 2010', unit: 'lectures', pageStart: null, pageEnd: null, role: 'primary', verified: true, source: URL.o1801, topicsSource: URL.o1801, topicsVerified: true },
@@ -484,7 +494,7 @@
   var ROW_WORD = { cses: 'sections', o1801: 'units', o1806: 'units', o1802: 'units', stat110: 'lectures', mit6006: 'problem sets', leetcode: 'patterns', codeforces: 'goals', gateoverflow: 'subjects', quantpz: 'sets', o18650: 'topics' };
   var PAGES_NOTE = 'Chapter pages not checked for your edition: enter yours. The app assumes a size per chapter until you do, so dates for this book are a guess.';
   var CAUTION = {
-    rosen: PAGES_NOTE + ' Chapter titles and sections are verified for the 7th edition only.',
+    ads: 'Added because Rosen 8th has no monoids or groups. Chapters and sections are verified; the hours per chapter are an estimate until you log sessions.',
     d2l: PAGES_NOTE,
     clrs: 'Only the chapters your plan needs are listed. Chapter numbers are those of the 3rd edition; the 4th edition renumbers them.',
     mano: 'Only the chapters your plan needs are listed (5th edition numbering).', ostep: 'Only the chapters your plan needs are listed.', korth: 'Only the chapters your plan needs are listed (7th edition numbering).',
@@ -515,8 +525,8 @@
   ];
 
   var editions = [
-    { book: 'rosen', edition: '7th', verified: true, note: 'Chapter list verified at the McGraw-Hill 7th edition information center; sections from a copy of that contents list; Global Edition chapter 12 from a library contents record.' },
-    { book: 'rosen', edition: '8th', verified: false, note: 'Publisher table of contents returned Access Denied or no chapter text; assumed to keep the same 13 chapters.' }
+    { book: 'rosen', edition: '8th', verified: true, note: 'Chapters, sections and start pages read from the contents pages of the 8th edition (ISBN 978-1-259-67651-2) and checked against the printed pages; ISBN and edition confirmed by the McGraw-Hill list of changes. This is the only Rosen dataset in the app.' },
+    { book: 'rosen', edition: '7th', verified: false, note: 'Not kept. The 7th US edition has the same 13 chapters and the same 72 section numbers and titles, so saved 7th-edition ticks map one to one; its page numbers were never verified. The 7th Global Edition chapter 12 (algebraic structures) is replaced by Applied Discrete Structures.' }
   ];
 
   // Old item id -> new item ids. store.js uses it to move saved logs, progress and ticks onto real chapters.
@@ -536,6 +546,19 @@
     'sipser-1': ['sipser-1'], 'sipser-2': ['sipser-2'], 'sipser-3': ['sipser-3', 'sipser-4', 'sipser-5'],
     'aho-1': ['aho-3', 'aho-4'], 'aho-2': ['aho-5'], 'aho-3': ['aho-6', 'aho-7'], 'aho-4': ['aho-9']
   };
+  // Rosen 7th Global Edition ch 12 (id rosen-g12) is gone: Rosen 8th has no such chapter. store.js moves its progress and logs to
+  // ads-11 and each section to the Applied Discrete Structures section with the same subject (by title). A section with no counterpart
+  // (to: null) becomes a topic you added to ads-11, with the same id and the same tick, so nothing is lost.
+  var legacyTopics = {
+    'rosen-g12:12.1': { to: 'ads-11:11.1', title: 'The Structure of Algebras' },
+    'rosen-g12:12.2': { to: 'ads-11:11.2', title: 'Semigroups, Monoids, and Groups' },
+    'rosen-g12:12.3': { to: 'ads-15:15.4', title: 'Homomorphisms, Normal Subgroups, and Congruence Relations' },
+    'rosen-g12:12.4': { to: null, title: 'Rosen Global ed. 12.4 Rings, Integral Domains, and Fields' },
+    'rosen-g12:12.5': { to: null, title: 'Rosen Global ed. 12.5 Quotient and Product Algebras' },
+    'rosen-g12:12.6': { to: null, title: 'Rosen Global ed. 12.6 Coding Theory' },
+    'rosen-g12:12.7': { to: null, title: 'Rosen Global ed. 12.7 Polynomial Rings and Polynomial Codes' }
+  };
+  var legacyItems = { 'rosen-g12': 'ads-11' };
   // These old ids stay valid (same meaning, same chapter): they are not remapped.
   var SAME = { 'sipser-1': 1, 'sipser-2': 1 };
   Object.keys(SAME).forEach(function (k) { delete legacyIds[k]; });
@@ -544,7 +567,7 @@
 
   function topicsOf(itemId) { return byId[itemId] ? byId[itemId].topics : []; }
 
-  var books_ = { checkedOn: '2026-12-20', books: books, items: items, mappings: mappings, editions: editions, legacyIds: legacyIds, byId: byId, topicsOf: topicsOf };
+  var books_ = { checkedOn: '2026-12-20', books: books, items: items, mappings: mappings, editions: editions, legacyIds: legacyIds, legacyTopics: legacyTopics, legacyItems: legacyItems, byId: byId, topicsOf: topicsOf };
   root.A1 = root.A1 || {};
   root.A1.books = books_;
   if (typeof module !== 'undefined' && module.exports) module.exports = books_;

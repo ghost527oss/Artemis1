@@ -43,7 +43,7 @@ test('book-first grouping covers every item exactly once, in a book that exists'
   }
   assert.equal(seen.length, B.items.length);
   assert.equal(new Set(seen).size, B.items.length);
-  assert.deepEqual(books.slice(0, 3).map((b) => b.id), ['rosen', 'ross', 'strang']);
+  assert.deepEqual(books.slice(0, 3).map((b) => b.id), ['rosen', 'ads', 'ross']);
   for (const id of ['o1801', 'o1806', 'o1802', 'cph', 'cses', 'learncpp', 'stat110', 'mit6006', 'leetcode', 'codeforces', 'o18650', 'islp', 'harris']) assert.ok(books.some((b) => b.id === id), id);
 });
 
@@ -60,7 +60,9 @@ test('rows show priority words, goal names, a block name and a month; skipped ro
   }
   const rosen = books.find((b) => b.id === 'rosen');
   assert.equal(rosen.rows[0].when, 'Proofs (Rosen ch 1), by Feb 2027'.replace('Feb', rosen.rows[0].when.slice(-8, -5)));
-  assert.match(rosen.caution, /^Chapter pages not checked for your edition/);
+  assert.equal(rosen.caution, '', 'Rosen pages are verified, so no pages-not-checked note');
+  assert.ok(rosen.rows.every((r) => !r.pagesAssumed), 'no pages assumed chip for Rosen');
+  assert.ok(books.find((b) => b.id === 'ads').caution.length > 20);
   assert.equal(books.find((b) => b.id === 'ross').caution, '');
 });
 
@@ -72,7 +74,7 @@ test('post-GATE chapters are scheduled after GATE 2029; GATE chapters before it'
 });
 
 test('progress: finished, in progress and not started; topic rows use the finish date', () => {
-  const st = mk({ progress: { 'rosen-1': { unitsDone: 1 }, 'ross-1': { pagesRead: 5 }, 'sipser-1': { doneDate: '2027-02-01' } } });
+  const st = mk({ progress: { 'rosen-1': { pagesRead: 120 }, 'ross-1': { pagesRead: 5 }, 'sipser-1': { doneDate: '2027-02-01' } } });
   const rows = {};
   P.syllabusBooks(st, TODAY).forEach((b) => b.rows.forEach((r) => { rows[r.id] = r; }));
   assert.equal(rows['rosen-1'].status, 'Done');
@@ -122,7 +124,7 @@ test('saved progress, logs, ticks and block ticks survive loading with the new d
   old.ticks = { somekey: true };
   const st = store.normalize(old);
   assert.deepEqual(st.progress['ross-1'], old.progress['ross-1']);
-  assert.equal(st.progress['rosen-1'].unitsDone, 0.5);
+  assert.equal(st.progress['rosen-1'].pagesRead, 60, 'half of Rosen ch 1 (120 pages) is 60 printed pages');
   assert.equal(st.logs.length, 1);
   assert.equal(st.blocksDone.M1, '2027-01-24');
   assert.equal(st.ticks.somekey, true);

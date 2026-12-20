@@ -4,103 +4,95 @@
  *
  * Classic script. In the browser it sets window.A1.toc; in Node, require('./app/js/toc.js') returns the same object.
  * Shape: A1.toc[bookId][chapterKey] = {t: chapter title, p: [first, last printed page] (when read from the contents),
- *   s: [[sectionKey, section title], ...]}. An empty s means the section list was not read (the app marks those topics unverified).
+ *   s: [[sectionKey, section title, start page (Rosen only)], ...]}. An empty s means the section list was not read (the app marks those topics unverified).
  */
 (function (root) {
   'use strict';
-  var toc = {"rosen":{"1":{"t":"The Foundations: Logic and Proofs","s":[
-["1.1","Propositional Logic"],
-["1.2","Applications of Propositional Logic"],
-["1.3","Propositional Equivalences"],
-["1.4","Predicates and Quantifiers"],
-["1.5","Nested Quantifiers"],
-["1.6","Rules of Inference"],
-["1.7","Introduction to Proofs"],
-["1.8","Proof Methods and Strategy"]]},
-"2":{"t":"Basic Structures: Sets, Functions, Sequences, Sums, and Matrices","s":[
-["2.1","Sets"],
-["2.2","Set Operations"],
-["2.3","Functions"],
-["2.4","Sequences and Summations"],
-["2.5","Cardinality of Sets"],
-["2.6","Matrices"]]},
-"3":{"t":"Algorithms","s":[
-["3.1","Algorithms"],
-["3.2","The Growth of Functions"],
-["3.3","Complexity of Algorithms"]]},
-"4":{"t":"Number Theory and Cryptography","s":[
-["4.1","Divisibility and Modular Arithmetic"],
-["4.2","Integer Representations and Algorithms"],
-["4.3","Primes and Greatest Common Divisors"],
-["4.4","Solving Congruences"],
-["4.5","Applications of Congruences"],
-["4.6","Cryptography"]]},
-"5":{"t":"Induction and Recursion","s":[
-["5.1","Mathematical Induction"],
-["5.2","Strong Induction and Well-Ordering"],
-["5.3","Recursive Definitions and Structural Induction"],
-["5.4","Recursive Algorithms"],
-["5.5","Program Correctness"]]},
-"6":{"t":"Counting","s":[
-["6.1","The Basics of Counting"],
-["6.2","The Pigeonhole Principle"],
-["6.3","Permutations and Combinations"],
-["6.4","Binomial Coefficients and Identities"],
-["6.5","Generalized Permutations and Combinations"],
-["6.6","Generating Permutations and Combinations"]]},
-"7":{"t":"Discrete Probability","s":[
-["7.1","An Introduction to Discrete Probability"],
-["7.2","Probability Theory"],
-["7.3","Bayes' Theorem"],
-["7.4","Expected Value and Variance"]]},
-"8":{"t":"Advanced Counting Techniques","s":[
-["8.1","Applications of Recurrence Relations"],
-["8.2","Solving Linear Recurrence Relations"],
-["8.3","Divide-and-Conquer Algorithms and Recurrence Relations"],
-["8.4","Generating Functions"],
-["8.5","Inclusion-Exclusion"],
-["8.6","Applications of Inclusion-Exclusion"]]},
-"9":{"t":"Relations","s":[
-["9.1","Relations and Their Properties"],
-["9.2","n-ary Relations and Their Applications"],
-["9.3","Representing Relations"],
-["9.4","Closures of Relations"],
-["9.5","Equivalence Relations"],
-["9.6","Partial Orderings"]]},
-"10":{"t":"Graphs","s":[
-["10.1","Graphs and Graph Models"],
-["10.2","Graph Terminology and Special Types of Graphs"],
-["10.3","Representing Graphs and Graph Isomorphism"],
-["10.4","Connectivity"],
-["10.5","Euler and Hamilton Paths"],
-["10.6","Shortest-Path Problems"],
-["10.7","Planar Graphs"],
-["10.8","Graph Coloring"]]},
-"11":{"t":"Trees","s":[
-["11.1","Introduction to Trees"],
-["11.2","Applications of Trees"],
-["11.3","Tree Traversal"],
-["11.4","Spanning Trees"],
-["11.5","Minimum Spanning Trees"]]},
-"12":{"t":"Boolean Algebra","s":[
-["12.1","Boolean Functions"],
-["12.2","Representing Boolean Functions"],
-["12.3","Logic Gates"],
-["12.4","Minimization of Circuits"]]},
-"13":{"t":"Modeling Computation","s":[
-["13.1","Languages and Grammars"],
-["13.2","Finite-State Machines with Output"],
-["13.3","Finite-State Machines with No Output"],
-["13.4","Language Recognition"],
-["13.5","Turing Machines"]]},
-"g12":{"t":"Algebraic Structures and Coding Theory (Global Edition only)","s":[
-["12.1","The Structure of Algebras"],
-["12.2","Semigroups, Monoids, and Groups"],
-["12.3","Homomorphisms, Normal Subgroups, and Congruence Relations"],
-["12.4","Rings, Integral Domains, and Fields"],
-["12.5","Quotient and Product Algebras"],
-["12.6","Coding Theory"],
-["12.7","Polynomial Rings and Polynomial Codes"]]}},"ross":{"1":{"t":"Combinatorial Analysis","p":[1,21],"s":[
+  var toc = {"rosen":{"1":{"t":"The Foundations: Logic and Proofs","p":[1,120],"s":[
+["1.1","Propositional Logic",1],
+["1.2","Applications of Propositional Logic",17],
+["1.3","Propositional Equivalences",26],
+["1.4","Predicates and Quantifiers",40],
+["1.5","Nested Quantifiers",60],
+["1.6","Rules of Inference",73],
+["1.7","Introduction to Proofs",84],
+["1.8","Proof Methods and Strategy",96]]},
+"2":{"t":"Basic Structures: Sets, Functions, Sequences, Sums, and Matrices","p":[121,200],"s":[
+["2.1","Sets",121],
+["2.2","Set Operations",133],
+["2.3","Functions",147],
+["2.4","Sequences and Summations",165],
+["2.5","Cardinality of Sets",179],
+["2.6","Matrices",188]]},
+"3":{"t":"Algorithms","p":[201,250],"s":[
+["3.1","Algorithms",201],
+["3.2","The Growth of Functions",216],
+["3.3","Complexity of Algorithms",231]]},
+"4":{"t":"Number Theory and Cryptography","p":[251,330],"s":[
+["4.1","Divisibility and Modular Arithmetic",251],
+["4.2","Integer Representations and Algorithms",260],
+["4.3","Primes and Greatest Common Divisors",271],
+["4.4","Solving Congruences",290],
+["4.5","Applications of Congruences",303],
+["4.6","Cryptography",310]]},
+"5":{"t":"Induction and Recursion","p":[331,404],"s":[
+["5.1","Mathematical Induction",331],
+["5.2","Strong Induction and Well-Ordering",354],
+["5.3","Recursive Definitions and Structural Induction",365],
+["5.4","Recursive Algorithms",381],
+["5.5","Program Correctness",393]]},
+"6":{"t":"Counting","p":[405,468],"s":[
+["6.1","The Basics of Counting",405],
+["6.2","The Pigeonhole Principle",420],
+["6.3","Permutations and Combinations",428],
+["6.4","Binomial Coefficients and Identities",437],
+["6.5","Generalized Permutations and Combinations",445],
+["6.6","Generating Permutations and Combinations",457]]},
+"7":{"t":"Discrete Probability","p":[469,526],"s":[
+["7.1","An Introduction to Discrete Probability",469],
+["7.2","Probability Theory",477],
+["7.3","Bayes' Theorem",494],
+["7.4","Expected Value and Variance",503]]},
+"8":{"t":"Advanced Counting Techniques","p":[527,598],"s":[
+["8.1","Applications of Recurrence Relations",527],
+["8.2","Solving Linear Recurrence Relations",540],
+["8.3","Divide-and-Conquer Algorithms and Recurrence Relations",553],
+["8.4","Generating Functions",563],
+["8.5","Inclusion–Exclusion",579],
+["8.6","Applications of Inclusion–Exclusion",585]]},
+"9":{"t":"Relations","p":[599,672],"s":[
+["9.1","Relations and Their Properties",599],
+["9.2","n-ary Relations and Their Applications",611],
+["9.3","Representing Relations",621],
+["9.4","Closures of Relations",628],
+["9.5","Equivalence Relations",638],
+["9.6","Partial Orderings",650]]},
+"10":{"t":"Graphs","p":[673,780],"s":[
+["10.1","Graphs and Graph Models",673],
+["10.2","Graph Terminology and Special Types of Graphs",685],
+["10.3","Representing Graphs and Graph Isomorphism",703],
+["10.4","Connectivity",714],
+["10.5","Euler and Hamilton Paths",728],
+["10.6","Shortest-Path Problems",743],
+["10.7","Planar Graphs",753],
+["10.8","Graph Coloring",762]]},
+"11":{"t":"Trees","p":[781,846],"s":[
+["11.1","Introduction to Trees",781],
+["11.2","Applications of Trees",793],
+["11.3","Tree Traversal",808],
+["11.4","Spanning Trees",821],
+["11.5","Minimum Spanning Trees",835]]},
+"12":{"t":"Boolean Algebra","p":[847,884],"s":[
+["12.1","Boolean Functions",847],
+["12.2","Representing Boolean Functions",855],
+["12.3","Logic Gates",858],
+["12.4","Minimization of Circuits",864]]},
+"13":{"t":"Modeling Computation","p":[885,942],"s":[
+["13.1","Languages and Grammars",885],
+["13.2","Finite-State Machines with Output",897],
+["13.3","Finite-State Machines with No Output",904],
+["13.4","Language Recognition",917],
+["13.5","Turing Machines",927]]}},"ross":{"1":{"t":"Combinatorial Analysis","p":[1,21],"s":[
 ["1.1","Introduction"],
 ["1.2","The Basic Principle of Counting"],
 ["1.3","Permutations"],
@@ -2049,7 +2041,20 @@
 "5":{"t":"Syntax-Directed Translation","s":[]},
 "6":{"t":"Intermediate-Code Generation","s":[]},
 "7":{"t":"Run-Time Environments","s":[]},
-"9":{"t":"Machine-Independent Optimizations","s":[]}}};
+"9":{"t":"Machine-Independent Optimizations","s":[]}},"ads":{"11":{"t":"Algebraic Structures","s":[
+["11.1","Operations"],
+["11.2","Algebraic Systems"],
+["11.3","Some General Properties of Groups"],
+["11.4","Greatest Common Divisors and the Integers Modulo n"],
+["11.5","Subsystems"],
+["11.6","Direct Products"],
+["11.7","Isomorphisms"]]},
+"15":{"t":"Group Theory and Applications","s":[
+["15.1","Cyclic Groups"],
+["15.2","Cosets and Factor Groups"],
+["15.3","Permutation Groups"],
+["15.4","Normal Subgroups and Group Homomorphisms"],
+["15.5","Coding Theory, Linear Codes"]]}}};
   root.A1 = root.A1 || {};
   root.A1.toc = toc;
   if (typeof module !== 'undefined' && module.exports) module.exports = toc;

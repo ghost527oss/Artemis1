@@ -6,7 +6,8 @@ One core source per subject. Everything else is optional. "Unverified" = the sit
 
 | Subject | Resource | Cost | Link | Blocks |
 |---|---|---|---|---|
-| Discrete maths | Rosen, Discrete Mathematics and Its Applications | Owned | (book) | M1, M4, M10 |
+| Discrete maths | Rosen, Discrete Mathematics and Its Applications, 8th edition | Owned | (book) | M1, M4, M10 |
+| Discrete maths: groups and monoids | Doerr and Levasseur, Applied Discrete Structures, ch 11 and 15 (Rosen 8th has no groups or monoids) | Free | [discretemath.org](https://discretemath.org/) | M10 |
 | Calculus, single variable | MIT 18.01SC Single Variable Calculus (lectures, problem sets, exams, solutions) | Free | [OCW 18.01SC](https://ocw.mit.edu/courses/18-01sc-single-variable-calculus-fall-2010/) | M2, M3, M6 |
 | Linear algebra | Strang, Introduction to Linear Algebra + MIT 18.06SC | Book: library or buy used; course free | [OCW 18.06SC](https://ocw.mit.edu/courses/18-06sc-linear-algebra-fall-2011/) | M7, M8 |
 | Probability | Blitzstein and Hwang, Introduction to Probability (free PDF from the authors) + Harvard Stat 110 | Free | [probabilitybook.net](http://probabilitybook.net/), [stat110.net](https://www.stat110.net/) (unverified), [Stat 110 lectures on YouTube](https://www.youtube.com/playlist?list=PL2SOU6wwxB0uwwH80KTQ6ht66KWxbzTIo) | M5, M6, M9 |

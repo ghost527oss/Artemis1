@@ -23,7 +23,7 @@ const valid = () => JSON.parse(JSON.stringify(store.defaults()));
 
 test('defaults start with no exam windows and do not share objects', () => {
   const d = store.defaults();
-  assert.equal(d.version, 4);
+  assert.equal(d.version, 5);
   assert.deepEqual(d.settings.busyPeriods, []);
   d.settings.busyPeriods.push({ start: '2000-01-01', end: '2000-01-02', label: 'x' });
   assert.equal(data.settings.busyPeriods.length, 0);
@@ -138,7 +138,7 @@ test('v1 data migrates: logs, problems, metrics kept; estimated windows dropped;
     metrics: [{ id: 'm', kind: 'cf', date: '2027-01-03', value: 1000 }]
   };
   const st = store.normalize(v1);
-  assert.equal(st.version, 4);
+  assert.equal(st.version, 5);
   assert.deepEqual(st.settings.busyPeriods.map((p) => p.label), ['real']);
   assert.equal(st.logs.length, 1);
   assert.equal(st.problems.length, 1);
@@ -146,7 +146,7 @@ test('v1 data migrates: logs, problems, metrics kept; estimated windows dropped;
   assert.equal(st.settings.capacity.college, 20);
   assert.equal(st.settings.planStart, '', 'the old hard-coded default start becomes automatic');
   assert.deepEqual(st.settings.examWeeks, []);
-  assert.equal(st.settings.rosenEdition, 'unknown');
+  assert.equal(st.settings.rosenEdition, '8', 'older files move to the 8th edition');
   assert.deepEqual(st.progress, {});
 });
 
@@ -154,7 +154,7 @@ test('load migrates the artemis1.v1 key into artemis1.v2 and keeps the old key',
   mem.clear();
   mem.set('artemis1.v1', JSON.stringify({ version: 1, logs: [{ id: 'a', date: '2027-01-02', hours: 2 }] }));
   const st = store.load();
-  assert.equal(st.version, 4);
+  assert.equal(st.version, 5);
   assert.equal(st.logs.length, 1);
   assert.ok(mem.has('artemis1.v2'));
   assert.ok(mem.has('artemis1.v1'));
@@ -174,7 +174,7 @@ test('normalize cleans exam weeks, rosen edition, progress, ticks and log unit f
   raw.logs = [{ id: 'l', date: '2027-01-02', hours: 1, itemId: 5, pages: '9', exercises: -3, problems: 'x' }];
   const st = store.normalize(raw);
   assert.deepEqual(st.settings.examWeeks, [{ start: '2027-03-08', buffer: true, label: '' }]);
-  assert.equal(st.settings.rosenEdition, 'unknown');
+  assert.equal(st.settings.rosenEdition, '8', 'an invalid edition falls back to the 8th, the only edition with data');
   assert.equal(st.progress['ross-1'].pagesRead, 12);
   assert.equal(st.progress['ross-1'].mastery, '');
   assert.equal(st.progress['ross-1'].total, 40);
@@ -215,10 +215,11 @@ test('v2 data loads with blocksDone, ticks and progress intact; new block maps d
     logs: [{ id: 'a', date: '2027-01-02', hours: 2, itemId: 'rosen-logic', pages: 5 }]
   };
   const st = store.normalize(raw);
-  assert.equal(st.version, 4);
+  assert.equal(st.version, 5);
   assert.deepEqual(st.blocksDone, { M1: '2027-01-30', P1: '2027-02-01' });
   assert.deepEqual(st.ticks, { '2027-01-04|test:M1': true });
-  assert.equal(st.progress['rosen-1'].pagesRead, 40);
+  assert.equal(st.progress['rosen-1'].pagesRead, 120, 'one chapter done (unitsDone 1) is its 120 printed pages, the larger of that and the 40 entered pages');
+  assert.equal(st.progress['rosen-1'].unitsDone, 0);
   assert.equal(st.progress['rosen-1'].mastery, 10);
   assert.equal(st.logs[0].pages, 5);
   assert.equal(st.logs[0].itemId, 'rosen-1');

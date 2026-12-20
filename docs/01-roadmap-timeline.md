@@ -45,7 +45,7 @@ The slack before the end-sems absorbs slips in content blocks. It cannot absorb 
 | M7 | Linear algebra I | 6 | 2027-08-09 | 2027-09-19 | | Strang ch 1-4, 18.06SC Unit I + start of Unit II | 18.06SC Unit I exam timed, >=70% |
 | M8 | Linear algebra II | 6 | 2027-09-20 | 2027-10-31 | | Strang ch 5-7, 18.06SC Units II-III | Unit II and Unit III exams timed, >=70% |
 | M9 | Probability III | 5 | 2027-11-01 | 2027-12-05 | | B&H ch 8-10, Stat 110 | Stat 110 final-exam questions timed, >=65% |
-| M10 | GATE discrete maths completion | 6 | 2027-12-06 | 2028-01-16 | | Rosen 8, 9, 10, 11.1; GATE Overflow PYQs | GATE DM PYQ set timed, >=70% |
+| M10 | GATE discrete maths completion | 6 | 2027-12-06 | 2028-01-16 | | Rosen 8, 9, 10, 11.1; Applied Discrete Structures ch 11, 15; GATE Overflow PYQs | GATE DM PYQ set timed, >=70% |
 | M11 | Multivariable, selective (2 wk), then GATE engineering maths PYQs (2 wk) | 4 | 2028-01-17 | 2028-02-13 | | 18.02SC Unit 2, Unit 3 Part A; GATE Overflow | GATE engineering-maths PYQ set timed, >=70% |
 | M12 | Quant probability I (entry: M9 done, Stat 110 topics >=9/12) | 6 | 2028-02-14 | 2028-03-26 | | Brainstellar, Mosteller | 20 unseen Brainstellar medium in 3 h, >=60% |
 | M13 | TOC for GATE | 5 | 2028-03-27 | 2028-04-30 | | Sipser or Linz; GATE Overflow | GATE TOC PYQ set timed, >=70% |

@@ -235,6 +235,8 @@
     } catch (e) { /* a damaged item list must not block saving */ }
   }
 
+  var pendingFocus = '';   // data-focus value to focus after the next redraw (keeps keyboard users on the Skip/Undo button)
+
   function commit(text) {
     syncBlocksNow();
     if (!store.save(state)) { showMsg(store.lastError); render(); return; }
@@ -595,7 +597,7 @@
 
   var WORK_LABEL = { pages: 'Pages read', chapters: 'Pages read', lectures: 'Lectures done', problems: 'Problems done', exercises: 'Problem sets done' };
 
-  // One topic: tick, name, priority, and "Not needed" with a one-line reason. Your own topics can be renamed and removed.
+  // One topic: tick, name, priority, and "Skip" (mark not needed) with an optional one-line reason. Your own topics can be renamed and removed.
   function topicRow(chapterId, t, today, redraw) {
     var cb = el('input', { type: 'checkbox', checked: t.done, 'aria-label': t.title, onchange: function (ev) {
       var r = PC.setTopicDone(state, chapterId, t.id, ev.target.checked, today);
@@ -609,14 +611,18 @@
       } });
     var actions = [];
     if (t.official) {
+      // "Skip" is a plain text button. It opens a one-line reason box (optional); Enter saves, Escape cancels.
       var form = el('form', { className: 'tskip', hidden: true, onsubmit: function (ev) {
         ev.preventDefault();
-        var reason = ev.target.elements.reason.value.trim();
-        if (!reason) { ev.target.elements.reason.focus(); return; }
-        state.topics = PC.setTopicSkip(state, t.id, true, reason); commit();
-      } }, [el('input', { type: 'text', name: 'reason', maxlength: 200, placeholder: 'Why not needed? (one line)', 'aria-label': 'Reason for ' + t.title }),
-        el('button', { type: 'submit', className: 'small', text: 'Save' }), el('button', { type: 'button', className: 'small', text: 'Cancel', onclick: function () { form.hidden = true; btn.hidden = false; } })]);
-      var btn = el('button', { type: 'button', className: 'small ghost', text: 'Not needed', onclick: function () { form.hidden = false; btn.hidden = true; form.elements.reason.focus(); } });
+        pendingFocus = 'undo-' + t.id;
+        state.topics = PC.setTopicSkip(state, t.id, true, ev.target.elements.reason.value); commit('Skipped: ' + t.title + '. Undo is on its row.');
+      }, onkeydown: function (ev) { if (ev.key === 'Escape') { ev.preventDefault(); close(); } } }, [
+        el('input', { type: 'text', name: 'reason', maxlength: 200, placeholder: 'Why? (optional, one line)', 'aria-label': 'Reason for skipping ' + t.title }),
+        el('button', { type: 'submit', className: 'small', text: 'Skip topic' }), el('button', { type: 'button', className: 'small', text: 'Cancel', onclick: close })]);
+      var btn = el('button', { type: 'button', className: 'skipbtn', text: 'Skip', title: 'Mark this topic as not needed', 'aria-label': 'Mark this topic as not needed: ' + t.title, 'aria-expanded': 'false', 'data-focus': 'skip-' + t.id, onclick: function () {
+        form.hidden = false; btn.hidden = true; btn.setAttribute('aria-expanded', 'true'); form.elements.reason.focus();
+      } });
+      var close = function () { form.hidden = true; btn.hidden = false; btn.setAttribute('aria-expanded', 'false'); btn.focus(); };
       actions = [btn, form];
     } else {
       actions = [el('button', { type: 'button', className: 'small ghost', text: 'Remove', onclick: function () {
@@ -626,20 +632,25 @@
     return el('div', { className: 'trow' + (t.done ? ' done' : '') }, [el('label', { className: 'tcheck' }, [cb, name]), el('span', { className: 'chip ' + t.tag, text: t.priority }), actions]);
   }
 
+  // A skipped topic stays in the list, marked "Skipped", with the reason and an Undo button.
+  function skippedRow(t) {
+    return el('div', { className: 'trow skipped' }, [
+      el('span', { className: 'tcheck' }, [el('span', { className: 'tname', text: (t.key ? t.key + ' ' : '') + t.title })]),
+      el('span', { className: 'chip skippedchip', text: 'Skipped' }),
+      el('span', { className: 'treason muted', text: t.reason || '' }),
+      el('button', { type: 'button', className: 'skipbtn', text: 'Undo', 'aria-label': 'Undo skip: ' + t.title, 'data-focus': 'undo-' + t.id, onclick: function () {
+        pendingFocus = 'skip-' + t.id;
+        state.topics = PC.setTopicSkip(state, t.id, false, ''); commit('Back on your list: ' + t.title + '.');
+      } })]);
+  }
+
   function topicsBlock(r, it, meta, today) {
     var list = PC.topicList(state, r.id), needed = list.filter(function (t) { return !t.skip; }), skipped = list.filter(function (t) { return t.skip; });
     var kids = [];
     if (meta.atomic) { if (needed.length) kids.push(el('p', { className: 'muted', text: 'Your topics for this row:' })); }
     else if (!meta.topicsVerified) kids.push(el('p', { className: 'note' }, [el('b', { text: 'Topics unverified. ' }), 'Add topics from your copy.']));
     else kids.push(el('p', { className: 'muted', text: 'Topics from ' + (bookById[meta.book].title) + ' (' + needed.length + ' needed). Source: ' }, [link('contents', meta.topicsSource), '.']));
-    if (needed.length) kids.push(el('div', { className: 'topics' }, needed.map(function (t) { return topicRow(r.id, t, today); })));
-    if (skipped.length) {
-      kids.push(el('details', { className: 'notneeded' }, [el('summary', { 'data-key': 'tskip-' + r.id, text: 'Topics not needed (' + skipped.length + ')' }),
-        el('ul', { className: 'plain' }, skipped.map(function (t) {
-          return el('li', null, [el('b', { text: (t.key ? t.key + ' ' : '') + t.title + ': ' }), t.reason || 'Not needed.', ' ',
-            el('button', { type: 'button', className: 'small ghost', text: 'Needed again', onclick: function () { state.topics = PC.setTopicSkip(state, t.id, false, ''); commit(); } })]);
-        }))]));
-    }
+    if (needed.length || skipped.length) kids.push(el('div', { className: 'topics' }, needed.map(function (t) { return topicRow(r.id, t, today); }).concat(skipped.map(function (t) { return skippedRow(t); }))));
     kids.push(el('form', { className: 'tadd', onsubmit: function (ev) {
       ev.preventDefault();
       var next = PC.addCustomTopic(state, r.id, ev.target.elements.title.value);
@@ -1274,7 +1285,7 @@
     scopeSel.onchange = function () { st.scope = scopeSel.value; commit('Plan size saved.'); };
     var startH = el('input', { type: 'number', min: 1, max: 80, step: 0.5, value: st.startHours });
     startH.onchange = function () { st.startHours = startH.value === '' ? '' : Math.max(1, Math.min(80, num(startH.value, 1))); commit('Ramp-up start saved.'); };
-    var rosen = select(['unknown', '7', '8'], st.rosenEdition);
+    var rosen = select([{ value: '8', text: '8th (the app\'s data)' }, { value: '7', text: '7th' }, { value: 'unknown', text: 'Not sure' }], st.rosenEdition);
     rosen.onchange = function () { st.rosenEdition = rosen.value; commit('Rosen edition saved.'); };
 
     return [el('h2', { text: 'Settings' }), general, capNote,
@@ -1660,6 +1671,10 @@
     }
     buildNav(route);
     root.scrollTo(0, y);
+    if (pendingFocus) {
+      var want = pendingFocus; pendingFocus = '';
+      Array.prototype.some.call(main.querySelectorAll('[data-focus]'), function (n) { if (n.getAttribute('data-focus') === want) { n.focus({ preventScroll: true }); return true; } return false; });
+    }
   }
 
   root.addEventListener('hashchange', function () { showMsg(''); sheetOpen = false; render(); document.getElementById('main').focus(); });
