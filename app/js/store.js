@@ -5,7 +5,7 @@
  * State is one JSON object under KEY. load() never throws: missing or corrupt
  * data falls back to defaults (and reports it via lastError).
  *
- * State shape (version 2; version 1 files and the artemis1.v1 key migrate on load)
+ * State shape (version 3; version 1 and 2 files and the artemis1.v1 key migrate on load, keeping blocksDone, ticks and progress)
  *   settings: {planStart: iso | '' (auto), capacity: {college: hours per week | '' (not set), holiday, exam},
  *              busyPeriods: [{start, end, label, estimate}],   defaults: empty
  *              examsAsked: iso | '',   date the user said no exams are due before X1
@@ -16,6 +16,8 @@
  *              doneDate, total, pageStart, pageEnd}}   baseline progress and edited totals (books.js ids)
  *   ticks: {key: true}                    manual ticks (exit tests, monthly milestones)
  *   blocksDone: {blockId: iso}            actual end dates (schedule actualEnds)
+ *   blocksAuto: {blockId: iso}            subset of blocksDone set automatically (all essential items done); manual ticks are not listed
+ *   blocksOpen: {blockId: true}           blocks unticked by hand; automatic done never re-marks them
  *   syllabus: {itemId: {status: 'todo'|'doing'|'done', doneDate, mastery}}
  *   planner: {tasks: {iso: [{id, text, done}]}, checks: {'iso|key': true}}
  *   logs: [{id, date, lane, topic, hours, hHours, attempted, solved, fatigue, sleep, notes,
@@ -34,11 +36,11 @@
   var S = A1.schedule;
   var KEY = 'artemis1.v2';
   var LEGACY_KEY = 'artemis1.v1';
-  var VERSION = 2;
+  var VERSION = 3;
   var OLD_DEFAULT_START = '2026-12-21';
   var UNIT_FIELDS = ['pages', 'exercises', 'problems', 'lectures', 'chapters'];
   var ARRAYS = ['logs', 'problems', 'customDeadlines', 'metrics', 'reviews'];
-  var OBJECTS = ['blocksDone', 'syllabus', 'deadlines', 'milestones', 'progress', 'ticks'];
+  var OBJECTS = ['blocksDone', 'blocksAuto', 'blocksOpen', 'syllabus', 'deadlines', 'milestones', 'progress', 'ticks'];
 
   function isObj(v) { return v !== null && typeof v === 'object' && !Array.isArray(v); }
   function num(v, d) { var n = Number(v); return isFinite(n) ? n : d; }
@@ -64,6 +66,8 @@
         sem5EndSems: ''
       },
       blocksDone: {},
+      blocksAuto: {},
+      blocksOpen: {},
       syllabus: {},
       planner: { tasks: {}, checks: {} },
       logs: [],
@@ -81,7 +85,7 @@
   // Coerce any parsed object into a safe state. Throws on wrong top-level shape.
   function normalize(raw) {
     if (!isObj(raw)) throw new Error('File is not a JSON object.');
-    if (raw.version !== VERSION && raw.version !== 1) throw new Error('Unsupported version: ' + raw.version + ' (expected ' + VERSION + ').');
+    if (raw.version !== VERSION && raw.version !== 2 && raw.version !== 1) throw new Error('Unsupported version: ' + raw.version + ' (expected ' + VERSION + ').');
     var st = defaults();
     var rs = isObj(raw.settings) ? raw.settings : {};
     // '' = automatic. Earlier versions stored the hard-coded default 2026-12-21; it was never a user choice, so it becomes automatic.
@@ -118,6 +122,9 @@
       if (isObj(raw[k])) st[k] = raw[k];
     });
     filterValues(st.blocksDone, S.isISO);
+    filterValues(st.blocksAuto, S.isISO);
+    Object.keys(st.blocksAuto).forEach(function (k) { if (!st.blocksDone[k]) delete st.blocksAuto[k]; }); // auto marks only describe entries still in blocksDone
+    filterValues(st.blocksOpen, function (v) { return v === true; });
     filterValues(st.ticks, function (v) { return v === true; });
     st.logs.forEach(function (l) {
       if (typeof l.itemId !== 'string') delete l.itemId;

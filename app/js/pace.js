@@ -139,9 +139,11 @@
     var m = max === undefined ? 5 : max, names = ids.slice(0, m).map(itemLabel);
     return names.join(', ') + (ids.length > m ? ' +' + (ids.length - m) + ' more' : '');
   }
-  // One definition of the risk counts shown in the sidebar, dashboard card and link.
+  // One definition of the risk counts shown in the sidebar, dashboard card and link. It counts the
+  // merged rows (mergeRisks), so the number always equals the rows shown.
   // open = every risk except info notes; high = open risks of high severity; info = notes.
   function riskCounts(list) {
+    list = mergeRisks(list);
     var open = list.filter(function (r) { return r.severity !== 'info'; });
     return { open: open.length, high: open.filter(function (r) { return r.severity === 'high'; }).length, info: list.length - open.length };
   }
@@ -610,8 +612,10 @@
     var out = [], st = state.settings || {};
     var p = project(state, today, {});
     var cur = mondayOf(today);
-    function add(id, severity, title, evidence, margin, fix) {
-      out.push({ id: id, severity: severity, title: title, evidence: evidence, marginDays: margin === undefined ? null : margin, fix: fix });
+    function add(id, severity, title, evidence, margin, fix, extra) {
+      var row = { id: id, severity: severity, title: title, evidence: evidence, marginDays: margin === undefined ? null : margin, fix: fix };
+      if (extra) Object.keys(extra).forEach(function (k) { row[k] = extra[k]; });
+      out.push(row);
     }
     // Deadlines at risk.
     var seen = {};
@@ -628,7 +632,10 @@
           + (drop && drop.dropped.length ? '; or drop ' + drop.dropped.length + ' stretch/optional item(s): ' + itemLabels(drop.dropped) + (drop.fits ? '' : ' (still not enough)') : '.');
       add('deadline-' + key, sev, d.blockId + ' vs ' + d.title,
         d.blockId + ' likely ends ' + d.end.likely + ' (range ' + d.end.optimistic + ' to ' + d.end.pessimistic + '), deadline ' + d.date + (d.margin.likely - d.marginWithTypicalExams <= 0 ? '' : (p.exam.entered ? '; exam weeks not yet entered after ' + p.exam.coveredUntil : '; without exam weeks') + ', typical exam time adds about ' + (d.margin.likely - d.marginWithTypicalExams) + ' days'),
-        d.margin.likely, fix);
+        d.margin.likely, fix, {
+          deadlineId: d.deadlineId, blockId: d.blockId, deadlineTitle: d.title,
+          hoursNeeded: d.margin.likely < 0 ? need : undefined, dropCount: drop ? drop.dropped.length : 0, dropFits: drop ? drop.fits : true
+        });
     });
     // Checkpoint for GATE 2030.
     var cp = gate2030Checkpoint(state, today, { projection: p });
@@ -891,12 +898,198 @@
     return { key: key, text: text, actual: actual, target: target, manual: false, status: frac >= 1 ? 'done' : past ? 'behind' : frac >= 0.7 * scale ? 'on track' : 'behind' };
   }
 
+  /* ---------------- simplified view helpers (pure) ---------------- */
+
+  var LANE_NAME = { M: 'Maths', P: 'Programming' };
+  function laneName(lane) { return LANE_NAME[lane] || String(lane); }
+  // 'M5' -> 'Maths 5', 'P13' -> 'Programming 13', 'M-extra' -> 'Maths extras'. Ids stay M1/P1 internally.
+  function blockName(id) {
+    var m = /^([MP])(\d+)$/.exec(String(id));
+    if (m) return LANE_NAME[m[1]] + ' ' + m[2];
+    var x = /^([MP])-extra$/.exec(String(id));
+    return x ? LANE_NAME[x[1]] + ' extras' : String(id);
+  }
+  var SCOPE_NAME = { all: 'All', core: 'Standard', essential: 'Essential' };
+  function scopeName(scope) { return SCOPE_NAME[scope] || String(scope); }
+  // Days margin as words: 12 -> '12 days to spare', -1 -> '1 day late', 0 -> 'on the day', null -> ''.
+  function marginText(days) {
+    if (days === null || days === undefined || !isFinite(days)) return '';
+    var n = Math.abs(Math.round(days)), u = n === 1 ? 'day' : 'days';
+    return n === 0 ? 'on the day' : days > 0 ? n + ' ' + u + ' to spare' : n + ' ' + u + ' late';
+  }
+
+  // Collapse every row that shares a deadlineId (one per block feeding that deadline) into one row
+  // with the worst severity, the smallest margin and a single fix. Rows without a deadlineId, and
+  // deadlines with a single row, pass through unchanged. Input order of first appearance is kept,
+  // then rows are sorted by severity as risks() does.
+  function mergeRisks(list) {
+    var groups = {}, order = [];
+    list.forEach(function (r) {
+      if (r && r.deadlineId) { (groups[r.deadlineId] = groups[r.deadlineId] || []).push(r); }
+    });
+    var emitted = {};
+    list.forEach(function (r) {
+      if (!r.deadlineId || groups[r.deadlineId].length < 2) { order.push(r); return; }
+      if (emitted[r.deadlineId]) return;
+      emitted[r.deadlineId] = true;
+      var g = groups[r.deadlineId];
+      var worst = g.reduce(function (a, b) { return SEV[b.severity] < SEV[a.severity] ? b : a; });
+      var tight = g.reduce(function (a, b) { return (b.marginDays !== null && (a.marginDays === null || b.marginDays < a.marginDays)) ? b : a; });
+      var neg = g.filter(function (x) { return x.marginDays !== null && x.marginDays < 0; });
+      var fix;
+      if (neg.length) {
+        var needs = neg.map(function (x) { return x.hoursNeeded; }), unreachable = needs.some(function (n) { return n === null || n === undefined; });
+        var drop = Math.max.apply(null, neg.map(function (x) { return x.dropCount || 0; }));
+        var parts = [];
+        parts.push(unreachable ? 'More hours alone cannot close it' : 'Need ' + Math.max.apply(null, needs) + ' h/week');
+        if (drop > 0) parts.push((unreachable ? '; drop ' : ' or drop ') + drop + (drop === 1 ? ' chapter' : ' chapters'));
+        fix = parts.join('') + '.';
+      } else fix = g[0].fix;
+      order.push({
+        id: 'deadline-' + r.deadlineId, severity: worst.severity, title: r.deadlineTitle || r.title,
+        evidence: g.length + ' blocks feed this date. Tightest: ' + blockName(tight.blockId) + ', ' + marginText(tight.marginDays),
+        marginDays: tight.marginDays, fix: fix, deadlineId: r.deadlineId, blockIds: g.map(function (x) { return x.blockId; }), count: g.length
+      });
+    });
+    return order.map(function (r, i) { return { r: r, i: i }; })
+      .sort(function (a, b) { return (SEV[a.r.severity] - SEV[b.r.severity]) || (a.i - b.i); })
+      .map(function (x) { return x.r; });
+  }
+
+  // Essential items of a block inside the current scope are all finished (total known and reached).
+  // Blocks with no essential item in scope, or no items, are never auto-done.
+  function blockAutoDone(state, today, blockId) {
+    var ids = BLOCK_ITEMS[blockId];
+    if (!ids) return false;
+    var items = itemList(state, today, {}), byId = {};
+    items.forEach(function (i) { byId[i.id] = i; });
+    var ess = ids.map(function (id) { return byId[id]; }).filter(function (i) { return i && i.tag === 'essential'; });
+    if (!ess.length) return false;
+    return ess.every(function (i) { return i.total !== null && i.remaining === 0; });
+  }
+
+  // blocksDone stays {blockId: iso} (what the schedule reads). Two small maps record intent:
+  //   blocksAuto {id: iso}  entries of blocksDone that were set automatically (removed again if the items are no longer finished)
+  //   blocksOpen {id: true} blocks the user unticked by hand; auto never marks these done again
+  // Entries in blocksDone that are not in blocksAuto are manual and are never removed here.
+  // Returns {blocksDone, blocksAuto, changed: [ids newly auto-done], reopened: [ids]} without touching state.
+  function syncBlocks(state, today, doneDate) {
+    var done = Object.assign({}, state.blocksDone || {}), auto = Object.assign({}, state.blocksAuto || {}), open = state.blocksOpen || {};
+    var changed = [], reopened = [], date = doneDate && S.isISO(doneDate) ? doneDate : today;
+    var items = itemList(state, today, {}), byId = {};
+    items.forEach(function (i) { byId[i.id] = i; });
+    Object.keys(BLOCK_ITEMS).forEach(function (id) {
+      var ess = BLOCK_ITEMS[id].map(function (x) { return byId[x]; }).filter(function (i) { return i && i.tag === 'essential'; });
+      var auto_ = ess.length > 0 && ess.every(function (i) { return i.total !== null && i.remaining === 0; });
+      if (auto_ && !open[id] && !done[id]) { done[id] = date; auto[id] = date; changed.push(id); }
+      else if (!auto_ && auto[id]) { delete done[id]; delete auto[id]; reopened.push(id); }
+      else if (auto[id] && !done[id]) delete auto[id];
+    });
+    return { blocksDone: done, blocksAuto: auto, changed: changed, reopened: reopened };
+  }
+
+  // Manual tick or untick of a block. Returns new {blocksDone, blocksAuto, blocksOpen}.
+  function setBlockDone(state, blockId, isDone, date) {
+    var done = Object.assign({}, state.blocksDone || {}), auto = Object.assign({}, state.blocksAuto || {}), open = Object.assign({}, state.blocksOpen || {});
+    delete auto[blockId];
+    if (isDone) { done[blockId] = date; delete open[blockId]; } else { delete done[blockId]; open[blockId] = true; }
+    return { blocksDone: done, blocksAuto: auto, blocksOpen: open };
+  }
+
+  function optNum(v) { return v === '' || v === null || v === undefined ? null : Number(v); }
+
+  // One session entry. Targets, chapter progress and block progress all read the log, so adding the
+  // entry updates them; blocks whose essential items are now finished are marked done (see syncBlocks).
+  // Returns {ok: true, state, entry, newlyDone} with a new state object (input untouched) or {ok: false, error}.
+  function logSession(state, input, today) {
+    var e = input || {}, it = e.itemId ? itemById()[e.itemId] : null;
+    if (!S.isISO(e.date)) return { ok: false, error: 'Enter a valid date.' };
+    if (e.itemId && !it) return { ok: false, error: 'Unknown item: ' + e.itemId };
+    var hours = optNum(e.hours);
+    if (hours === null || !isFinite(hours) || hours < 0 || hours > 24) return { ok: false, error: 'Hours must be between 0 and 24.' };
+    var entry = { id: e.id || 'L' + e.date + '-' + ((state.logs || []).length + 1), date: e.date, lane: it ? LANE_OF[it.book] : (e.lane === 'P' ? 'P' : 'M'),
+      topic: String(e.topic || (it ? itemLabel(it.id) : '')).trim().slice(0, 200), hours: hours };
+    var ids = {}; (state.logs || []).forEach(function (l) { ids[l.id] = true; });
+    var n = 1; while (ids[entry.id]) entry.id = 'L' + e.date + '-' + ((state.logs || []).length + (++n));
+    var h = optNum(e.hHours);
+    if (h !== null && (!isFinite(h) || h < 0 || h > hours)) return { ok: false, error: 'H-hours must be between 0 and the total hours.' };
+    entry.hHours = h === null ? 0 : h;
+    var fat = optNum(e.fatigue), sl = optNum(e.sleep);
+    if (fat !== null && (!isFinite(fat) || fat < 1 || fat > 5)) return { ok: false, error: 'Fatigue is 1 to 5.' };
+    if (sl !== null && (!isFinite(sl) || sl < 0 || sl > 24)) return { ok: false, error: 'Sleep is 0 to 24 hours.' };
+    entry.fatigue = fat === null ? 3 : fat;
+    entry.sleep = sl === null ? '' : sl;
+    entry.notes = String(e.notes || '').trim().slice(0, 1000);
+    entry.attempted = 0; entry.solved = 0;
+    if (it) entry.itemId = it.id;
+    var units = ['pages', 'exercises', 'problems', 'lectures', 'chapters'];
+    for (var i = 0; i < units.length; i++) {
+      var v = optNum(e[units[i]]);
+      if (v === null) continue;
+      if (!isFinite(v) || v < 0) return { ok: false, error: 'Enter zero or more for ' + units[i] + '.' };
+      entry[units[i]] = v;
+    }
+    var next = Object.assign({}, state, { logs: (state.logs || []).concat([entry]) });
+    var sync = syncBlocks(next, today || e.date, e.date);
+    next.blocksDone = sync.blocksDone; next.blocksAuto = sync.blocksAuto;
+    return { ok: true, state: next, entry: entry, newlyDone: sync.changed };
+  }
+
+  // Parse a milestone cell like '1100', '>=70%' or '25' into a number; text cells give null.
+  function milestoneNumber(cell) {
+    var m = /^\s*(?:>=\s*)?(\d+(?:\.\d+)?)\s*%?\s*$/.exec(String(cell === undefined || cell === null ? '' : cell));
+    return m ? Number(m[1]) : null;
+  }
+
+  // Min / ambitious / exceptional against the current value. row = a data.milestones entry.
+  // Numeric rows give {numeric: true, levels: [{name, text, target, reached}], reachedName, next, toNext, frac}
+  // where frac (0..1) is current over the exceptional target (the bar's full width). Text rows give numeric: false.
+  function milestoneLevels(row, current) {
+    var names = ['min', 'ambitious', 'exceptional'];
+    var levels = names.map(function (n) { var t = milestoneNumber(row[n]); return { name: n, text: row[n] || '', target: t, reached: false }; });
+    var numeric = levels[0].target !== null && levels.every(function (l) { return l.text === '' || l.target !== null; });
+    var cur = current === null || current === undefined || current === '' ? null : Number(current);
+    if (cur !== null && !isFinite(cur)) cur = null;
+    if (!numeric) return { numeric: false, metric: row.metric, current: cur, levels: levels, reachedName: null, next: null, toNext: null, frac: 0 };
+    levels = levels.filter(function (l) { return l.target !== null; });
+    var reachedName = null, next = null;
+    levels.forEach(function (l) { l.reached = cur !== null && cur >= l.target; if (l.reached) reachedName = l.name; });
+    for (var i = 0; i < levels.length; i++) if (!levels[i].reached) { next = levels[i].name; break; }
+    var top = levels[levels.length - 1].target;
+    var nl = levels.filter(function (l) { return l.name === next; })[0];
+    return {
+      numeric: true, metric: row.metric, current: cur, levels: levels, reachedName: reachedName, next: next,
+      toNext: nl && cur !== null ? round1(nl.target - cur) : (nl ? nl.target : null),
+      frac: cur === null || top <= 0 ? 0 : Math.max(0, Math.min(1, cur / top))
+    };
+  }
+
+  // Current value for the milestone metrics the app can read (docs/06 review fields); others give null (tick by hand).
+  function milestoneCurrent(state, today, metric) {
+    var m = String(metric);
+    function last(kind, n) {
+      return (state.metrics || []).filter(function (x) { return x && x.kind === kind && S.isISO(x.date) && x.date <= today && isFinite(Number(x.value)); })
+        .sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; }).slice(-n).map(function (x) { return Number(x.value); });
+    }
+    if (m === 'Codeforces rating') { var c = last('cf', 10); return c.length ? Math.round(avg(c)) : null; }
+    if (/^Zetamac/.test(m)) {
+      var z = last('zetamac', 10).sort(function (a, b) { return a - b; });
+      return z.length ? (z.length % 2 ? z[(z.length - 1) / 2] : (z[z.length / 2 - 1] + z[z.length / 2]) / 2) : null;
+    }
+    if (m === 'CSES solved') {
+      var t = 0; itemList(state, today, { scope: 'all' }).forEach(function (i) { if (i.book === 'cses') t += i.done; });
+      return Math.round(t);
+    }
+    return null;
+  }
+
   var pace = {
     K: K, RATES: RATES, BLOCK_ITEMS: BLOCK_ITEMS, LANE_OF: LANE_OF, LANE_SHARE: LANE_SHARE,
     mondayOf: mondayOf, addExamWeek: addExamWeek, removeExamWeek: removeExamWeek, examBusy: examBusy, allBusy: allBusy,
     statusFor: statusFor, checkpointDate: checkpointDate, itemList: itemList, rateFor: rateFor, weeklyHoursBand: weeklyHoursBand, weeklyBase: weeklyBase, hoursSetting: hoursSetting, planStartOf: planStartOf,
     project: project, gate2030Checkpoint: gate2030Checkpoint, hoursNeeded: hoursNeeded, dropToFit: dropToFit, fitReport: fitReport,
-    risks: risks, riskCounts: riskCounts, itemLabel: itemLabel, itemLabels: itemLabels, weeklyReport: weeklyReport, monthlyReport: monthlyReport, loadProgression: loadProgression,
+    risks: risks, riskCounts: riskCounts, mergeRisks: mergeRisks, logSession: logSession, syncBlocks: syncBlocks, setBlockDone: setBlockDone, blockAutoDone: blockAutoDone,
+    milestoneLevels: milestoneLevels, milestoneCurrent: milestoneCurrent, milestoneNumber: milestoneNumber, laneName: laneName, blockName: blockName, scopeName: scopeName, marginText: marginText, itemLabel: itemLabel, itemLabels: itemLabels, weeklyReport: weeklyReport, monthlyReport: monthlyReport, loadProgression: loadProgression,
     weeklyTargets: weeklyTargets, monthlyMilestones: monthlyMilestones, monthEnd: monthEnd
   };
 
