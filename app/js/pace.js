@@ -1,0 +1,905 @@
+/*
+ * pace.js - deterministic pace, projection, risk and target engine for the Artemis1 planner.
+ *
+ * Classic script. In the browser it sets window.A1.pace; in Node,
+ * require('./app/js/pace.js') returns the same object. Needs schedule.js,
+ * data.js and books.js (loaded first). No DOM, no Date.now(), no network, no
+ * randomness: every function takes `state` and `today` (ISO) as arguments and
+ * is plain arithmetic. There is no AI or machine learning here: rates are a
+ * weighted mean of a default and your own logged units per hour.
+ *
+ * State (store.js, version 2) fields used
+ *   settings: {planStart ('' = auto), capacity: {college ('' = not set), ...}, busyPeriods, examWeeks, rosenEdition,
+ *              scope: 'essential'|'core'|'all', startHours, sem5EndSems}
+ *   progress: {itemId: {pagesRead, exercisesDone, unitsDone, mastery, total, pageStart, pageEnd, ...}}
+ *   logs: [{date, itemId, hours, hHours, pages, exercises, problems, lectures, fatigue, sleep, ...}]
+ *   blocksDone: {blockId: iso}   ticks: {'key': true}   problems, metrics
+ *   Units done for an item = progress baseline + sum of logged units on or before `today`.
+ *
+ * Exported
+ *   Constants: RATES, BLOCK_ITEMS, LANE_OF, LANE_SHARE, K
+ *   Exam weeks: mondayOf(iso), addExamWeek(list, iso, opts), removeExamWeek(list, start),
+ *     examBusy(settings), allBusy(settings), checkpointDate(settings)
+ *   Items and rates: itemList(state, today, opts), rateFor(state, book, today)
+ *   weeklyBase(settings) -> the user's hours/week (or the reference figure while unset); hoursSetting(settings) -> number|null
+ *   planStartOf(state, today) -> user's plan start, else first logged session, else today
+ *   weeklyHoursBand(state, today) -> {planned, likely, optimistic, pessimistic, weeksLogged, sd, source}
+ *   project(state, today, opts) -> projections (see below)
+ *   gate2030Checkpoint(state, today, opts) -> {tripped, date, ...}
+ *   fitReport(state, today, opts) -> per scope: does the plan fit before a deadline
+ *   risks(state, today) -> [{id, severity, title, evidence, marginDays, fix}]
+ *   weeklyReport(state, mon, today), monthlyReport(state, month, today)
+ *   loadProgression(state, mon, today) -> {hours, factor, held, reasons}
+ *   weeklyTargets(state, mon, today) -> {targets, tests, hours, status, ...}
+ *   monthlyMilestones(state, month, today) -> [{key, text, actual, target, status, manual}]
+ *
+ * project() result
+ *   {today, start, scope, hours, blocks: [{id, lane, hours, done, likely|optimistic|pessimistic:
+ *     {start, end}, items: [{id, end: {optimistic, likely, pessimistic}}]}],
+ *    lanes: {M: {end: {...}}, P: {...}}, deadlines: [{deadlineId, blockId, date, end: {...},
+ *     margin: {...}, marginWithTypicalExams}], exam: {entered, typicalAddedDays}, notices: [string]}
+ *   Block length = remaining effort hours / lane hours per week, never a fixed number of weeks.
+ *   Blocks that have no content items in BLOCK_ITEMS keep their plan hours (weeks x plan
+ *   hours per week x lane share). Item end dates inside a block are interpolated by effort.
+ */
+(function (root) {
+  'use strict';
+
+  var A1 = root.A1 = root.A1 || {};
+  var S, D, B;
+  if (typeof require === 'function' && typeof module !== 'undefined') {
+    S = require('./schedule.js'); D = require('./data.js'); B = require('./books.js');
+  } else { S = A1.schedule; D = A1.data; B = A1.books; }
+
+  // Every number here is an estimate or an assumption, flagged where it is shown.
+  var K = {
+    fullWeightSessions: 6,    // logged sessions for an item's book until the default rate is fully replaced
+    minWeeks: 2,              // completed logged weeks before your own hours replace the plan default
+    recentWeeks: 4,           // completed non-exam weeks used for the weekly-hours band
+    exitHours: 3,             // timed exit test per content block
+    hShare: 0.4,              // assumed H-hours share of weekly hours (docs/05 gives no number)
+    hFull: 0.9,               // >=90% of H-blocks for a load step (docs/05)
+    retentionMin: 0.8, sleepMin: 7, fatigueMax: 3, step: 1.1,
+    examDayShare: 0.186,      // typical exam days per calendar day: (10 + 24 days) x 2 semesters / 365
+    contestsPerMonth: 4       // docs/07: 1-2 contests per college week, lower end
+  };
+  var LANE_SHARE = { M: 0.55, P: 0.45 };   // docs: lane M 10-12 h, lane P 8-10 h of ~22 h
+  var LANE_OF = {
+    rosen: 'M', ross: 'M', strang: 'M', o1801: 'M', o1806: 'M', stat110: 'M', bh: 'M',
+    cph: 'P', cses: 'P', learncpp: 'P', mit6006: 'P', leetcode: 'P', codeforces: 'P'
+  };
+  var BOOK_LABEL = {
+    rosen: 'Rosen', ross: 'Ross', strang: 'Strang', o1801: '18.01SC', o1806: '18.06SC', stat110: 'Stat 110',
+    bh: 'B&H', cph: 'CPH', cses: 'CSES', learncpp: 'learncpp', mit6006: '6.006', leetcode: 'LeetCode', codeforces: 'Codeforces'
+  };
+  // Defaults in the item's unit per hour of study (reading plus working through it), and planned
+  // exercises per unit with minutes each. All flagged estimates. Rosen: your 9 pages in 3 h and
+  // 10 pages in 4 h give 2.5-3 pages/h; chapter page counts are not verified, so 60 pages per chapter is assumed.
+  var RATES = {
+    rosen: { perHour: 2.75, pagesPerUnit: 60, exPerUnit: 25, minPerEx: 8, basis: 'your 9 pages in 3 h and 10 pages in 4 h; 60 pages per chapter assumed' },
+    ross: { perHour: 2.5, exPerUnit: 0.25, minPerEx: 10, basis: 'assumed from your Rosen rate, probability reading is slower per page' },
+    strang: { perHour: 3, exPerUnit: 0.25, minPerEx: 8, basis: 'assumed from your Rosen rate' },
+    o1801: { perHour: 0.15, exPerUnit: 0, minPerEx: 0, basis: 'assumed 6-7 h per OCW part including problem sets' },
+    o1806: { perHour: 0.2, exPerUnit: 0, minPerEx: 0, basis: 'assumed 5 h per OCW session including problems' },
+    stat110: { perHour: 0.4, exPerUnit: 0, minPerEx: 0, basis: 'assumed 2.5 h per lecture with strategic practice' },
+    bh: { perHour: 0.05, exPerUnit: 0, minPerEx: 0, basis: 'assumed 20 h per chapter' },
+    cph: { perHour: 3.5, exPerUnit: 0, minPerEx: 0, basis: 'assumed; dense pages, exercises counted in CSES' },
+    cses: { perHour: 0.8, exPerUnit: 0, minPerEx: 0, basis: 'assumed 75 min per problem for a beginner' },
+    learncpp: { perHour: 1.2, exPerUnit: 0, minPerEx: 0, basis: 'assumed 50 min per lesson with the quiz' },
+    mit6006: { perHour: 0.1, exPerUnit: 0, minPerEx: 0, basis: 'assumed 10 h per problem set' },
+    leetcode: { perHour: 0.7, exPerUnit: 0, minPerEx: 0, basis: 'assumed' },
+    codeforces: { perHour: 0.5, exPerUnit: 0, minPerEx: 0, basis: 'assumed' }
+  };
+  // Which content items feed which block (docs/02 sources). Items not listed run before the
+  // anchored revision block as a tail, essential first.
+  var BLOCK_ITEMS = {
+    M1: ['rosen-logic'],
+    M2: ['o1801-u1', 'o1801-u2'],
+    M3: ['o1801-u3', 'o1801-u4'],
+    M4: ['rosen-structures', 'rosen-induction', 'rosen-counting'],
+    M5: ['ross-1', 'ross-2', 'ross-3', 'ross-4', 'stat110-all', 'bh-all'],
+    M6: ['o1801-u5', 'ross-5', 'ross-6'],
+    M7: ['strang-1', 'strang-2', 'strang-3', 'strang-4', 'o1806-u1'],
+    M8: ['strang-5', 'strang-6', 'strang-7', 'o1806-u2', 'o1806-u3'],
+    M9: ['ross-7', 'ross-8', 'ross-9'],
+    M10: ['rosen-graphs', 'rosen-boolean'],
+    P1: ['learncpp-0', 'learncpp-1', 'learncpp-2', 'learncpp-3', 'learncpp-4', 'learncpp-5', 'learncpp-6', 'learncpp-o', 'learncpp-7', 'learncpp-8', 'cses-intro'],
+    P2: ['cph-1', 'cph-2', 'cph-3', 'cph-4', 'cses-sorting'],
+    P3: ['cph-5', 'cph-6', 'cph-8'],
+    P4: ['cph-7', 'cses-dp'],
+    P5: ['cph-11', 'cph-12', 'cph-13', 'cph-21', 'cph-22', 'cph-24', 'cses-graph', 'cses-math'],
+    P6: ['cph-9', 'cph-10', 'cph-14', 'cph-15', 'cph-16', 'cph-17', 'cph-18', 'cses-range', 'cses-tree', 'mit6006-psets'],
+    P7: ['learncpp-9', 'learncpp-10', 'learncpp-11', 'learncpp-12', 'learncpp-13', 'learncpp-14', 'learncpp-15', 'learncpp-16', 'learncpp-17', 'learncpp-18'],
+    P10: ['leetcode-150', 'codeforces']
+  };
+  var TAG_ORDER = { essential: 0, stretch: 1, optional: 2 };
+  var SCOPES = { essential: ['essential'], core: ['essential', 'stretch'], all: ['essential', 'stretch', 'optional'] };
+
+  function num(v, d) { var n = Number(v); return v !== '' && v !== null && v !== undefined && isFinite(n) ? n : d; }
+  function sum(a) { var t = 0; a.forEach(function (x) { t += x; }); return t; }
+  function round1(x) { return Math.round(x * 10) / 10; }
+  function avg(a) { return a.length ? sum(a) / a.length : null; }
+  function sd(a) {
+    if (a.length < 2) return 0;
+    var m = avg(a);
+    return Math.sqrt(sum(a.map(function (x) { return (x - m) * (x - m); })) / (a.length - 1));
+  }
+  function itemById() {
+    var m = {};
+    B.items.forEach(function (i) { m[i.id] = i; });
+    return m;
+  }
+  // Human-readable name for an item id, e.g. 'Ross Ch 9 Additional Topics in Probability'. Unknown ids come back as-is.
+  function itemLabel(id) {
+    var it = itemById()[id];
+    return it ? BOOK_LABEL[it.book] + ' ' + it.title.replace(/\s*\(.*$/, '') : String(id);
+  }
+  // Up to `max` labels (default 5), then '+N more'.
+  function itemLabels(ids, max) {
+    var m = max === undefined ? 5 : max, names = ids.slice(0, m).map(itemLabel);
+    return names.join(', ') + (ids.length > m ? ' +' + (ids.length - m) + ' more' : '');
+  }
+  // One definition of the risk counts shown in the sidebar, dashboard card and link.
+  // open = every risk except info notes; high = open risks of high severity; info = notes.
+  function riskCounts(list) {
+    var open = list.filter(function (r) { return r.severity !== 'info'; });
+    return { open: open.length, high: open.filter(function (r) { return r.severity === 'high'; }).length, info: list.length - open.length };
+  }
+  var BOOKS = {};
+  B.books.forEach(function (b) { BOOKS[b.id] = b; });
+
+  /* ---------------- exam weeks ---------------- */
+
+  function mondayOf(iso) { return S.weekStart(iso); }
+
+  // Add the Monday-Sunday week holding `iso`. opts: {buffer: bool, label}. Returns a new list.
+  function addExamWeek(list, iso, opts) {
+    if (!S.isISO(iso)) return (list || []).slice();
+    var start = mondayOf(iso), o = opts || {};
+    var out = (list || []).filter(function (w) { return w.start !== start; });
+    out.push({ start: start, buffer: !!o.buffer, label: String(o.label || '') });
+    out.sort(function (a, b) { return a.start < b.start ? -1 : 1; });
+    return out;
+  }
+  function removeExamWeek(list, start) {
+    return (list || []).filter(function (w) { return w.start !== start; });
+  }
+  // Exam weeks as busy periods: Monday to Sunday, plus 7 buffer days when asked.
+  function examBusy(settings) {
+    return ((settings && settings.examWeeks) || []).filter(function (w) { return w && S.isISO(w.start); }).map(function (w) {
+      return { start: w.start, end: S.addDays(w.start, w.buffer ? 13 : 6), label: w.label || 'Exam week' };
+    });
+  }
+  // Busy periods the scheduler uses: your own real periods (estimates are ignored) plus exam weeks.
+  function allBusy(settings) {
+    var own = ((settings && settings.busyPeriods) || []).filter(function (p) { return p && !p.estimate; });
+    return own.concat(examBusy(settings));
+  }
+  // First day of the sem 5 end-semester exams, the day the 1 Sep 2028 checkpoint compares against.
+  // Entered: settings.sem5EndSems, else the first exam week starting on or after 2028-11-01.
+  // Otherwise the reference estimate 2028-11-27, flagged as assumed.
+  function checkpointDate(settings) {
+    var st = settings || {};
+    if (S.isISO(st.sem5EndSems)) return { date: st.sem5EndSems, source: 'entered', assumed: false };
+    var wk = ((st.examWeeks) || []).filter(function (w) { return w.start >= '2028-11-01' && w.start <= '2029-01-15'; })[0];
+    if (wk) return { date: wk.start, source: 'exam week', assumed: false };
+    return { date: '2028-11-27', source: 'assumed reference estimate, enter your exam weeks', assumed: true };
+  }
+
+  /* ---------------- logs, rates, items ---------------- */
+
+  function logUnits(entry, item) {
+    if (!entry || entry.itemId !== item.id) return 0;
+    var r = RATES[item.book];
+    switch (item.unit) {
+      case 'pages': return num(entry.pages, 0);
+      case 'chapters': return num(entry.chapters, 0) + num(entry.pages, 0) / ((r && r.pagesPerUnit) || 50);
+      case 'lectures': return num(entry.lectures, 0);
+      case 'problems': return num(entry.problems, 0);
+      case 'exercises': return num(entry.exercises, 0);
+      default: return 0;
+    }
+  }
+
+  // Effective total: your edit, else the verified total, else an equal share of what the book total
+  // leaves after the known chapters (flagged assumed), else null (excluded from projections).
+  function totalsFor(state) {
+    var prog = state.progress || {}, out = {}, byBook = {};
+    B.items.forEach(function (it) {
+      var p = prog[it.id] || {}, t = null, assumed = false, ps = it.pageStart, pe = it.pageEnd;
+      if (num(p.pageStart, null) !== null && num(p.pageEnd, null) !== null && p.pageEnd >= p.pageStart) {
+        ps = p.pageStart; pe = p.pageEnd; t = pe - ps + 1;
+      } else if (num(p.total, 0) > 0) t = Number(p.total);
+      else if (it.total !== null) t = it.total;
+      out[it.id] = { total: t, assumed: false, pageStart: ps, pageEnd: pe };
+      if (t === null) (byBook[it.book] = byBook[it.book] || []).push(it.id);
+    });
+    Object.keys(byBook).forEach(function (book) {
+      var b = BOOKS[book], ids = byBook[book];
+      if (!b || b.total === null || b.unit !== 'pages') return;
+      var known = 0;
+      B.items.forEach(function (it) { if (it.book === book && out[it.id].total !== null) known += out[it.id].total; });
+      var share = Math.max(0, b.total - known) / ids.length;
+      ids.forEach(function (id) { out[id].total = Math.round(share * 10) / 10; out[id].assumed = true; });
+    });
+    return out;
+  }
+
+  // Blended rate for a book: weight = min(1, sessions / N); default fades into your own logs.
+  function rateFor(state, book, today) {
+    var r = RATES[book] || { perHour: 1, exPerUnit: 0, minPerEx: 0, basis: 'generic' };
+    var def = r.perHour, units = 0, hours = 0, sessions = 0;
+    var its = B.items.filter(function (i) { return i.book === book; });
+    (state.logs || []).forEach(function (l) {
+      if (!l || !S.isISO(l.date) || l.date > today || !(num(l.hours, 0) > 0)) return;
+      var it = its.filter(function (i) { return i.id === l.itemId; })[0];
+      if (!it) return;
+      var u = logUnits(l, it);
+      if (u > 0) { units += u; hours += Number(l.hours); sessions++; }
+    });
+    var logRate = hours > 0 ? units / hours : null;
+    var w = Math.min(1, sessions / K.fullWeightSessions);
+    // Chapters are stored per chapter: convert the pages/hour default.
+    var d = r.pagesPerUnit ? def / r.pagesPerUnit : def;
+    var perHour = logRate === null ? d : w * logRate + (1 - w) * d;
+    return {
+      book: book, perHour: perHour, defaultRate: d, logRate: logRate, sessions: sessions, weight: w,
+      estimate: w < 1, exPerUnit: r.exPerUnit || 0, minPerEx: r.minPerEx || 0, basis: r.basis
+    };
+  }
+
+  // Items in plan order with totals, progress, remaining effort and inclusion by scope.
+  function itemList(state, today, opts) {
+    var o = opts || {}, st = state.settings || {};
+    var scope = SCOPES[o.scope || st.scope] ? (o.scope || st.scope) : 'core';
+    var tags = SCOPES[scope], excl = o.exclude || {};
+    var totals = totalsFor(state), prog = state.progress || {}, rates = {};
+    return B.items.map(function (it) {
+      var tt = totals[it.id], p = prog[it.id] || {};
+      var rate = rates[it.book] || (rates[it.book] = rateFor(state, it.book, today));
+      var base = it.unit === 'pages' ? num(p.pagesRead, 0) : num(p.unitsDone, 0);
+      var logged = 0, exLogged = 0;
+      (state.logs || []).forEach(function (l) {
+        if (l && l.itemId === it.id && S.isISO(l.date) && l.date <= today) { logged += logUnits(l, it); exLogged += num(l.exercises, 0); }
+      });
+      var total = tt.total, done = total === null ? base + logged : Math.min(total, base + logged);
+      var frac = total ? done / total : 0;
+      var exPlanned = total ? total * rate.exPerUnit : 0;
+      var exDone = num(p.exercisesDone, 0) + (it.unit === 'exercises' ? 0 : exLogged);
+      var exRem = Math.max(0, exPlanned - Math.max(exDone, exPlanned * frac));
+      var remaining = total === null ? null : Math.max(0, total - done);
+      var effort = remaining === null ? 0 : remaining / rate.perHour + exRem * rate.minPerEx / 60;
+      return {
+        id: it.id, book: it.book, lane: LANE_OF[it.book], title: it.title, unit: it.unit, tag: it.tag,
+        verified: it.verified, total: total, assumedTotal: tt.assumed, pageStart: tt.pageStart, pageEnd: tt.pageEnd,
+        done: done, remaining: remaining, exPlanned: exPlanned, exRemaining: exRem, perHour: rate.perHour,
+        rateEstimate: rate.estimate, effortHours: effort, mastery: num(p.mastery, null),
+        included: tags.indexOf(it.tag) >= 0 && !excl[it.id] && total !== null, excludedUnknown: total === null
+      };
+    });
+  }
+
+  /* ---------------- weekly hours and bands ---------------- */
+
+  function weekIsExam(settings, mon) {
+    var n = 0, busy = allBusy(settings);
+    for (var i = 0; i < 7; i++) {
+      var d = S.addDays(mon, i);
+      if (busy.some(function (p) { return p.start <= d && d <= p.end; })) n++;
+    }
+    return n >= 4;
+  }
+
+  function weekStats(state, mon) {
+    var end = S.addDays(mon, 6), h = 0, hh = 0, sl = [], fa = [], n = 0;
+    (state.logs || []).forEach(function (l) {
+      if (!l || !S.isISO(l.date) || l.date < mon || l.date > end) return;
+      n++; h += num(l.hours, 0); hh += num(l.hHours, 0);
+      if (num(l.sleep, null) !== null && l.sleep !== '') sl.push(Number(l.sleep));
+      if (num(l.fatigue, null) !== null && l.fatigue !== '') fa.push(Number(l.fatigue));
+    });
+    return { start: mon, hours: h, hHours: hh, sessions: n, sleep: avg(sl), fatigue: avg(fa), sleepN: sl.length, fatigueN: fa.length };
+  }
+
+  function firstLogDate(state) {
+    var d = null;
+    (state.logs || []).forEach(function (l) { if (l && S.isISO(l.date) && (d === null || l.date < d)) d = l.date; });
+    return d;
+  }
+
+  // The user's own "hours I can study per week" (settings.capacity.college), or null while not set.
+  function hoursSetting(st) {
+    var v = st && st.capacity ? st.capacity.college : null;
+    var n = Number(v);
+    return v !== '' && v !== null && v !== undefined && isFinite(n) && n > 0 ? n : null;
+  }
+
+  // Baseline weekly hours for every projection and target: the user's setting; until it is set, the
+  // plan's reference figure (D.planHoursPerWeek), and the app asks for the real number.
+  function weeklyBase(st) {
+    var h = hoursSetting(st);
+    return h === null ? D.planHoursPerWeek : h;
+  }
+
+  // Plan start: the user's date if set, else the first logged session, else today (nothing is graded before it).
+  function planStartOf(state, today) {
+    var st = state.settings || {};
+    if (S.isISO(st.planStart)) return st.planStart;
+    return firstLogDate(state) || today;
+  }
+
+  function weeklyHoursBand(state, today) {
+    var st = state.settings || {};
+    var planned = weeklyBase(st);
+    var first = firstLogDate(state), cur = mondayOf(today), weeks = [];
+    if (first) {
+      var mon = S.addDays(cur, -7), floor = mondayOf(first);
+      for (var guard = 0; mon >= floor && weeks.length < K.recentWeeks && guard < 60; guard++) {
+        if (!weekIsExam(st, mon)) weeks.push(weekStats(state, mon));
+        mon = S.addDays(mon, -7);
+      }
+    }
+    var hs = weeks.map(function (w) { return w.hours; });
+    // Fewer than K.minWeeks completed weeks are too noisy: the plan default is used until then.
+    var usingPlan = hs.length < K.minWeeks;
+    var w = usingPlan ? 0 : Math.min(1, hs.length / K.recentWeeks);
+    var actual = avg(hs);
+    var likely = usingPlan ? planned : w * actual + (1 - w) * planned;
+    var spread = hs.length >= 2 ? Math.max(sd(hs), 0.1 * likely) : 0.2 * planned;
+    return {
+      planned: planned, likely: likely,
+      optimistic: Math.max(likely, Math.min(likely + spread, planned * 1.1)),
+      pessimistic: Math.min(likely, Math.max(likely - spread, likely * 0.5)),
+      weeksLogged: hs.length, usingPlan: usingPlan, sd: spread, weight: w,
+      hoursSet: hoursSetting(st) !== null,
+      source: usingPlan ? (hoursSetting(st) !== null ? 'your ' + planned + ' h/week' : 'reference ' + planned + ' h/week (set your own hours in Settings)') + ' until about ' + K.minWeeks + ' completed weeks are logged (' + hs.length + ' so far)' : 'blend of your ' + planned + ' h/week and your last ' + hs.length + ' week(s): ' + round1(actual) + ' h/week'
+    };
+  }
+
+  /* ---------------- projection ---------------- */
+
+  function blockHours(b, ctx) {
+    var ids = BLOCK_ITEMS[b.id];
+    if (!ids) return b.weeks * D.planHoursPerWeek * LANE_SHARE[b.lane];
+    var h = K.exitHours;
+    ids.forEach(function (id) { var it = ctx.byId[id]; if (it && it.included) h += it.effortHours; });
+    return h;
+  }
+
+  // Lane sequence of {id, hours, notBefore, dependsDeadline, itemIds}: plan blocks, with tail items
+  // (not in any block) inserted before the first anchored block.
+  function laneSequence(ctx, lane) {
+    var seq = [], tail = [], mapped = {};
+    Object.keys(BLOCK_ITEMS).forEach(function (k) { BLOCK_ITEMS[k].forEach(function (id) { mapped[id] = true; }); });
+    ctx.items.forEach(function (it) { if (it.lane === lane && !mapped[it.id] && it.included) tail.push(it); });
+    tail.sort(function (a, b) { return TAG_ORDER[a.tag] - TAG_ORDER[b.tag]; });
+    var tailDone = false;
+    function pushTail() {
+      if (tailDone) return;
+      tailDone = true;
+      if (!tail.length) return;
+      seq.push({ id: lane + '-extra', lane: lane, hours: sum(tail.map(function (i) { return i.effortHours; })), notBefore: null,
+        dependsDeadline: [], itemIds: tail.map(function (i) { return i.id; }), done: false });
+    }
+    D.blocks.filter(function (b) { return b.lane === lane; }).forEach(function (b) {
+      if (b.notBefore) pushTail();
+      var done = !!(ctx.state.blocksDone && ctx.state.blocksDone[b.id]);
+      seq.push({ id: b.id, lane: lane, hours: done ? 0 : blockHours(b, ctx), notBefore: b.notBefore, dependsDeadline: b.dependsDeadline || [],
+        itemIds: (BLOCK_ITEMS[b.id] || []).filter(function (id) { return ctx.byId[id] && ctx.byId[id].included; }), done: done });
+    });
+    pushTail();
+    return seq;
+  }
+
+  function makeCtx(state, today, opts) {
+    var items = itemList(state, today, opts), byId = {};
+    items.forEach(function (i) { byId[i.id] = i; });
+    var st = state.settings || {};
+    return { state: state, today: today, items: items, byId: byId, busy: allBusy(st), start: S.maxISO(planStartOf(state, today), today) };
+  }
+
+  function runScenario(ctx, hours) {
+    var res = { lanes: {}, blocks: {} };
+    ['M', 'P'].forEach(function (lane) {
+      var weekly = Math.max(hours * LANE_SHARE[lane], 0.01);
+      var seq = laneSequence(ctx, lane), live = seq.filter(function (b) { return !b.done; });
+      var pseudo = live.map(function (b) {
+        return { id: b.id, lane: lane, weeks: Math.min(b.hours / weekly, 520), notBefore: b.notBefore, dependsDeadline: b.dependsDeadline };
+      });
+      var sched = S.computeLaneSchedule(pseudo, ctx.start, ctx.busy, {}, {});
+      var byId = {};
+      sched.forEach(function (e) { byId[e.id] = e; });
+      seq.forEach(function (b) {
+        var e = byId[b.id];
+        var done = ctx.state.blocksDone && ctx.state.blocksDone[b.id];
+        res.blocks[b.id] = { seq: b, start: e ? e.projectedStart : done, end: e ? e.projectedEnd : done };
+      });
+      var last = sched.length ? sched[sched.length - 1].projectedEnd : ctx.today;
+      res.lanes[lane] = last;
+    });
+    return res;
+  }
+
+  function interpolate(start, end, frac) {
+    return S.addDays(start, Math.round(S.diffDays(end, start) * frac));
+  }
+
+  function bandOf(x) { return { optimistic: x.optimistic, likely: x.likely, pessimistic: x.pessimistic }; }
+
+  function project(state, today, opts) {
+    var o = opts || {}, st = state.settings || {};
+    var ctx = makeCtx(state, today, o);
+    var band = weeklyHoursBand(state, today);
+    var names = ['optimistic', 'likely', 'pessimistic'];
+    var runs = {};
+    names.forEach(function (n) { runs[n] = runScenario(ctx, o.hours && n === 'likely' ? o.hours : (o.hours ? o.hours * band[n] / band.likely : band[n])); });
+    var noExams = !(st.examWeeks && st.examWeeks.length);
+    var lastExam = (st.examWeeks || []).reduce(function (m, w) { return S.maxISO(m, S.addDays(w.start, w.buffer ? 13 : 6)); }, null);
+    function added(end) {
+      var from = lastExam && lastExam > today ? lastExam : today;
+      return Math.max(0, Math.round(K.examDayShare * S.diffDays(end, from)));
+    }
+    var blocks = [];
+    ['M', 'P'].forEach(function (lane) {
+      laneSequence(ctx, lane).forEach(function (b) {
+        var rec = { id: b.id, lane: lane, hours: round1(b.hours), done: b.done, items: [] };
+        names.forEach(function (n) { rec[n] = { start: runs[n].blocks[b.id].start, end: runs[n].blocks[b.id].end }; });
+        var total = sum(b.itemIds.map(function (id) { return ctx.byId[id].effortHours; })) || 1, cum = 0;
+        b.itemIds.forEach(function (id) {
+          cum += ctx.byId[id].effortHours;
+          var end = {};
+          names.forEach(function (n) { end[n] = b.done ? rec[n].end : interpolate(rec[n].start, rec[n].end, cum / total); });
+          rec.items.push({ id: id, end: end });
+        });
+        blocks.push(rec);
+      });
+    });
+    var lanes = {};
+    ['M', 'P'].forEach(function (l) { lanes[l] = { end: { optimistic: runs.optimistic.lanes[l], likely: runs.likely.lanes[l], pessimistic: runs.pessimistic.lanes[l] } }; });
+    var byBlock = {};
+    blocks.forEach(function (b) { byBlock[b.id] = b; });
+    var deadlines = [];
+    D.blocks.forEach(function (b) {
+      (b.dependsDeadline || []).forEach(function (id) {
+        var d = D.deadlines.filter(function (x) { return x.id === id; })[0], r = byBlock[b.id];
+        if (!d || !S.isISO(d.date) || !r) return;
+        var end = {}, margin = {};
+        names.forEach(function (n) { end[n] = r[n].end; margin[n] = S.diffDays(d.date, r[n].end); });
+        deadlines.push({
+          deadlineId: id, title: d.title, blockId: b.id, date: d.date, end: end, margin: margin,
+          marginWithTypicalExams: margin.likely - added(end.likely)
+        });
+      });
+    });
+    var exam = { entered: !noExams, count: (st.examWeeks || []).length, typicalAddedDays: added(lanes.M.end.likely), coveredUntil: lastExam };
+    return {
+      today: today, start: ctx.start, scope: SCOPES[o.scope || st.scope] ? (o.scope || st.scope) : 'core',
+      hours: band, blocks: blocks, lanes: lanes, deadlines: deadlines, exam: exam, notices: notices(state, ctx, exam), items: ctx.items
+    };
+  }
+
+  function notices(state, ctx, exam) {
+    var out = [], st = state.settings || {};
+    var assumed = ctx.items.filter(function (i) { return i.assumedTotal && i.included; });
+    if (assumed.length) out.push('Page totals assumed (equal share of the book total) for ' + assumed.length + ' item(s): ' + itemLabels(assumed.map(function (i) { return i.id; })) + '. Enter the real pages from your copy.');
+    var unknown = ctx.items.filter(function (i) { return i.excludedUnknown && i.tag !== 'optional'; });
+    if (unknown.length) out.push('No known total, left out of projections: ' + itemLabels(unknown.map(function (i) { return i.id; })) + '. Enter a total to include them.');
+    if (!exam.entered) out.push('No exam weeks entered: dates are optimistic. A typical year adds about ' + Math.round(K.examDayShare * 100) + '% extra calendar days (' + exam.typicalAddedDays + ' days to the end of lane M).');
+    else if (exam.typicalAddedDays > 0) out.push('Exam weeks are entered up to ' + exam.coveredUntil + '. Later exam weeks are still unknown, so a typical allowance of about ' + exam.typicalAddedDays + ' days is added after that to the end of lane M in the "with typical exams" margins.');
+    if (st.rosenEdition !== '7' && st.rosenEdition !== '8') out.push('Rosen edition not set. Chapter titles are verified for the 7th edition only; 60 pages per chapter is assumed.');
+    if (st.rosenEdition === '8') out.push('Rosen 8th edition: chapter grouping follows the 7th edition and is unverified for the 8th.');
+    var def = ctx.items.filter(function (i) { return i.included && i.rateEstimate && i.remaining > 0; }).map(function (i) { return i.book; });
+    if (def.length) out.push('Rates are estimates until you log units (pages, problems) with your hours for: ' + uniq(def).join(', ') + '.');
+    return out;
+  }
+  function uniq(a) { return a.filter(function (x, i) { return a.indexOf(x) === i; }); }
+
+  function gate2030Checkpoint(state, today, opts) {
+    var p = (opts && opts.projection) || project(state, today, opts);
+    var cp = checkpointDate(state.settings);
+    var rec = {};
+    p.blocks.forEach(function (b) { rec[b.id] = b; });
+    var out = { date: cp.date, source: cp.source, assumed: cp.assumed, review: '2028-09-01', tripped: false, trippedPessimistic: false, reasons: [], marginDays: null };
+    ['M15', 'P12'].forEach(function (id) {
+      var b = rec[id];
+      if (!b) return;
+      var m = S.diffDays(cp.date, b.likely.end), mp = S.diffDays(cp.date, b.pessimistic.end);
+      if (out.marginDays === null || m < out.marginDays) out.marginDays = m;
+      if (m <= 0) { out.tripped = true; out.reasons.push(id + ' ends ' + b.likely.end + ', on or after ' + cp.date); }
+      if (mp <= 0) out.trippedPessimistic = true;
+    });
+    p.deadlines.forEach(function (d) {
+      if (d.deadlineId !== 'GATE29') return;
+      if (d.margin.likely < 0) { out.tripped = true; out.reasons.push(d.blockId + ' ends ' + d.end.likely + ', ' + (-d.margin.likely) + ' days after GATE 2029'); }
+      if (d.margin.pessimistic < 0) out.trippedPessimistic = true;
+    });
+    return out;
+  }
+
+  // Needed weekly hours so every GATE29 block likely finishes with margin >= 0; null if 80 h is not enough.
+  function hoursNeeded(state, today, deadlineId, opts) {
+    var lo = 1, hi = 80;
+    function ok(h) {
+      var p = project(state, today, { scope: opts && opts.scope, exclude: opts && opts.exclude, hours: h });
+      return p.deadlines.filter(function (d) { return d.deadlineId === deadlineId; }).every(function (d) { return d.margin.likely >= 0; });
+    }
+    if (!ok(hi)) return null;
+    while (hi - lo > 0.5) { var mid = (lo + hi) / 2; if (ok(mid)) hi = mid; else lo = mid; }
+    return Math.ceil(hi * 2) / 2;
+  }
+
+  // Items to drop (optional first, then stretch, latest first) until a deadline fits at the given hours.
+  function dropToFit(state, today, deadlineId, opts) {
+    var o = opts || {}, exclude = {}, dropped = [];
+    var base = { scope: o.scope || 'all', hours: o.hours };
+    function margin() {
+      var p = project(state, today, { scope: base.scope, exclude: exclude, hours: base.hours });
+      return Math.min.apply(null, p.deadlines.filter(function (d) { return d.deadlineId === deadlineId; }).map(function (d) { return d.margin.likely; }));
+    }
+    var cands = itemList(state, today, { scope: base.scope }).filter(function (i) { return i.included && i.tag !== 'essential' && i.remaining > 0; });
+    cands.sort(function (a, b) { return TAG_ORDER[b.tag] - TAG_ORDER[a.tag]; });
+    for (var i = 0; i < cands.length && margin() < 0; i++) { exclude[cands[i].id] = true; dropped.push(cands[i].id); }
+    return { dropped: dropped, fits: margin() >= 0, margin: margin() };
+  }
+
+  // GATE 2029 fit per scope (essential, core, all) at given weekly hours.
+  function fitReport(state, today, opts) {
+    var o = opts || {}, out = [];
+    ['all', 'core', 'essential'].forEach(function (scope) {
+      var p = project(state, today, { scope: scope, hours: o.hours });
+      var g = p.deadlines.filter(function (d) { return d.deadlineId === 'GATE29'; });
+      var worst = Math.min.apply(null, g.map(function (d) { return d.margin.likely; }));
+      var worstOpt = Math.min.apply(null, g.map(function (d) { return d.margin.optimistic; }));
+      var worstPes = Math.min.apply(null, g.map(function (d) { return d.margin.pessimistic; }));
+      var cp = gate2030Checkpoint(state, today, { projection: p });
+      var m15 = p.blocks.filter(function (b) { return b.id === 'M15' || b.id === 'P12'; });
+      out.push({
+        scope: scope, fits: worst >= 0, marginDays: worst, optimistic: worstOpt, pessimistic: worstPes,
+        checkpointMargin: cp.marginDays, checkpointTripped: cp.tripped,
+        contentEnds: m15.map(function (b) { return b.id + ' ' + b.likely.end; }),
+        laneEnds: p.lanes
+      });
+    });
+    return out;
+  }
+
+  /* ---------------- reports ---------------- */
+
+  function unitsInRange(state, from, to, today) {
+    var by = {}, items = itemById();
+    (state.logs || []).forEach(function (l) {
+      if (!l || !S.isISO(l.date) || l.date < from || l.date > to || l.date > today || !items[l.itemId]) return;
+      var it = items[l.itemId];
+      by[it.id] = (by[it.id] || 0) + logUnits(l, it);
+    });
+    return by;
+  }
+
+  function weeklyReport(state, mon, today) {
+    var w = weekStats(state, mon), tg = weeklyTargets(state, mon, today);
+    var units = unitsInRange(state, mon, S.addDays(mon, 6), today);
+    return {
+      week: mon, hours: round1(w.hours), hHours: round1(w.hHours), sessions: w.sessions, sleep: w.sleep, fatigue: w.fatigue,
+      units: units, targetHours: tg.hours, hoursPct: tg.hours > 0 ? Math.round(100 * w.hours / tg.hours) : null, status: tg.status, exam: tg.exam
+    };
+  }
+
+  function monthWeeks(month) {
+    var first = month + '-01', weeks = [], mon = mondayOf(first);
+    for (var i = 0; i < 6; i++) {
+      var m = S.addDays(mon, 7 * i);
+      if (m.slice(0, 7) > month) break;
+      if (S.addDays(m, 6).slice(0, 7) >= month) weeks.push(m);
+    }
+    return weeks;
+  }
+
+  function monthlyReport(state, month, today) {
+    var weeks = monthWeeks(month).map(function (m) { return weeklyReport(state, m, today); });
+    return {
+      month: month, weeks: weeks, hours: round1(sum(weeks.map(function (w) { return w.hours; }))), hHours: round1(sum(weeks.map(function (w) { return w.hHours; }))),
+      targetHours: round1(sum(weeks.map(function (w) { return w.targetHours; }))), milestones: monthlyMilestones(state, month, today)
+    };
+  }
+
+  /* ---------------- risks ---------------- */
+
+  var SEV = { high: 0, medium: 1, low: 2, info: 3 };
+
+  function risks(state, today) {
+    var out = [], st = state.settings || {};
+    var p = project(state, today, {});
+    var cur = mondayOf(today);
+    function add(id, severity, title, evidence, margin, fix) {
+      out.push({ id: id, severity: severity, title: title, evidence: evidence, marginDays: margin === undefined ? null : margin, fix: fix });
+    }
+    // Deadlines at risk.
+    var seen = {};
+    p.deadlines.forEach(function (d) {
+      if (d.date < today || d.margin.pessimistic >= 0 && d.marginWithTypicalExams >= 0) return;
+      var key = d.deadlineId + ':' + d.blockId;
+      if (seen[key]) return;
+      seen[key] = true;
+      var sev = d.margin.likely < 0 ? 'high' : 'medium';
+      var need = d.margin.likely < 0 ? hoursNeeded(state, today, d.deadlineId, {}) : null;
+      var drop = d.margin.likely < 0 ? dropToFit(state, today, d.deadlineId, { scope: 'core' }) : null;
+      var fix = d.margin.likely >= 0 ? 'Margin is thin: keep at least ' + round1(p.hours.likely) + ' h/week and log every session so the estimate tightens.'
+        : (need !== null ? 'About ' + need + ' h/week (now ' + round1(p.hours.likely) + ') would close it' : 'More hours alone cannot close it')
+          + (drop && drop.dropped.length ? '; or drop ' + drop.dropped.length + ' stretch/optional item(s): ' + itemLabels(drop.dropped) + (drop.fits ? '' : ' (still not enough)') : '.');
+      add('deadline-' + key, sev, d.blockId + ' vs ' + d.title,
+        d.blockId + ' likely ends ' + d.end.likely + ' (range ' + d.end.optimistic + ' to ' + d.end.pessimistic + '), deadline ' + d.date + (d.margin.likely - d.marginWithTypicalExams <= 0 ? '' : (p.exam.entered ? '; exam weeks not yet entered after ' + p.exam.coveredUntil : '; without exam weeks') + ', typical exam time adds about ' + (d.margin.likely - d.marginWithTypicalExams) + ' days'),
+        d.margin.likely, fix);
+    });
+    // Checkpoint for GATE 2030.
+    var cp = gate2030Checkpoint(state, today, { projection: p });
+    if (cp.tripped || cp.trippedPessimistic || (cp.marginDays !== null && cp.marginDays < 14)) {
+      add('gate2030-checkpoint', cp.tripped ? 'high' : 'medium', 'GATE 2030 checkpoint (docs/06)',
+        (cp.reasons.length ? cp.reasons.join('; ') : 'M15 or P12 within ' + cp.marginDays + ' days of the checkpoint') + '. Checkpoint date ' + cp.date + ' (' + cp.source + '), reviewed ' + cp.review,
+        cp.marginDays, cp.tripped ? 'Rule: make GATE 2030 the main attempt and sit GATE 2029 as practice, or close the gap with more hours or fewer stretch items.' : 'Watch it at the ' + cp.review + ' review.');
+    }
+    // Overdue blocks against the fixed plan calendar (not the pace projection above).
+    var sched = S.computeSchedule(D.blocks, planStartOf(state, today), allBusy(st), state.blocksDone || {}, { today: today });
+    sched.filter(function (e) { return e.lateDays > 0 && !(state.blocksDone || {})[e.id]; }).forEach(function (e) {
+      add('overdue-' + e.id, 'low', 'Block ' + e.id + ' is past its plan-calendar date', 'Fixed plan calendar (not your pace): ' + e.id + ' planned end ' + e.plannedEnd + ' passed ' + e.lateDays + ' day(s) ago and it is not ticked done',
+        -e.lateDays, 'Tick it done if finished, or log the sessions so the projection reflects your real pace.');
+    });
+    // No log recently.
+    var last = null;
+    (state.logs || []).forEach(function (l) { if (l && S.isISO(l.date) && l.date <= today && (last === null || l.date > last)) last = l.date; });
+    if (last === null && today >= planStartOf(state, today)) {
+      add('no-log', 'low', 'No study sessions logged yet', 'Rates and projections use the default estimates only', undefined, 'Log each session with pages, problems or lectures done and the hours spent.');
+    } else if (last !== null) {
+      var gap = S.diffDays(today, last);
+      if (gap >= 3) add('no-log-days', gap >= 14 ? 'high' : gap >= 7 ? 'medium' : 'low', 'No log for ' + gap + ' days', 'Last entry ' + last, undefined, 'Log what you did, even a short session. Missing days are read as no study.');
+    }
+    // Pace falling: last 2 vs previous 2 completed non-exam weeks.
+    var wk = [], m = S.addDays(cur, -7);
+    for (var g = 0; g < 12 && wk.length < 4; g++) { if (!weekIsExam(st, m)) wk.push(weekStats(state, m)); m = S.addDays(m, -7); }
+    if (wk.length === 4) {
+      var recent = (wk[0].hours + wk[1].hours) / 2, prior = (wk[2].hours + wk[3].hours) / 2;
+      if (prior > 0 && recent < 0.75 * prior) {
+        add('pace-falling', recent < 0.5 * prior ? 'high' : 'medium', 'Weekly hours falling', 'Last 2 weeks ' + round1(recent) + ' h/week, the 2 before ' + round1(prior) + ' h/week',
+          undefined, 'Check the cause below before adding hours.');
+      }
+    }
+    // Sleep, fatigue and H-hours trends, with cause analysis.
+    var nowW = [weekStats(state, S.addDays(cur, -7)), weekStats(state, S.addDays(cur, -14))];
+    var sl = nowW.filter(function (w) { return w.sleep !== null; }), fa = nowW.filter(function (w) { return w.fatigue !== null; });
+    var sleepAvg = sl.length ? avg(sl.map(function (w) { return w.sleep; })) : null, fatAvg = fa.length ? avg(fa.map(function (w) { return w.fatigue; })) : null;
+    var hrs = avg(nowW.map(function (w) { return w.hours; }));
+    if ((sleepAvg !== null && sleepAvg < K.sleepMin) || (fatAvg !== null && fatAvg > K.fatigueMax)) {
+      var cause, fix2;
+      if (hrs > 1.1 * p.hours.planned) { cause = 'hours (' + round1(hrs) + ' h/week) are above plan (' + p.hours.planned + ' h)'; fix2 = 'Volume is the likely cause: hold hours at plan or take a deload week (about 60%).'; }
+      else if (sleepAvg !== null && sleepAvg < K.sleepMin) { cause = 'sleep is low (' + round1(sleepAvg) + ' h) while hours are at or below plan'; fix2 = 'Volume is not the cause. Fix sleep first (earlier stop time); cutting study hours would not address it.'; }
+      else { cause = 'fatigue is high with hours at or below plan'; fix2 = 'Volume is not the cause. Look at non-study load (college, travel, illness); keep study sessions short and hard-first.'; }
+      add('wellness', fatAvg !== null && fatAvg >= 4.5 ? 'high' : 'medium', 'Sleep or fatigue off target',
+        'Last 2 weeks: sleep ' + (sleepAvg === null ? 'n/a' : round1(sleepAvg) + ' h') + ', fatigue ' + (fatAvg === null ? 'n/a' : round1(fatAvg) + '/5') + '; ' + cause, undefined, fix2);
+    }
+    var hNow = nowW[0].hHours, hPrev = nowW[1].hHours;
+    if (hPrev > 0 && hNow < 0.6 * hPrev) add('h-hours-falling', 'low', 'H-hours dropping', 'Last week ' + round1(hNow) + ' h, week before ' + round1(hPrev) + ' h', undefined, 'Put hard problems first in each session; easy review is not H-hours.');
+    // Retests due and low mastery.
+    var due = S.dueOn(state.problems || [], today);
+    if (due.length) {
+      var worstLate = Math.max.apply(null, due.map(function (x) { return x.daysOverdue; }));
+      add('retests-due', due.length > 5 || worstLate > 7 ? 'medium' : 'low', due.length + ' retest(s) due', 'Oldest ' + worstLate + ' day(s) overdue', -worstLate, 'Re-solve them unaided (+3 and +14 day rule) before new material.');
+    }
+    var lowM = Object.keys(state.progress || {}).filter(function (k) { var v = num((state.progress[k] || {}).mastery, null); return v !== null && v < D.masteryThresholds.revise; });
+    if (lowM.length) add('low-mastery', 'low', lowM.length + ' item(s) below ' + D.masteryThresholds.revise + '/12 mastery', itemLabels(lowM), undefined, 'Stay on them (max +3 weeks, docs/06) and retest.');
+    // Recurring mistake tags.
+    S.topTags(state.problems || [], today, 28, 2).forEach(function (t) {
+      if (t.count >= 3) add('tag-' + t.tag, 'low', 'Recurring mistake: ' + t.tag, t.count + ' problems tagged ' + t.tag + ' in 28 days', undefined, 'Write a one-line check against it before each submit; re-solve the tagged problems.');
+    });
+    // Missing set-up.
+    if (!(st.examWeeks && st.examWeeks.length)) add('no-exam-weeks', 'low', 'No exam weeks entered', 'All projections ignore exam time; a typical year adds about ' + Math.round(K.examDayShare * 100) + '% extra days', undefined, 'Use "Add exam week" for each exam week; the plan shifts at once.');
+    var unk = p.items.filter(function (i) { return i.excludedUnknown && i.tag !== 'optional'; });
+    if (unk.length) add('unknown-totals', 'info', unk.length + ' item(s) without a known total', itemLabels(unk.map(function (i) { return i.id; })), undefined, 'Enter the total (open-ended practice stays out of projections).');
+    var ass = p.items.filter(function (i) { return i.assumedTotal && i.included; });
+    if (ass.length) add('assumed-pages', 'info', ass.length + ' chapter page total(s) are assumed', 'Ross and Strang chapter pages are unverified: equal share of the book total used', undefined, 'Enter chapter pages from your copy (item edit).');
+    out.sort(function (a, b) { return SEV[a.severity] - SEV[b.severity]; });
+    return out;
+  }
+
+  /* ---------------- load progression and targets ---------------- */
+
+  function retentionOfWeek(state, mon) {
+    var due = 0, done = 0, end = S.addDays(mon, 6);
+    (state.problems || []).forEach(function (p) {
+      if (!p || !S.isISO(p.date)) return;
+      S.resolveDates(p.date, p.result).forEach(function (d, i) {
+        if (d >= mon && d <= end) { due++; if (p.resolveDone && p.resolveDone[i]) done++; }
+      });
+    });
+    return due ? done / due : null;
+  }
+
+  function weekPass(state, w, target) {
+    var reasons = [];
+    if (!(w.hHours >= K.hFull * K.hShare * target)) reasons.push('H-hours ' + round1(w.hHours) + ' h below ' + round1(K.hFull * K.hShare * target) + ' h');
+    var r = retentionOfWeek(state, w.start);
+    if (r !== null && r < K.retentionMin) reasons.push('retention ' + Math.round(r * 100) + '% below 80%');
+    if (w.sleep !== null && w.sleep < K.sleepMin) reasons.push('sleep ' + round1(w.sleep) + ' h below 7');
+    if (w.fatigue !== null && w.fatigue > K.fatigueMax) reasons.push('fatigue ' + round1(w.fatigue) + ' above 3');
+    return reasons;
+  }
+
+  // Weekly hour target for the week starting `mon`. It is the user's weekly hours (one source of truth,
+  // weeklyBase). Only if the user sets an optional lower "ramp-up start" (settings.startHours) does it
+  // start there and rise 10% after 2 consecutive passing non-exam weeks, up to their weekly hours.
+  // Exam weeks: 0 and neither count nor break the streak.
+  function loadProgression(state, mon, today) {
+    var st = state.settings || {}, cap = weeklyBase(st);
+    var first = firstLogDate(state);
+    if (first && mondayOf(first) >= mon) first = null; // this week's own log must not move this week's goal
+    var base = num(st.startHours, 0) > 0 ? Math.min(Number(st.startHours), cap) : cap;
+    var begin = first ? mondayOf(first) : mon;
+    var startMon = mondayOf(planStartOf(state, today));
+    if (begin < startMon) begin = startMon;
+    var target = base, streak = 0, held = false, failed = false, reasons = [];
+    for (var w = begin; w < mon; w = S.addDays(w, 7)) {
+      if (weekIsExam(st, w)) continue;
+      var ws = weekStats(state, w), why = weekPass(state, ws, target);
+      if (w >= S.addDays(mondayOf(today), 0)) break;
+      if (!why.length) { streak++; reasons = []; } else { streak = 0; reasons = why; failed = true; }
+      if (streak >= 2) { target = Math.min(cap, target * K.step); streak = 0; reasons = []; failed = false; }
+    }
+    held = target < cap && failed;
+    return { hours: round1(target), base: round1(base), cap: cap, ramp: base < cap, factor: round1(target / base * 100) / 100, held: held, streak: streak, reasons: reasons };
+  }
+
+  // `early` (first days of the week in progress): falling short is "in progress", not "behind".
+  function statusFor(frac, elapsed, past, early) {
+    if (frac >= 1) return 'done';
+    if (past) return 'behind';
+    if (!(elapsed > 0)) return 'open';
+    if (frac >= elapsed * 1.15) return 'ahead';
+    if (frac >= elapsed * 0.7) return 'on track';
+    return early ? 'in progress' : 'behind';
+  }
+
+  function weeklyTargets(state, mon, today) {
+    var st = state.settings || {}, end = S.addDays(mon, 6);
+    var exam = weekIsExam(st, mon);
+    var prog = loadProgression(state, mon, today);
+    var start = planStartOf(state, today);
+    // Weeks that end before the plan starts are never graded and carry no target.
+    if (end < start) {
+      return { week: mon, exam: false, beforeStart: true, hours: 0, laneHours: { M: 0, P: 0 }, load: prog, targets: [], tests: [], status: 'before plan start' };
+    }
+    // The week the plan starts in may be partial (start mid-week): target and pro-rata run from the start day.
+    var from = mon > start ? mon : start, span = S.diffDays(end, from) + 1;
+    var hours = exam ? 0 : round1(prog.hours * span / 7);
+    var beforeWeek = S.addDays(mon, -1);
+    // Remaining effort at the start of the week, so the target stays fixed while you work.
+    var ctx = makeCtx(state, beforeWeek, {});
+    var targets = [], units = unitsInRange(state, mon, end, today);
+    var daysIn = Math.max(0, Math.min(span, S.diffDays(today, from) + 1)), elapsed = daysIn / span, past = today > end;
+    var early = daysIn < 3, notStarted = !past && !(state.logs || []).length;
+    function grade(frac) { return notStarted && frac < 1 && elapsed > 0 ? 'not started' : statusFor(frac, elapsed, past, early); }
+    ['M', 'P'].forEach(function (lane) {
+      var left = hours * LANE_SHARE[lane];
+      laneSequence(ctx, lane).forEach(function (blk) {
+        blk.itemIds.forEach(function (id) {
+          var it = ctx.byId[id];
+          if (left < 0.25 || !it || it.remaining === null || it.remaining <= 0 || blk.done) return;
+          var rate = rateFor(state, it.book, beforeWeek);
+          var perUnit = 1 / rate.perHour + (it.total ? it.exPlanned / it.total : 0) * rate.minPerEx / 60;
+          var n = Math.min(it.remaining, left / perUnit);
+          if (n <= 0) return;
+          left -= n * perUnit;
+          var pagesNote = '', amount, label;
+          if (it.unit === 'chapters') {
+            var ppu = (RATES[it.book] && RATES[it.book].pagesPerUnit) || 50;
+            amount = Math.max(1, Math.round(n * ppu)); label = 'about ' + amount + ' pages (assumed ' + ppu + ' pages per chapter)';
+          } else if (it.unit === 'pages') {
+            amount = Math.max(1, Math.floor(n));
+            var a = (it.pageStart !== null ? it.pageStart : 1) + Math.floor(it.done);
+            label = 'pp. ' + a + '-' + (a + amount - 1) + (it.pageStart === null ? ' of the chapter (chapter-relative)' : '');
+          } else {
+            amount = Math.max(1, Math.floor(n)); label = amount + ' ' + it.unit.replace(/s$/, amount === 1 ? '' : 's');
+            if (amount !== 1 || it.unit === 'lectures') label = amount + ' ' + it.unit;
+          }
+          var ex = it.total ? Math.round(n * it.exPlanned / it.total) : 0;
+          var logged = units[id] || 0;
+          var goalUnits = it.unit === 'chapters' ? amount / ((RATES[it.book] && RATES[it.book].pagesPerUnit) || 50) : amount;
+          var frac = goalUnits > 0 ? logged / goalUnits : 0;
+          targets.push({
+            key: mon + '|' + id, itemId: id, lane: lane, unit: it.unit, units: goalUnits, amount: amount, exercises: ex,
+            text: BOOK_LABEL[it.book] + ' ' + it.title.replace(/\s*\(.*$/, '') + ': ' + label + (ex ? ' and ' + ex + ' exercises' : ''),
+            done: round1(logged), status: grade(frac), estimate: it.rateEstimate
+          });
+        });
+      });
+    });
+    // Manual tests: exit tests of blocks projected to end this week.
+    var tests = [];
+    var proj = project(state, beforeWeek, {});
+    proj.blocks.forEach(function (b) {
+      if (!b.done && b.likely.end >= mon && b.likely.end <= end && BLOCK_ITEMS[b.id]) {
+        var key = mon + '|test:' + b.id, blk = D.blocks.filter(function (x) { return x.id === b.id; })[0];
+        tests.push({ key: key, blockId: b.id, text: 'Exit test ' + b.id + ': ' + (blk ? blk.exitTest : ''), done: !!(state.ticks && state.ticks[key]), manual: true });
+      }
+    });
+    var open = targets.length ? targets : [];
+    var pct = open.length ? avg(open.map(function (t) { return Math.min(1, t.done / t.units); })) : null;
+    var status = exam ? 'exam week' : !open.length ? 'no targets' : past ? (pct >= 1 ? 'done' : 'behind') : grade(pct);
+    var hoursPct = hours > 0 ? weekStats(state, mon).hours / hours : null;
+    if (!past && !exam && open.length && hoursPct !== null) status = statusFor(Math.max(pct, 0), elapsed, false) === 'done' ? 'done' : status;
+    return { week: mon, exam: exam, hours: hours, laneHours: { M: round1(hours * LANE_SHARE.M), P: round1(hours * LANE_SHARE.P) }, load: prog, targets: targets, tests: tests, status: status };
+  }
+
+  /* ---------------- monthly milestones ---------------- */
+
+  function monthEnd(month) {
+    var y = +month.slice(0, 4), m = +month.slice(5, 7);
+    return S.addDays(S.toISO(Math.round(Date.UTC(y, m, 1) / 86400000)), -1);
+  }
+
+  // Interpolate a cumulative target between plan start (0) and the milestone-table minima (docs/06).
+  function cumulativeTarget(metric, date, planStart) {
+    var pts = [{ d: planStart, v: 0 }];
+    var stops = { 'End Y1 (Aug 2027)': '2027-08-31', 'End Y2 (Aug 2028)': '2028-08-31', 'End Y3 (Aug 2029)': '2029-08-31' };
+    D.milestones.forEach(function (m) {
+      if (m.metric !== metric) return;
+      var key = Object.keys(stops).filter(function (k) { return m.period.indexOf(k.slice(0, 6)) === 0; })[0];
+      var v = parseInt(m.min, 10);
+      if (key && isFinite(v)) pts.push({ d: stops[key], v: v });
+    });
+    pts.sort(function (a, b) { return a.d < b.d ? -1 : 1; });
+    for (var i = 1; i < pts.length; i++) {
+      if (date <= pts[i].d) {
+        var span = S.diffDays(pts[i].d, pts[i - 1].d) || 1;
+        return Math.round(pts[i - 1].v + (pts[i].v - pts[i - 1].v) * Math.max(0, S.diffDays(date, pts[i - 1].d)) / span);
+      }
+    }
+    return pts[pts.length - 1].v;
+  }
+
+  function monthlyMilestones(state, month, today) {
+    var out = [], from = month + '-01', to = monthEnd(month);
+    var st = state.settings || {}, planStart = planStartOf(state, today);
+    if (to < planStart) return out; // months that end before the plan starts are not graded
+    var asOf = to < today ? to : today;
+    var mfrom = planStart > from ? planStart : from;
+    var elapsedFrac = today >= mfrom && today <= to ? (S.diffDays(today, mfrom) + 1) / (S.diffDays(to, mfrom) + 1) : 1;
+    var p = project(state, today, {});
+    p.blocks.forEach(function (b) {
+      if (!BLOCK_ITEMS[b.id] || b.done) return;
+      if (b.likely.end >= from && b.likely.end <= to) {
+        var key = month + '|exit:' + b.id, blk = D.blocks.filter(function (x) { return x.id === b.id; })[0];
+        out.push({ key: key, text: 'Finish ' + b.id + ' and pass its exit test: ' + blk.exitTest, actual: !!(state.ticks && state.ticks[key]), target: true, status: state.ticks && state.ticks[key] ? 'done' : (to < today ? 'behind' : 'open'), manual: true });
+      }
+    });
+    var cses = B.items.filter(function (i) { return i.book === 'cses'; });
+    var solved = 0, items = itemList(state, asOf, { scope: 'all' });
+    items.forEach(function (i) { if (i.book === 'cses') solved += i.done; });
+    cses.length && out.push(trackStatus(month + '|cses', 'CSES problems solved by end of month', Math.round(solved), cumulativeTarget('CSES solved', to, planStart), to < today, from > today, elapsedFrac));
+    var contests = (state.metrics || []).filter(function (m) { return m && m.kind === 'cf' && S.isISO(m.date) && m.date >= from && m.date <= to && m.date <= today; }).length;
+    out.push(trackStatus(month + '|contests', 'Contests this month (lower end of docs/07)', contests, K.contestsPerMonth, to < today, from > today, elapsedFrac));
+    var scored = items.filter(function (i) { return i.mastery !== null; });
+    var ok = scored.filter(function (i) { return i.mastery >= 9; }).length;
+    if (scored.length) out.push(trackStatus(month + '|mastery', 'Items with mastery >= 9/12 (of ' + scored.length + ' scored)', ok, scored.length, to < today, from > today));
+    // Nothing logged yet: nothing can be behind.
+    if (!(state.logs || []).length && planStart >= from) out.forEach(function (m) { if (m.status === 'behind' && to >= today) m.status = 'not started'; });
+    return out;
+  }
+
+  function trackStatus(key, text, actual, target, past, opts_future, elapsed) {
+    var frac = target > 0 ? actual / target : 1;
+    var scale = elapsed > 0 && elapsed < 1 ? elapsed : 1; // pro-rate inside the current month
+    if (!past && scale < 1 && frac < 1 && target * scale < 1) return { key: key, text: text, actual: actual, target: target, manual: false, status: 'open' };
+    if (!past && actual === 0 && opts_future) return { key: key, text: text, actual: actual, target: target, manual: false, status: 'open' };
+    return { key: key, text: text, actual: actual, target: target, manual: false, status: frac >= 1 ? 'done' : past ? 'behind' : frac >= 0.7 * scale ? 'on track' : 'behind' };
+  }
+
+  var pace = {
+    K: K, RATES: RATES, BLOCK_ITEMS: BLOCK_ITEMS, LANE_OF: LANE_OF, LANE_SHARE: LANE_SHARE,
+    mondayOf: mondayOf, addExamWeek: addExamWeek, removeExamWeek: removeExamWeek, examBusy: examBusy, allBusy: allBusy,
+    statusFor: statusFor, checkpointDate: checkpointDate, itemList: itemList, rateFor: rateFor, weeklyHoursBand: weeklyHoursBand, weeklyBase: weeklyBase, hoursSetting: hoursSetting, planStartOf: planStartOf,
+    project: project, gate2030Checkpoint: gate2030Checkpoint, hoursNeeded: hoursNeeded, dropToFit: dropToFit, fitReport: fitReport,
+    risks: risks, riskCounts: riskCounts, itemLabel: itemLabel, itemLabels: itemLabels, weeklyReport: weeklyReport, monthlyReport: monthlyReport, loadProgression: loadProgression,
+    weeklyTargets: weeklyTargets, monthlyMilestones: monthlyMilestones, monthEnd: monthEnd
+  };
+
+  A1.pace = pace;
+  if (typeof module !== 'undefined' && module.exports) module.exports = pace;
+})(typeof window !== 'undefined' ? window : globalThis);

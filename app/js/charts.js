@@ -1,0 +1,162 @@
+/*
+ * charts.js - inline SVG icons and charts for the Artemis1 planner.
+ *
+ * Classic script. Sets window.A1.charts. Needs A1.schedule. No network, no
+ * images, no libraries. Colours come from CSS classes (style.css) so the dark
+ * theme works. Every chart returns an <svg> with role="img" and an aria-label;
+ * the caller shows the same numbers in a table or caption.
+ *
+ *   icon(name)                                  small stroke icon, 24x24 viewBox
+ *   bars(weeks, opts)       weeks: [{label, value, target}]  weekly hours with a target tick
+ *   sparkline(values, opts) values: [number]                  rate trend
+ *   bands(rows, opts)       rows: [{label, optimistic, likely, pessimistic}] iso dates;
+ *                           opts: {from, to, marks: [{date, label, cls}]}  projection bands
+ */
+(function (root) {
+  'use strict';
+
+  var A1 = root.A1 = root.A1 || {};
+  var S = A1.schedule;
+  var NS = 'http://www.w3.org/2000/svg';
+
+  function svg(tag, attrs, text) {
+    var n = document.createElementNS(NS, tag);
+    Object.keys(attrs || {}).forEach(function (k) { n.setAttribute(k, attrs[k]); });
+    if (text !== undefined) n.textContent = text;
+    return n;
+  }
+  function root_(w, h, label, cls) {
+    var s = svg('svg', { viewBox: '0 0 ' + w + ' ' + h, 'class': 'chart ' + (cls || ''), role: 'img', 'aria-label': label, focusable: 'false' });
+    s.style.minWidth = cls === 'bars' ? '0' : Math.min(w, 520) + 'px';
+    return s;
+  }
+
+  var PATHS = {
+    dashboard: 'M3 3h7v9H3zM14 3h7v5h-7zM14 12h7v9h-7zM3 16h7v5H3z',
+    targets: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10zM12 11a1 1 0 1 0 0 2 1 1 0 0 0 0-2z',
+    risks: 'M12 3 2 20h20zM12 10v5M12 17.5v.5',
+    reports: 'M4 20V10M10 20V4M16 20v-8M22 20H2',
+    timeline: 'M3 6h12M3 12h18M9 18h12',
+    syllabus: 'M4 4h12a4 4 0 0 1 4 4v12H8a4 4 0 0 1-4-4zM8 4v16',
+    planner: 'M4 5h16v15H4zM4 10h16M9 3v4M15 3v4',
+    log: 'M5 3h11l3 3v15H5zM8 10h8M8 14h8M8 18h5',
+    problems: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 17v.5',
+    deadlines: 'M5 21V4M5 4h13l-2 4 2 4H5',
+    metrics: 'M3 18l5-6 4 3 8-10M20 5v5M20 5h-5',
+    review: 'M4 12l5 5L20 6',
+    settings: 'M4 7h10M18 7h2M4 17h2M10 17h10M14 4v6M6 14v6',
+    more: 'M5 12h.01M12 12h.01M19 12h.01',
+    plus: 'M12 5v14M5 12h14',
+    check: 'M4 12l5 5L20 6',
+    alert: 'M12 8v5M12 16.5v.5M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z',
+    empty: 'M4 7l2-3h12l2 3v13H4zM4 7h5l1 2h4l1-2h5',
+    close: 'M6 6l12 12M18 6 6 18'
+  };
+
+  function icon(name) {
+    var s = svg('svg', { viewBox: '0 0 24 24', 'class': 'icon', 'aria-hidden': 'true', focusable: 'false' });
+    s.appendChild(svg('path', { d: PATHS[name] || PATHS.dashboard }));
+    return s;
+  }
+
+  function nice(max) {
+    if (!(max > 0)) return 10;
+    var step = max <= 10 ? 2 : max <= 30 ? 5 : 10;
+    return Math.ceil(max / step) * step;
+  }
+
+  // Weekly hours: one bar per week, a tick for the target.
+  function bars(weeks, opts) {
+    var o = opts || {}, W = 440, H = 170, L = 30, B = 24, T = 10, R = 8;
+    var label = o.label || 'Weekly hours against target';
+    var s = root_(W, H, label + ': ' + weeks.map(function (w) { return w.label + ' ' + w.value + ' h of ' + w.target; }).join('; '), 'bars');
+    var max = nice(Math.max.apply(null, weeks.map(function (w) { return Math.max(w.value, w.target); }).concat([1])));
+    var plotH = H - T - B, step = (W - L - R) / Math.max(1, weeks.length), bw = Math.min(34, step * 0.6);
+    [0, 0.5, 1].forEach(function (f) {
+      var y = T + plotH - plotH * f;
+      s.appendChild(svg('line', { x1: L, x2: W - R, y1: y, y2: y, 'class': 'grid' }));
+      s.appendChild(svg('text', { x: L - 5, y: y + 4, 'class': 'axis', 'text-anchor': 'end' }, String(Math.round(max * f))));
+    });
+    weeks.forEach(function (w, i) {
+      var cx = L + step * i + step / 2, h = plotH * Math.min(1, w.value / max), y = T + plotH - h;
+      var r = svg('rect', { x: cx - bw / 2, y: y, width: bw, height: Math.max(h, w.value > 0 ? 1 : 0), 'class': 'bar' + (w.value >= w.target * 0.9 ? ' ok' : '') });
+      r.style.transformOrigin = cx + 'px ' + (T + plotH) + 'px';
+      s.appendChild(r);
+      var ty = T + plotH - plotH * Math.min(1, w.target / max);
+      s.appendChild(svg('line', { x1: cx - bw / 2 - 3, x2: cx + bw / 2 + 3, y1: ty, y2: ty, 'class': 'target' }));
+      if (weeks.length <= 14 || i % 2 === 0) s.appendChild(svg('text', { x: cx, y: H - 7, 'class': 'axis', 'text-anchor': 'middle' }, w.label));
+    });
+    return s;
+  }
+
+  function sparkline(values, opts) {
+    var o = opts || {}, W = o.width || 120, H = o.height || 28, P = 3;
+    var s = svg('svg', { viewBox: '0 0 ' + W + ' ' + H, 'class': 'spark', role: 'img', 'aria-label': o.label || 'Trend', focusable: 'false' });
+    if (!values.length) { s.appendChild(svg('line', { x1: P, x2: W - P, y1: H / 2, y2: H / 2, 'class': 'grid' })); return s; }
+    var lo = Math.min.apply(null, values), hi = Math.max.apply(null, values);
+    if (hi === lo) { hi += 1; lo -= 1; }
+    var n = values.length;
+    var pts = values.map(function (v, i) {
+      var x = n === 1 ? W / 2 : P + (W - 2 * P) * i / (n - 1);
+      var y = H - P - (H - 2 * P) * (v - lo) / (hi - lo);
+      return Math.round(x * 10) / 10 + ',' + Math.round(y * 10) / 10;
+    });
+    if (n > 1) s.appendChild(svg('polyline', { points: pts.join(' '), 'class': 'line' }));
+    var last = pts[n - 1].split(',');
+    s.appendChild(svg('circle', { cx: last[0], cy: last[1], r: 2.5, 'class': 'dot' }));
+    return s;
+  }
+
+  // Projection bands on a date axis. A row's band runs optimistic to pessimistic with a tick at likely.
+  function bands(rows, opts) {
+    var o = opts || {}, L = 84, R = 14, T = 26, RH = 30, W = 720;
+    var nm = (o.marks || []).length, H = T + rows.length * RH + 14 + Math.max(1, Math.min(nm, 3)) * 14;
+    var dates = [];
+    rows.forEach(function (r) { ['optimistic', 'likely', 'pessimistic'].forEach(function (k) { if (r[k]) dates.push(r[k]); }); });
+    (o.marks || []).forEach(function (m) { if (S.isISO(m.date)) dates.push(m.date); });
+    if (o.from) dates.push(o.from);
+    if (o.to) dates.push(o.to);
+    if (!dates.length) return svg('svg', { viewBox: '0 0 10 10', 'aria-hidden': 'true' });
+    var from = dates.reduce(function (a, b) { return a < b ? a : b; }), to = dates.reduce(function (a, b) { return a > b ? a : b; });
+    from = o.from || S.addDays(from, -14); to = S.addDays(to, 14);
+    var span = Math.max(1, S.diffDays(to, from));
+    function x(d) { return L + (W - L - R) * Math.max(0, Math.min(1, S.diffDays(d, from) / span)); }
+    var s = root_(W, H, (o.label || 'Projected end dates') + ': ' + rows.map(function (r) {
+      return r.label + ' likely ' + r.likely + ' (range ' + r.optimistic + ' to ' + r.pessimistic + ')';
+    }).join('; '), 'bands');
+    s.style.minWidth = '560px';
+    // Year ticks.
+    var y0 = Number(from.slice(0, 4)), y1 = Number(to.slice(0, 4));
+    for (var y = y0; y <= y1 + 1; y++) {
+      [y + '-01-01', y + '-07-01'].forEach(function (d) {
+        if (d < from || d > to) return;
+        var xx = x(d);
+        s.appendChild(svg('line', { x1: xx, x2: xx, y1: T - 4, y2: H - 22, 'class': 'grid' }));
+        if (xx < W - 50) s.appendChild(svg('text', { x: xx + 3, y: T - 9, 'class': 'axis' }, d.slice(5, 7) === '01' ? String(y) : 'Jul ' + y));
+      });
+    }
+    rows.forEach(function (r, i) {
+      var cy = T + i * RH + RH / 2;
+      s.appendChild(svg('text', { x: 2, y: cy + 4, 'class': 'rowlabel' }, r.label));
+      if (r.optimistic && r.pessimistic) {
+        var x1 = x(r.optimistic), x2 = x(r.pessimistic);
+        s.appendChild(svg('rect', { x: x1, y: cy - 6, width: Math.max(2, x2 - x1), height: 12, rx: 2, 'class': 'band ' + (r.cls || '') }));
+      }
+      if (r.likely) s.appendChild(svg('line', { x1: x(r.likely), x2: x(r.likely), y1: cy - 10, y2: cy + 10, 'class': 'likely ' + (r.cls || '') }));
+    });
+    // Label rows: a label goes on the first row where it does not touch the previous label on that row.
+    var lastEnd = [], base = T + rows.length * RH + 6;
+    (o.marks || []).slice().filter(function (m) { return S.isISO(m.date); }).sort(function (a, b) { return a.date < b.date ? -1 : 1; }).forEach(function (m) {
+      var xx = x(m.date), anchor = xx > W - 110 ? 'end' : 'start', wpx = m.label.length * 6.6 + 6;
+      var x0 = anchor === 'end' ? xx - wpx : xx, row = 0;
+      while (lastEnd[row] !== undefined && lastEnd[row] > x0) row++;
+      lastEnd[row] = x0 + wpx;
+      var ty = base + 10 + row * 14;
+      s.appendChild(svg('line', { x1: xx, x2: xx, y1: T - 4, y2: ty - 11, 'class': 'mark ' + (m.cls || '') }));
+      s.appendChild(svg('text', { x: xx + (anchor === 'end' ? -3 : 3), y: ty, 'text-anchor': anchor, 'class': 'marklabel ' + (m.cls || '') }, m.label));
+    });
+    return s;
+  }
+
+  A1.charts = { icon: icon, bars: bars, sparkline: sparkline, bands: bands, svg: svg };
+})(window);

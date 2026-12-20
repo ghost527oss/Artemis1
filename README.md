@@ -1,1 +1,102 @@
 # Artemis1
+
+A study plan from high-school maths to quant trading / quant developer internship applications, written for a tier-4 B.Tech student with a 4 GB laptop and a phone.
+Possible but hard: the plan is built around fixed application deadlines and gives fallback routes at every stage.
+The `docs/` folder is the plan. The `app/` folder is an offline planner that reads the same plan and predicts your dates from what you actually log: pace, risks, weekly and monthly targets, exam weeks and a chapter tracker.
+
+## Docs
+
+| File | Contents |
+|---|---|
+| [00 Assessment and strategy](docs/00-assessment-and-strategy.md) | Starting point, odds, routes A-E ranked by realism |
+| [01 Roadmap and timeline](docs/01-roadmap-timeline.md) | Exam weeks note, blocks M1-M16 and P1-P13 with dates, slip tolerance, feeder deadlines, outline after Feb 2029 |
+| [02 Syllabus](docs/02-syllabus.md) | Item-by-item syllabus per block with sources and targets |
+| [03 Resources](docs/03-resources.md) | Core, GATE and optional resources, spending |
+| [04 Competitions, applications, deadlines](docs/04-competitions-deadlines.md) | Contests, programs, internships, GATE, with links |
+| [05 Study method](docs/05-study-method.md) | Exercise rules, S/S*/M/T log, mistake tags, mastery rubric, stuck rule |
+| [06 Milestones, reviews, decisions](docs/06-milestones-reviews-decisions.md) | Milestones by year, quarterly review, decision rules |
+| [07 Weekly structure](docs/07-weekly-structure.md) | College, holiday, exam and deload week templates |
+| [08 Design direction](docs/08-design-direction.md) | Visual choices for the app and why |
+| [09 Book verification](docs/09-book-verification.md) | Which book chapters, page counts and course units were checked against sources, and which were not |
+| [10 GATE 2029 fit](docs/10-gate-2029-fit.md) | Does the full plan fit before GATE 2029; what is cut and why |
+
+## Planner app
+
+Open [app/index.html](app/index.html). No install, no internet, no account, no network calls. Plain HTML, CSS and JavaScript, dependency free.
+
+![Dashboard](docs/screenshots/desktop-dashboard.jpg)
+
+### What it does
+
+- **Pace-based projection.** Every block end date is computed from your logged hours and units (pages, exercises, lectures, problems), not from a fixed calendar. A chapter that takes 3 hours for 9 pages simply stretches its own dates. The estimate gets a range (optimistic to pessimistic) that narrows as you log more weeks.
+- **Risks.** The Risks view lists deadlines you are on course to miss, the GATE 2030 checkpoint, falling pace, low sleep or high fatigue, and stalled items. Each risk shows evidence and a fix: hours per week that would close it, or which stretch items to drop. Risks clear when your logs improve.
+- **Your hours, your start.** Enter the hours you can study per week (dashboard prompt on first run, or Settings). Every projection, weekly target and the GATE 2029 check comes from that number, blended with your logged hours after about 2 completed weeks. The plan starts on your first logged session (or today until you log one); you can set a date in Settings.
+- **Targets.** Weekly targets (hours, units per item, exit tests) and monthly milestones. The weekly hours are the ones you set; an optional ramp-up starts lower and rises 10% after two good weeks. Weeks before the plan start are not graded, the current week is "in progress" in its first days, and only finished weeks can be "behind". Unit targets tick themselves from the study log; tests you tick by hand.
+- **Exam weeks.** Settings has one-click "Add this week as exam week" (Monday to Sunday, optional 7 buffer days). Exam weeks have zero target hours and push projected dates out. Until you add them, the app says dates are optimistic and shows the typical added days.
+- **Chapter tracker.** Syllabus lists every chapter or section per book or course with editable totals, page ranges and done counts. Items whose total is unknown are left out of the projection and flagged "total needed".
+- **Book verification.** Each source shows `verified` or `unverified`. See [docs/09](docs/09-book-verification.md).
+- **Reports.** Weekly and monthly reports, and a fit table for GATE 2029 at essential, core and all scope.
+
+| | |
+|---|---|
+| ![Targets](docs/screenshots/desktop-targets.jpg) | ![Risks](docs/screenshots/desktop-risks.jpg) |
+| ![Timeline](docs/screenshots/desktop-timeline.jpg) | ![Syllabus](docs/screenshots/desktop-syllabus.jpg) |
+| ![Study log](docs/screenshots/desktop-study-log.jpg) | ![Mobile dashboard](docs/screenshots/mobile-dashboard.jpg) |
+
+Screenshots show a fresh install on 20 Dec 2026 with no logs and no weekly hours set, so pace figures use a reference 22 h per week and the dashboard asks for your real hours. The GATE 2029 card says so until you set them and log about 2 weeks.
+
+![Dashboard in dark mode](docs/screenshots/desktop-dashboard-dark.jpg)
+
+The app follows your system light or dark setting.
+
+### Reading the GATE 2029 line
+
+The plan content is sized for about 22 h per week for two years. The card uses the hours per week you entered (a reference 22 h until you do), then your logged hours once about 2 weeks are logged. At 8.8 h per week the plain proportion (22 / 8.8 x 2 years) is about 5 years of study instead of 2. The dashboard shows the exact end date computed from your remaining content, which will differ from this rule of thumb. It is a gauge, not a prediction of failure: the card also shows the h/week that would meet the deadline, and Reports lists what to cut. See [docs/10](docs/10-gate-2029-fit.md).
+
+If you set an optional ramp-up start below your weekly hours, targets rise 10% only after two passing weeks in a row (H-hours, retention, and sleep or fatigue when you log them), up to your weekly hours. Sleep and fatigue left blank are ignored, not counted as failures.
+
+### Laptop
+
+1. Download the repo (Code > Download ZIP) or `git clone` it.
+2. Open `app/index.html` in Chrome, Firefox or Edge.
+
+### Android phone
+
+- Option 1: download the ZIP, extract it, and open `app/index.html` with a browser from a file manager. Some file managers block local pages; if so, use option 2.
+- Option 2: use GitHub Pages (below) and bookmark the page.
+
+### Optional: GitHub Pages
+
+1. Repo Settings > Pages.
+2. Source: Deploy from a branch. Branch: `main`, folder `/ (root)`. Save.
+3. After a minute, open `https://<your-username>.github.io/Artemis1/app/`.
+
+### First steps in the app
+
+1. Settings: check the plan start date and add your exam weeks (or use the dashboard button for the current week). Projected block dates move; deadlines do not.
+2. Study log: pick the item you studied and enter pages, exercises, problems or lectures. Pace and projections need about 2 to 4 logged weeks to settle.
+3. Syllabus: edit chapter totals and page ranges to match your copy of each book.
+4. Timeline: tick a block as done when its exit test is passed. An unticked block past its end is extended to today, so the Conflicts table shows when you are late for a deadline.
+5. Log every problem (Mistakes). M results get re-solve dates at +3 and +14 days.
+
+### Your data
+
+- Data is stored in this browser's localStorage only. Clearing browser data, or opening the app in another browser or device, starts empty.
+- Export a JSON backup from Settings every week. Import it to restore or to move between laptop and phone.
+- If saved data is corrupted, the app starts from defaults and shows a message.
+- Data saved by the first version (key `artemis1.v1`) is migrated on load and the old key is kept. Estimated exam windows from that version are dropped because they were guesses.
+
+## Verify yearly
+
+Dates and resources marked `verify` or `[VERIFY]` come from past cycles or estimates. Recheck every link and date each year (start with docs/04) and edit the date in the app's Deadlines view.
+
+## What is unverified
+
+- Page counts for several books are estimates (60 pages per chapter is assumed for Rosen). See [docs/09](docs/09-book-verification.md) for each source.
+- Reading and solving rates for items you have not logged yet are assumptions, shown with an `ESTIMATE` chip.
+- The checkpoint date for GATE 2030 is assumed (27 Nov 2028) until you add your exam weeks.
+- Tested in headless Chromium on a laptop only. Not tested on a real Android browser or on GitHub Pages.
+
+## Tests
+
+`node --test tests/` checks the schedule logic, the pace, risk and target engine, storage migration and import validation, deadline margins of the default plan, book data, and that app data matches the docs tables. `for f in app/js/*.js; do node --check $f; done` checks syntax.
