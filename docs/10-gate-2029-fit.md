@@ -59,6 +59,8 @@ Not cut but at risk: the quant prep blocks (M12, M14) and projects (P7, P11) kee
 
 Re-run this report any time: `node -e "const P=require('./app/js/pace.js'); console.log(P.fitReport(state, today))"` with a state object (see `tests/pace.test.js` for a minimal one).
 
+The Syllabus view has a GATE CS 2027 section with the official subjects and topics and where the plan covers each (all 67 topics map to a chapter or section; "Monoids, Groups" needs the Rosen Global Edition chapter on algebraic structures). Its coverage figures are read from the chapter rows, so they show the same progress as the books.
+
 ## After GATE 2029 (blocks M17-M21, P14-P15)
 
 The post-GATE blocks do not enter any number above: lane ends, margins and the checkpoint use the last block before GATE (M16, P13). At 22 h with no exam weeks and the default scope, the extra blocks end: lane M on 6 Jan 2030 (M17 statistics to M20 deep learning basics, then the conditional GATE 2030 block), lane P on 9 Oct 2029 (Project 2, then interview prep). With typical exam weeks lane M ends 14 Jan 2030. These dates are the `fullEnd` of each lane in `pace.project`.

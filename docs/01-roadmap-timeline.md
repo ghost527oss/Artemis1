@@ -108,3 +108,5 @@ These blocks use the same engine as the rest: hours come from the content units 
 | Jan-Jun 2030 | GATE 2030 (attempt 2) only if needed, Feb 2030 | | M.Tech counselling ~Mar-Jun 2030 |
 
 Priority order across the whole degree: GATE essentials and core maths, probability and DSA first; quant interview probability and C++ systems next; statistics and ML after GATE; optional extras (deep learning basics, optional chapters) last. Which chapters of which book are needed, and when each is scheduled, is in [02-syllabus.md](02-syllabus.md).
+
+The app starts with no progress: every chapter, topic, block and target reads zero until you log a session or tick a topic. Block items in the app are real chapters (for example M4 covers Rosen ch 2 to 8, one row each), so the timeline's per-block progress follows the chapter and topic ticks.

@@ -53,6 +53,8 @@ Use the college library for paid books.
 | Harris, Trading and Exchanges | M19 microstructure basics, after GATE 2029 (library) | [Oxford University Press](https://global.oup.com/academic/product/trading-and-exchanges-9780195144703) |
 | CodeChef | Extra contests | [codechef.com](https://www.codechef.com/) |
 
+GATE book chapter and section lists (CLRS, Mano, OSTEP, Korth, Kurose and Ross, Sipser, Aho) and the official GATE 2027 syllabus are listed with their sources in [09](09-book-verification.md).
+
 ## Spending
 
 - Only recommended spend: one paid GATE full-length mock series in 2028-29 (for P13).

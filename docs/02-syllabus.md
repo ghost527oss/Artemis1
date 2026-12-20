@@ -117,40 +117,40 @@ Fail: follow the mastery rule in [05-study-method.md](05-study-method.md).
 
 ## Chapters you need, book by book (whole degree)
 
-The Syllabus view lists these chapters with priority, goals and the month each is scheduled at your pace. Counts are the chapters the plan needs; "not needed" are optional chapters it skips (reason in the app). Priority: Essential, Stretch, Optional. Goals: GATE, Quant, AI/ML, SWE.
+The Syllabus view has three levels for every subject: book, then one row per real chapter (its own number and name, never a range like "ch 2-4"), then the chapter's topics (sections). Each chapter shows priority, goals and the month it is scheduled at your pace. Topics come from the contents pages listed in [09](09-book-verification.md); a section list that could not be read is flagged unverified and left for you to fill in. A chapter's progress is its topics ticked or its pages read, whichever is higher, and everything starts at zero. GATE CS has its own section in the Syllabus: the official GATE 2027 subjects and topics, each showing the chapters where you study it (ticking a topic in a book counts for GATE too). Counts are the chapters the plan needs; "not needed" are optional chapters it skips (reason in the app). Priority: Essential, Stretch, Optional. Goals: GATE, Quant, AI/ML, SWE.
 
-| Book | Chapters needed | Essential | Stretch | Optional | Not needed | Scheduled in |
-|---|---|---|---|---|---|---|
-| Discrete Mathematics and Its Applications | 6 chapters | 5 | 1 | 0 | 0 | M1, M4, M10 |
-| A First Course in Probability | 9 chapters | 8 | 1 | 0 | 1 | M5, M6, M9 |
-| Linear Algebra and Its Applications | 8 chapters | 6 | 1 | 1 | 0 | M7, M8, M-extra |
-| MIT OCW 18.01SC Single Variable Calculus | 5 units | 4 | 1 | 0 | 0 | M2, M3, M6 |
-| MIT OCW 18.06SC Linear Algebra | 3 units | 2 | 1 | 0 | 0 | M7, M8 |
-| MIT OCW 18.02SC Multivariable Calculus | 2 units | 1 | 1 | 0 | 2 | M11 |
-| Competitive Programmer's Handbook | 27 chapters | 20 | 7 | 0 | 3 | P2, P3, P4, P6, P5, P-extra |
-| CSES Problem Set (first 10 sections) | 9 sections | 7 | 2 | 0 | 1 | P1, P2, P4, P5, P6, P-extra |
-| learncpp.com | 20 chapters | 11 | 9 | 0 | 10 | P1, P7 |
-| Harvard Stat 110 | 1 sets | 0 | 0 | 1 | 0 | M5 |
-| MIT 6.006 Introduction to Algorithms | 1 problem sets | 1 | 0 | 0 | 0 | P6 |
-| LeetCode interview problems | 1 lists | 0 | 1 | 0 | 0 | P10 |
-| Codeforces | 1 sets | 1 | 0 | 0 | 0 | P10 |
-| CLRS, Introduction to Algorithms (selected) | 4 topics | 4 | 0 | 0 | 0 | P6 |
-| Morris Mano, Digital Design | 4 topics | 4 | 0 | 0 | 0 | P8 |
-| Hamacher or Patterson and Hennessy | 5 topics | 5 | 0 | 0 | 0 | P9 |
-| OSTEP, Operating Systems: Three Easy Pieces | 4 topics | 4 | 0 | 0 | 0 | P11 |
-| Korth, Database System Concepts | 5 topics | 5 | 0 | 0 | 0 | P12 |
-| Kurose and Ross, Computer Networking | 4 topics | 4 | 0 | 0 | 0 | P12 |
-| Sipser or Linz, Theory of Computation | 3 topics | 3 | 0 | 0 | 0 | M13 |
-| Aho et al., Compilers | 4 topics | 4 | 0 | 0 | 0 | M15 |
-| GATE Overflow past questions | 12 subjects | 12 | 0 | 0 | 0 | P6, M10, M11, M13, M15, P8, P9, P11, P12, M16 |
-| Quant interview puzzles (Brainstellar, Mosteller, Zhou) | 4 sets | 4 | 0 | 0 | 0 | M12, M14 |
-| MIT OCW 18.650 Statistics for Applications | 10 topics | 6 | 4 | 0 | 0 | M17 |
-| ISLP, An Introduction to Statistical Learning with Python | 12 chapters | 8 | 3 | 1 | 1 | M18 |
-| Harris, Trading and Exchanges | 15 chapters | 4 | 8 | 3 | 14 | M19 |
-| Dive into Deep Learning (Basics, chapters 1-8) | 8 chapters | 0 | 4 | 4 | 0 | M20 |
-| Introduction to Probability | 0 chapters | 0 | 0 | 0 | 1 |  |
+| Book | Chapters needed | Essential | Stretch | Optional | Not needed | Topics (sections) | Scheduled in |
+|---|---|---|---|---|---|---|---|
+| Discrete Mathematics and Its Applications | 14 chapters | 10 | 4 | 0 | 0 | 79 | M1, M4, M10, M-extra |
+| A First Course in Probability | 9 chapters | 8 | 1 | 0 | 1 | 63 | M5, M6, M9 |
+| Linear Algebra and Its Applications | 8 chapters | 6 | 1 | 1 | 0 | 42 | M7, M8, M-extra |
+| MIT OCW 18.01SC Single Variable Calculus | 5 units | 4 | 1 | 0 | 0 | 17 | M2, M3, M6 |
+| MIT OCW 18.06SC Linear Algebra | 3 units | 2 | 1 | 0 | 0 | 38 | M7, M8 |
+| MIT OCW 18.02SC Multivariable Calculus | 2 units | 1 | 1 | 0 | 2 | 8 | M11 |
+| Competitive Programmer's Handbook | 27 chapters | 20 | 7 | 0 | 3 | 108 | P2, P3, P4, P6, P5, P-extra |
+| CSES Problem Set (first 10 sections) | 9 sections | 7 | 2 | 0 | 1 | 242 | P1, P2, P4, P5, P6, P-extra |
+| learncpp.com | 20 chapters | 11 | 9 | 0 | 11 | 238 | P1, P7 |
+| Harvard Stat 110 | 34 lectures | 0 | 0 | 34 | 0 | 0 | M5 |
+| MIT 6.006 Introduction to Algorithms | 8 problem sets | 8 | 0 | 0 | 1 | 0 | P6 |
+| LeetCode interview problems (NeetCode 150) | 18 patterns | 0 | 18 | 0 | 0 | 150 | P10 |
+| Codeforces | 1 goals | 1 | 0 | 0 | 0 | 0 | P10 |
+| CLRS, Introduction to Algorithms (selected) | 18 chapters | 14 | 4 | 0 | 1 | 74 | P6 |
+| Morris Mano, Digital Design | 7 chapters | 6 | 1 | 0 | 0 | 61 | P8 |
+| Hamacher, Computer Organization and Embedded Systems | 7 chapters | 6 | 1 | 0 | 0 | unverified | P9 |
+| OSTEP, Operating Systems: Three Easy Pieces | 31 chapters | 22 | 9 | 0 | 1 | 204 | P11 |
+| Korth, Database System Concepts | 11 chapters | 10 | 1 | 0 | 1 | 90 (some unverified) | P12 |
+| Kurose and Ross, Computer Networking | 6 chapters | 6 | 0 | 0 | 0 | 41 | P12 |
+| Sipser, Introduction to the Theory of Computation | 6 chapters | 5 | 1 | 0 | 0 | 20 | M13 |
+| Aho et al., Compilers (the Dragon Book) | 6 chapters | 6 | 0 | 0 | 0 | unverified | M15 |
+| GATE Overflow past questions | 12 subjects | 12 | 0 | 0 | 0 | unverified | P6, M10, M11, M13, M15, P8, P9, P11, P12, M16 |
+| Quant interview puzzles (Brainstellar, Mosteller, Zhou) | 4 sets | 4 | 0 | 0 | 0 | unverified | M12, M14 |
+| MIT OCW 18.650 Statistics for Applications | 10 topics | 6 | 4 | 0 | 0 | 24 | M17 |
+| ISLP, An Introduction to Statistical Learning with Python | 12 chapters | 8 | 3 | 1 | 1 | 61 (some unverified) | M18 |
+| Harris, Trading and Exchanges | 15 chapters | 4 | 8 | 3 | 14 | unverified | M19 |
+| Dive into Deep Learning (Basics, chapters 1-8) | 8 chapters | 0 | 4 | 4 | 0 | 54 | M20 |
+| Introduction to Probability | 0 chapters | 0 | 0 | 0 | 10 | 0 |  |
 
-Total: 187 rows the plan needs across 27 books and sets. Rows with block id `M-extra` or `P-extra` run in the extras slot before the GATE revision blocks.
+Total: 311 chapter rows the plan needs across 28 books and sets, with 1614 topics. Rows with block id `M-extra` or `P-extra` run in the extras slot before the GATE revision blocks.
 
 ## After GATE 2029
 
