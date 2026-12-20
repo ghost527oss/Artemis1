@@ -230,10 +230,28 @@
     return s;
   }
 
+  // Greedy word wrap: lines of at most maxChars characters, never cut. A single word longer than a line
+  // keeps its own line (it overflows rather than losing letters). Joining the lines with spaces gives the text back.
+  function wrapLabel(text, maxChars) {
+    var words = String(text).split(/\s+/).filter(Boolean), lines = [], cur = '';
+    var n = Math.max(4, Math.floor(maxChars));
+    words.forEach(function (w) {
+      if (!cur) cur = w;
+      else if ((cur + ' ' + w).length <= n) cur += ' ' + w;
+      else { lines.push(cur); cur = w; }
+    });
+    if (cur) lines.push(cur);
+    return lines.length ? lines : [''];
+  }
+  var CHAR_PX = 6.4; // average width of the 11-12 px axis font
+  // Width of the label column and how many characters fit on a line, for a chart width.
+  function labelColumn(W) { return W < 520 ? 124 : W >= 900 ? 232 : 176; }
+  function charsPerLine(LW) { return Math.floor((LW - 8) / CHAR_PX); }
+
   // One bar per row on a date axis, rows grouped under small headings (grouping is visual only).
   // Flags at the top for deadlines, dashed vertical lines with labels at the bottom for marks.
   function gantt(rows, opts) {
-    var o = opts || {}, W = o.width || 720, narrow = W < 520, LW = o.labelW !== undefined ? o.labelW : (narrow ? 112 : W >= 900 ? 224 : 168), R = 10;
+    var o = opts || {}, W = o.width || 720, narrow = W < 520, LW = o.labelW !== undefined ? o.labelW : labelColumn(W), R = 10;
     var RH = o.rowH || 18, GH = o.groupH !== undefined ? o.groupH : 16, from = o.from, to = o.to;
     var flags = (o.flags || []).filter(function (f) { return S.isISO(f.date) && f.date >= from && f.date <= to; });
     var marks = (o.marks || []).filter(function (m) { return S.isISO(m.date) && m.date >= from && m.date <= to; });
@@ -249,12 +267,13 @@
       flagPos.push({ f: f, x: xx, row: row, lab: lab, right: right });
     });
     var T = flags.length ? 8 + Math.max(1, Math.min(fMax, fEnd.length)) * 13 + 4 : 16;
-    var rowCount = 0, lastGroup = null, plan = [];
+    var rowCount = 0, lastGroup = null, plan = [], perLine = charsPerLine(LW), LINE = 11;
     rows.forEach(function (r) {
       if (r.group && r.group !== lastGroup) { plan.push({ head: r.group }); lastGroup = r.group; }
-      plan.push({ row: r });
+      var lines = wrapLabel(r.label, perLine);
+      plan.push({ row: r, lines: lines, h: lines.length > 1 ? Math.max(RH, LINE * lines.length + 5) : RH });
     });
-    var body = plan.reduce(function (a, p) { return a + (p.head ? GH : RH); }, 0);
+    var body = plan.reduce(function (a, p) { return a + (p.head ? GH : p.h); }, 0);
     var mEnd = [], mPos = [];
     marks.slice().sort(function (a, b) { return a.date < b.date ? -1 : 1; }).forEach(function (m) {
       var xx = x(m.date), wpx = m.label.length * 6.4 + 6, right = xx + wpx > W - 4, x0 = right ? xx - wpx : xx, row = 0;
@@ -279,17 +298,20 @@
     var yy = T;
     plan.forEach(function (p) {
       if (p.head) { s.appendChild(svg('text', { x: 2, y: yy + 12, 'class': 'grouplabel' }, p.head)); yy += GH; return; }
-      var r = p.row, cy = yy + RH / 2;
-      s.appendChild(svg('text', { x: 4, y: cy + 4, 'class': 'rowlabel' }, fit(r.label, LW - 8)));
+      var r = p.row, cy = yy + p.h / 2;
+      var lab = svg('text', { x: 4, y: cy + 4 - (p.lines.length - 1) * LINE / 2, 'class': 'rowlabel' });
+      p.lines.forEach(function (ln, k) { lab.appendChild(svg('tspan', { x: 4, dy: k === 0 ? 0 : LINE }, ln)); });
+      lab.appendChild(svg('title', {}, r.full || r.label));
+      s.appendChild(lab);
       if (r.start && r.end) {
         var cut = r.end > to, x1 = x(r.start < from ? from : r.start), x2 = x(r.end > to ? to : r.end);
         if (r.start > to) { x1 = W - R - 3; x2 = W - R; }
         var b = svg('rect', { x: x1, y: cy - 5, width: Math.max(3, x2 - x1), height: 10, rx: 2, 'class': 'gbar ' + (r.cls || '') });
-        b.appendChild(svg('title', {}, r.label + ': ' + r.start + ' to ' + r.end));
+        b.appendChild(svg('title', {}, (r.full || r.label) + ': ' + r.start + ' to ' + r.end));
         s.appendChild(b);
         if (cut) s.appendChild(svg('path', { d: 'M' + (W - R - 1) + ' ' + (cy - 5) + 'l5 5l-5 5', 'class': 'gcut' }));
       }
-      yy += RH;
+      yy += p.h;
     });
     flagPos.forEach(function (p) {
       var f = p.f;
@@ -309,5 +331,5 @@
     return s;
   }
 
-  A1.charts = { icon: icon, bars: bars, sparkline: sparkline, bands: bands, ring: ring, levelBar: levelBar, gantt: gantt, svg: svg, ringFrac: ringFrac, ringPercent: ringPercent, ringDash: ringDash, dateX: dateX, labelAnchors: labelAnchors, niceMax: nice };
+  A1.charts = { icon: icon, bars: bars, sparkline: sparkline, bands: bands, ring: ring, levelBar: levelBar, gantt: gantt, svg: svg, ringFrac: ringFrac, ringPercent: ringPercent, ringDash: ringDash, dateX: dateX, labelAnchors: labelAnchors, niceMax: nice, wrapLabel: wrapLabel, labelColumn: labelColumn, charsPerLine: charsPerLine };
 })(typeof window !== 'undefined' ? window : globalThis);

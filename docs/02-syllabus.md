@@ -114,3 +114,52 @@ Other milestone numbers: [06-milestones-reviews-decisions.md](06-milestones-revi
 | GATE revision (M16) | Mixed PYQ sets, timed | >=75% |
 
 Fail: follow the mastery rule in [05-study-method.md](05-study-method.md).
+
+## Chapters you need, book by book (whole degree)
+
+The Syllabus view lists these chapters with priority, goals and the month each is scheduled at your pace. Counts are the chapters the plan needs; "not needed" are optional chapters it skips (reason in the app). Priority: Essential, Stretch, Optional. Goals: GATE, Quant, AI/ML, SWE.
+
+| Book | Chapters needed | Essential | Stretch | Optional | Not needed | Scheduled in |
+|---|---|---|---|---|---|---|
+| Discrete Mathematics and Its Applications | 6 chapters | 5 | 1 | 0 | 0 | M1, M4, M10 |
+| A First Course in Probability | 9 chapters | 8 | 1 | 0 | 1 | M5, M6, M9 |
+| Linear Algebra and Its Applications | 8 chapters | 6 | 1 | 1 | 0 | M7, M8, M-extra |
+| MIT OCW 18.01SC Single Variable Calculus | 5 units | 4 | 1 | 0 | 0 | M2, M3, M6 |
+| MIT OCW 18.06SC Linear Algebra | 3 units | 2 | 1 | 0 | 0 | M7, M8 |
+| MIT OCW 18.02SC Multivariable Calculus | 2 units | 1 | 1 | 0 | 2 | M11 |
+| Competitive Programmer's Handbook | 27 chapters | 20 | 7 | 0 | 3 | P2, P3, P4, P6, P5, P-extra |
+| CSES Problem Set (first 10 sections) | 9 sections | 7 | 2 | 0 | 1 | P1, P2, P4, P5, P6, P-extra |
+| learncpp.com | 20 chapters | 11 | 9 | 0 | 10 | P1, P7 |
+| Harvard Stat 110 | 1 sets | 0 | 0 | 1 | 0 | M5 |
+| MIT 6.006 Introduction to Algorithms | 1 problem sets | 1 | 0 | 0 | 0 | P6 |
+| LeetCode interview problems | 1 lists | 0 | 1 | 0 | 0 | P10 |
+| Codeforces | 1 sets | 1 | 0 | 0 | 0 | P10 |
+| CLRS, Introduction to Algorithms (selected) | 4 topics | 4 | 0 | 0 | 0 | P6 |
+| Morris Mano, Digital Design | 4 topics | 4 | 0 | 0 | 0 | P8 |
+| Hamacher or Patterson and Hennessy | 5 topics | 5 | 0 | 0 | 0 | P9 |
+| OSTEP, Operating Systems: Three Easy Pieces | 4 topics | 4 | 0 | 0 | 0 | P11 |
+| Korth, Database System Concepts | 5 topics | 5 | 0 | 0 | 0 | P12 |
+| Kurose and Ross, Computer Networking | 4 topics | 4 | 0 | 0 | 0 | P12 |
+| Sipser or Linz, Theory of Computation | 3 topics | 3 | 0 | 0 | 0 | M13 |
+| Aho et al., Compilers | 4 topics | 4 | 0 | 0 | 0 | M15 |
+| GATE Overflow past questions | 12 subjects | 12 | 0 | 0 | 0 | P6, M10, M11, M13, M15, P8, P9, P11, P12, M16 |
+| Quant interview puzzles (Brainstellar, Mosteller, Zhou) | 4 sets | 4 | 0 | 0 | 0 | M12, M14 |
+| MIT OCW 18.650 Statistics for Applications | 10 topics | 6 | 4 | 0 | 0 | M17 |
+| ISLP, An Introduction to Statistical Learning with Python | 12 chapters | 8 | 3 | 1 | 1 | M18 |
+| Harris, Trading and Exchanges | 15 chapters | 4 | 8 | 3 | 14 | M19 |
+| Dive into Deep Learning (Basics, chapters 1-8) | 8 chapters | 0 | 4 | 4 | 0 | M20 |
+| Introduction to Probability | 0 chapters | 0 | 0 | 0 | 1 |  |
+
+Total: 187 rows the plan needs across 27 books and sets. Rows with block id `M-extra` or `P-extra` run in the extras slot before the GATE revision blocks.
+
+## After GATE 2029
+
+| Block | Sections | Notes |
+|---|---|---|
+| M17 | MIT 18.650: introduction, parametric inference, maximum likelihood, method of moments, hypothesis testing, goodness of fit, regression, Bayesian statistics, PCA, generalized linear models (24 sessions in 10 topics) | Essential: introduction, inference, MLE, testing, regression, PCA. Goals: Quant, AI/ML |
+| M18 | ISLP ch 1-13 (Python edition). Essential: 1-6, 8, 12. Stretch: 7, 9, 10. Optional: 13. Skipped: 11 Survival Analysis | Run every Python lab. Goals: AI/ML, Quant |
+| M19 | Harris, Trading and Exchanges. Essential: ch 4, 5, 6, 14. Stretch: 1, 2, 3, 10, 11, 13, 19, 21 | Ties to your Project 1 order book. Goal: Quant |
+| M20 | d2l.ai Basics ch 2, 3, 4, 6 (stretch); ch 1, 5, 7, 8 optional | Optional block: dropped first when time is short. ISLP ch 10 already gives a first look at deep learning. Goal: AI/ML |
+| M21 | GATE 2030 attempt 2 prep (conditional) | Decide by Aug 2029. Skip if the GATE 2029 result is good enough |
+| P14 | Project 2 or open-source contributions | Public repo or merged pull requests |
+| P15 | Interview prep for full-time recruiting (Aug-Oct 2029) | Timed OA sets, mock interviews |

@@ -66,11 +66,15 @@
   var LANE_SHARE = { M: 0.55, P: 0.45 };   // docs: lane M 10-12 h, lane P 8-10 h of ~22 h
   var LANE_OF = {
     rosen: 'M', ross: 'M', strang: 'M', o1801: 'M', o1806: 'M', stat110: 'M', bh: 'M',
-    cph: 'P', cses: 'P', learncpp: 'P', mit6006: 'P', leetcode: 'P', codeforces: 'P'
+    cph: 'P', cses: 'P', learncpp: 'P', mit6006: 'P', leetcode: 'P', codeforces: 'P',
+    o1802: 'M', o18650: 'M', islp: 'M', d2l: 'M', harris: 'M', sipser: 'M', aho: 'M', gateoverflow: 'M', quantpz: 'M',
+    clrs: 'P', mano: 'P', coa: 'P', ostep: 'P', korth: 'P', kurose: 'P'
   };
   var BOOK_LABEL = {
     rosen: 'Rosen', ross: 'Ross', strang: 'Strang', o1801: '18.01SC', o1806: '18.06SC', stat110: 'Stat 110',
-    bh: 'B&H', cph: 'CPH', cses: 'CSES', learncpp: 'learncpp', mit6006: '6.006', leetcode: 'LeetCode', codeforces: 'Codeforces'
+    bh: 'B&H', cph: 'CPH', cses: 'CSES', learncpp: 'learncpp', mit6006: '6.006', leetcode: 'LeetCode', codeforces: 'Codeforces',
+    o1802: '18.02SC', o18650: '18.650', islp: 'ISLP', d2l: 'd2l.ai', harris: 'Harris', clrs: 'CLRS', mano: 'Mano', coa: 'COA book', ostep: 'OSTEP',
+    korth: 'Korth', kurose: 'Kurose', sipser: 'TOC book', aho: 'Compilers book', gateoverflow: 'GATE Overflow', quantpz: 'Quant puzzles'
   };
   // Defaults in the item's unit per hour of study (reading plus working through it), and planned
   // exercises per unit with minutes each. All flagged estimates. Rosen: your 9 pages in 3 h and
@@ -88,10 +92,19 @@
     learncpp: { perHour: 1.2, exPerUnit: 0, minPerEx: 0, basis: 'assumed 50 min per lesson with the quiz' },
     mit6006: { perHour: 0.1, exPerUnit: 0, minPerEx: 0, basis: 'assumed 10 h per problem set' },
     leetcode: { perHour: 0.7, exPerUnit: 0, minPerEx: 0, basis: 'assumed' },
-    codeforces: { perHour: 0.5, exPerUnit: 0, minPerEx: 0, basis: 'assumed' }
+    codeforces: { perHour: 0.5, exPerUnit: 0, minPerEx: 0, basis: 'assumed' },
+    o18650: { perHour: 0.25, exPerUnit: 0, minPerEx: 0, basis: 'assumed 4 h per lecture including the problem sets' },
+    islp: { perHour: 3, pagesPerUnit: 36, exPerUnit: 0, minPerEx: 0, basis: 'assumed 12 h per chapter including the Python lab; 36 pages per chapter assumed' },
+    d2l: { perHour: 3, pagesPerUnit: 36, exPerUnit: 0, minPerEx: 0, basis: 'assumed 12 h per chapter including the notebooks; 36 pages per chapter assumed' },
+    harris: { perHour: 6, exPerUnit: 0, minPerEx: 0, basis: 'assumed; light reading with no exercises' }
   };
+  // Topic rows are not counted by the engine; their blocks run on planned weeks. A neutral rate keeps rateFor total.
+  ['o1802', 'clrs', 'mano', 'coa', 'ostep', 'korth', 'kurose', 'sipser', 'aho', 'gateoverflow', 'quantpz'].forEach(function (id) {
+    RATES[id] = { perHour: 1, exPerUnit: 0, minPerEx: 0, basis: 'not used: the block runs on its planned weeks' };
+  });
   // Which content items feed which block (docs/02 sources). Items not listed run before the
   // anchored revision block as a tail, essential first.
+  function range(prefix, a, b) { var r = []; for (var i = a; i <= b; i++) r.push(prefix + i); return r; }
   var BLOCK_ITEMS = {
     M1: ['rosen-logic'],
     M2: ['o1801-u1', 'o1801-u2'],
@@ -110,8 +123,22 @@
     P5: ['cph-11', 'cph-12', 'cph-13', 'cph-21', 'cph-22', 'cph-24', 'cses-graph', 'cses-math'],
     P6: ['cph-9', 'cph-10', 'cph-14', 'cph-15', 'cph-16', 'cph-17', 'cph-18', 'cses-range', 'cses-tree', 'mit6006-psets'],
     P7: ['learncpp-9', 'learncpp-10', 'learncpp-11', 'learncpp-12', 'learncpp-13', 'learncpp-14', 'learncpp-15', 'learncpp-16', 'learncpp-17', 'learncpp-18'],
-    P10: ['leetcode-150', 'codeforces']
+    P10: ['leetcode-150', 'codeforces'],
+    M17: ['o18650-intro', 'o18650-param', 'o18650-mle', 'o18650-mom', 'o18650-ht', 'o18650-gof', 'o18650-reg', 'o18650-bayes', 'o18650-pca', 'o18650-glm'],
+    M18: ['islp-1', 'islp-2', 'islp-3', 'islp-4', 'islp-5', 'islp-6', 'islp-7', 'islp-8', 'islp-9', 'islp-10', 'islp-11', 'islp-12', 'islp-13'],
+    M19: range('harris-', 1, 29),
+    M20: range('d2l-', 1, 8)
   };
+  // Topic rows (track: true) are not counted by the pace engine: their block runs on its planned weeks.
+  // This map says which block each one belongs to, so every syllabus row has a scheduled time.
+  var TRACK_BLOCK = {};
+  [['clrs-', 4, 'P6'], ['mano-', 4, 'P8'], ['coa-', 5, 'P9'], ['ostep-', 4, 'P11'], ['korth-', 5, 'P12'], ['kurose-', 4, 'P12'], ['sipser-', 3, 'M13'], ['aho-', 4, 'M15']]
+    .forEach(function (r) { range(r[0], 1, r[1]).forEach(function (id) { TRACK_BLOCK[id] = r[2]; }); });
+  ['u1', 'u2', 'u3', 'u4'].forEach(function (u) { TRACK_BLOCK['o1802-' + u] = 'M11'; });
+  ['M12', 'M12', 'M14', 'M14'].forEach(function (b, i) { TRACK_BLOCK['quantpz-' + (i + 1)] = b; });
+  ['P6', 'P6', 'M10', 'M11', 'M13', 'M15', 'P8', 'P9', 'P11', 'P12', 'P12', 'M16'].forEach(function (b, i) { TRACK_BLOCK['gateoverflow-' + (i + 1)] = b; });
+  var POST = {};
+  D.blocks.forEach(function (b) { if (b.post) POST[b.id] = true; });
   var TAG_ORDER = { essential: 0, stretch: 1, optional: 2 };
   var SCOPES = { essential: ['essential'], core: ['essential', 'stretch'], all: ['essential', 'stretch', 'optional'] };
 
@@ -276,7 +303,8 @@
         verified: it.verified, total: total, assumedTotal: tt.assumed, pageStart: tt.pageStart, pageEnd: tt.pageEnd,
         done: done, remaining: remaining, exPlanned: exPlanned, exRemaining: exRem, perHour: rate.perHour,
         rateEstimate: rate.estimate, effortHours: effort, mastery: num(p.mastery, null),
-        included: tags.indexOf(it.tag) >= 0 && !excl[it.id] && total !== null, excludedUnknown: total === null
+        included: !it.track && tags.indexOf(it.tag) >= 0 && !excl[it.id] && total !== null, excludedUnknown: total === null && !it.track,
+        goals: it.goals || [], skip: !!it.skip, track: !!it.track, finished: it.track ? !!p.doneDate : (total !== null && total > 0 && remaining === 0)
       };
     });
   }
@@ -401,7 +429,7 @@
   }
 
   function runScenario(ctx, hours) {
-    var res = { lanes: {}, blocks: {} };
+    var res = { lanes: {}, full: {}, blocks: {} };
     ['M', 'P'].forEach(function (lane) {
       var weekly = Math.max(hours * LANE_SHARE[lane], 0.01);
       var seq = laneSequence(ctx, lane), live = seq.filter(function (b) { return !b.done; });
@@ -416,8 +444,11 @@
         var done = ctx.state.blocksDone && ctx.state.blocksDone[b.id];
         res.blocks[b.id] = { seq: b, start: e ? e.projectedStart : done, end: e ? e.projectedEnd : done };
       });
-      var last = sched.length ? sched[sched.length - 1].projectedEnd : ctx.today;
-      res.lanes[lane] = last;
+      // The lane end is the end of the last block before the post-GATE blocks, so exam allowances and the GATE
+      // checkpoint keep their meaning. fullEnd covers every block.
+      var core = sched.filter(function (e) { return !POST[e.id]; });
+      res.lanes[lane] = core.length ? core[core.length - 1].projectedEnd : ctx.today;
+      res.full[lane] = sched.length ? sched[sched.length - 1].projectedEnd : ctx.today;
     });
     return res;
   }
@@ -465,7 +496,10 @@
       });
     });
     var lanes = {};
-    ['M', 'P'].forEach(function (l) { lanes[l] = { end: { optimistic: runs.optimistic.lanes[l], likely: runs.likely.lanes[l], pessimistic: runs.pessimistic.lanes[l] } }; });
+    ['M', 'P'].forEach(function (l) {
+      lanes[l] = { end: { optimistic: runs.optimistic.lanes[l], likely: runs.likely.lanes[l], pessimistic: runs.pessimistic.lanes[l] },
+        fullEnd: { optimistic: runs.optimistic.full[l], likely: runs.likely.full[l], pessimistic: runs.pessimistic.full[l] } };
+    });
     var byBlock = {};
     blocks.forEach(function (b) { byBlock[b.id] = b; });
     var deadlines = [];
@@ -709,7 +743,7 @@
     var unk = p.items.filter(function (i) { return i.excludedUnknown && i.tag !== 'optional'; });
     if (unk.length) add('unknown-totals', 'info', unk.length + ' item(s) without a known total', itemLabels(unk.map(function (i) { return i.id; })), undefined, 'Enter the total (open-ended practice stays out of projections).');
     var ass = p.items.filter(function (i) { return i.assumedTotal && i.included; });
-    if (ass.length) add('assumed-pages', 'info', ass.length + ' chapter page total(s) are assumed', 'Ross and Strang chapter pages are unverified: equal share of the book total used', undefined, 'Enter chapter pages from your copy (item edit).');
+    if (ass.length) add('assumed-pages', 'info', ass.length + ' chapter page total(s) are assumed', 'No chapter pages are known for these items, so an equal share of the book total is used', undefined, 'Enter chapter pages from your copy (item edit).');
     out.sort(function (a, b) { return SEV[a.severity] - SEV[b.severity]; });
     return out;
   }
@@ -921,7 +955,7 @@
   // 'M5' -> 'Probability I', 'P13' -> 'GATE full mocks and CS revision', 'M-extra' -> 'Maths extras'. Ids stay M1/P1 internally.
   function blockName(id) {
     var b = D.blocks.filter(function (x) { return x.id === String(id); })[0];
-    if (b) return shortBlockTitle(b.title);
+    if (b) return b.short || shortBlockTitle(b.title);
     var x = /^([MP])-extra$/.exec(String(id));
     return x ? LANE_NAME[x[1]] + ' extras' : String(id);
   }
@@ -941,6 +975,62 @@
     if (days === null || days === undefined || !isFinite(days)) return '';
     var n = Math.abs(Math.round(days)), u = n === 1 ? 'day' : 'days';
     return n === 0 ? 'on the day' : days > 0 ? n + ' ' + u + ' to spare' : n + ' ' + u + ' late';
+  }
+
+  /* ---------------- book-first syllabus (pure) ---------------- */
+
+  var GOAL_NAME = { gate: 'GATE', quant: 'Quant', aiml: 'AI/ML', swe: 'SWE' };
+  var PRIORITY_NAME = { essential: 'Essential', stretch: 'Stretch', optional: 'Optional' };
+  // Order of the book rows: your main books first, then GATE subject books, then the later resources.
+  var BOOK_ORDER = ['rosen', 'ross', 'strang', 'o1801', 'o1806', 'o1802', 'cph', 'cses', 'learncpp', 'stat110', 'mit6006', 'leetcode', 'codeforces',
+    'clrs', 'mano', 'coa', 'ostep', 'korth', 'kurose', 'sipser', 'aho', 'gateoverflow', 'quantpz', 'o18650', 'islp', 'harris', 'd2l', 'bh'];
+  var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  // '2027-02-14' -> 'Feb 2027'.
+  function monthYear(iso) {
+    return S.isISO(iso) ? MONTHS[Number(iso.slice(5, 7)) - 1] + ' ' + iso.slice(0, 4) : '';
+  }
+  // The block that schedules an item: its engine block, its topic block, or the lane's extras block.
+  function blockOfItem(id) {
+    if (TRACK_BLOCK[id]) return TRACK_BLOCK[id];
+    var found = null;
+    Object.keys(BLOCK_ITEMS).forEach(function (k) { if (BLOCK_ITEMS[k].indexOf(id) >= 0) found = k; });
+    if (found) return found;
+    var it = itemById()[id];
+    return (it && LANE_OF[it.book] ? LANE_OF[it.book] : 'M') + '-extra';
+  }
+  // Books with their chapter rows for the Syllabus view. Each row: priority, goals, scheduled block and month,
+  // status and progress. Rows the plan does not need (skip) are kept apart in `skipped`.
+  function syllabusBooks(state, today, opts) {
+    var p = (opts && opts.projection) || project(state, today, {});
+    var rec = {}, endOf = {};
+    p.blocks.forEach(function (b) { rec[b.id] = b; b.items.forEach(function (i) { endOf[i.id] = i.end.likely; }); });
+    var byBook = {};
+    p.items.forEach(function (i) {
+      var block = blockOfItem(i.id), r = rec[block], when, whenISO = null;
+      if (r) {
+        whenISO = endOf[i.id] || r.likely.end;
+        when = blockName(block) + (r.done ? ', done' : ', by ' + monthYear(whenISO));
+      } else when = blockName(block) + ', if time allows';
+      var pct = i.finished ? 100 : (i.total ? Math.max(0, Math.min(100, Math.round(100 * i.done / i.total))) : 0);
+      var row = {
+        id: i.id, book: i.book, title: i.title, tag: i.tag, priority: PRIORITY_NAME[i.tag], goals: i.goals.slice(), goalNames: i.goals.map(function (g) { return GOAL_NAME[g]; }),
+        skip: i.skip, track: i.track, block: block, blockName: blockName(block), when: when, whenISO: whenISO, finished: i.finished, pct: pct,
+        status: i.finished ? 'Done' : (i.done > 0 || (state.progress && state.progress[i.id] && (num(state.progress[i.id].pagesRead, 0) > 0 || num(state.progress[i.id].unitsDone, 0) > 0)) ? 'In progress' : 'Not started'),
+        total: i.total, unit: i.unit, verified: i.verified, pagesAssumed: i.assumedTotal || (i.unit === 'chapters' && !i.track)
+      };
+      (byBook[i.book] = byBook[i.book] || []).push(row);
+    });
+    var ids = BOOK_ORDER.filter(function (id) { return byBook[id]; }).concat(Object.keys(byBook).filter(function (id) { return BOOK_ORDER.indexOf(id) < 0; }));
+    return ids.map(function (id) {
+      var b = BOOKS[id], all = byBook[id], needed = all.filter(function (r) { return !r.skip; });
+      var done = needed.filter(function (r) { return r.finished; }).length;
+      return {
+        id: id, title: b.title, author: b.author, edition: b.edition, source: b.source, verified: b.verified, note: b.note || '', caution: b.caution || '', rowWord: b.rowWord || 'chapters',
+        rows: needed, skipped: all.filter(function (r) { return r.skip; }),
+        counts: { needed: needed.length, done: done, essential: needed.filter(function (r) { return r.tag === 'essential'; }).length, skipped: all.length - needed.length },
+        pct: needed.length ? Math.round(needed.reduce(function (a, r) { return a + r.pct; }, 0) / needed.length) : 0
+      };
+    });
   }
 
   // Collapse every row that shares a deadlineId (one per block feeding that deadline) into one row
@@ -1124,6 +1214,7 @@
     statusFor: statusFor, checkpointDate: checkpointDate, itemList: itemList, rateFor: rateFor, weeklyHoursBand: weeklyHoursBand, weeklyBase: weeklyBase, hoursSetting: hoursSetting, planStartOf: planStartOf,
     project: project, typicalExamDays: typicalExamDays, examAllowanceText: examAllowanceText, gate2030Checkpoint: gate2030Checkpoint, hoursNeeded: hoursNeeded, dropToFit: dropToFit, fitReport: fitReport,
     risks: risks, riskCounts: riskCounts, mergeRisks: mergeRisks, logSession: logSession, syncBlocks: syncBlocks, setBlockDone: setBlockDone, blockAutoDone: blockAutoDone,
+    syllabusBooks: syllabusBooks, blockOfItem: blockOfItem, monthYear: monthYear, GOAL_NAME: GOAL_NAME, PRIORITY_NAME: PRIORITY_NAME, TRACK_BLOCK: TRACK_BLOCK,
     milestoneLevels: milestoneLevels, milestoneCurrent: milestoneCurrent, milestoneNumber: milestoneNumber, laneName: laneName, blockName: blockName, shortBlockTitle: shortBlockTitle, plainNames: plainNames, scopeName: scopeName, marginText: marginText, itemLabel: itemLabel, itemLabels: itemLabels, weeklyReport: weeklyReport, monthlyReport: monthlyReport, loadProgression: loadProgression,
     weeklyTargets: weeklyTargets, monthlyMilestones: monthlyMilestones, monthEnd: monthEnd
   };

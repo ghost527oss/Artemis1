@@ -438,7 +438,7 @@
     var up = S.upcomingDeadlines(deadlines(), today)[0];
     var gdate = D.deadlines.filter(function (d) { return d.id === 'GATE29'; })[0];
     var rows = D.lanes.map(function (l) {
-      var bl = p.blocks.filter(function (b) { return b.lane === l.id && !b.done; });
+      var bl = p.blocks.filter(function (b) { return b.lane === l.id && !b.done && !(blockById[b.id] && blockById[b.id].post); });
       if (!bl.length) return null;
       return { label: PC.laneName(l.id), start: bl[0].likely.start, end: bl[bl.length - 1].likely.end, cls: l.id === 'P' ? 'p' : '' };
     }).filter(Boolean);
@@ -482,14 +482,18 @@
     var rows = [];
     D.lanes.forEach(function (l) {
       pr.blocks.filter(function (b) { return b.lane === l.id && !b.done; }).forEach(function (b) {
-        rows.push({ group: PC.laneName(l.id), label: PC.blockName(b.id), start: b.likely.start, end: b.likely.end, cls: gate && b.likely.end > gate.date ? 'late' : l.id === 'P' ? 'p' : '' });
+        var def = blockById[b.id], post = !!(def && def.post);
+        if (post && b.likely.end > to) to = b.likely.end;
+        rows.push({ group: PC.laneName(l.id), label: PC.blockName(b.id), full: def ? def.title + (def.conditional ? ' (only if needed)' : '') : '', start: b.likely.start, end: b.likely.end,
+          cls: (!post && gate && b.likely.end > gate.date ? 'late' : l.id === 'P' ? 'p' : '') + (def && def.conditional ? ' cond' : '') });
       });
     });
+    to = S.addDays(to, 21);
     var flags = dls.filter(function (d) { return d.id !== 'GATE29' && d.date; }).map(function (d) { return { date: d.date, label: shortTitle(d.title) }; });
     var marks = gateMarks(today);
     var w = chartW(1);
     out.push(rows.length ? el('div', { className: 'chartwrap' }, CH.gantt(rows, { from: from, to: to, width: w, flags: flags, marks: marks, rowH: 18, label: 'Projected block dates' })) : empty('All blocks are done.'));
-    out.push(el('p', { className: 'legend' }, [el('span', { className: 'sw' }), 'Maths ', el('span', { className: 'sw p' }), 'Programming. ', 'Red bars end after GATE 2029. A bar running off the right edge ends later still. Flags are deadlines, which never move.']));
+    out.push(el('p', { className: 'legend' }, [el('span', { className: 'sw' }), 'Maths ', el('span', { className: 'sw p' }), 'Programming. ', 'Red bars end after GATE 2029. Dashed bars run only if needed. Blocks after GATE 2029 are the rest of the degree: statistics, ML, microstructure, a second project and interview prep. Hover a name for the full title. Flags are deadlines, which never move.']));
     out.push(el('div', { className: 'alert' + (cpt.tripped ? ' bad' : '') }, [chipc(cpt.tripped ? 'Missed' : 'Clear', cpt.tripped ? 'high' : 'ok'), ' Checkpoint on ' + cpt.date + ': ' +
       (cpt.marginDays === null ? 'no data yet' : marginLabel(cpt.marginDays) + ' for ' + PC.blockName('M15') + ' and ' + PC.blockName('P12')) + '. ',
       why('GATE 2030 is the second try. If ' + PC.blockName('M15') + ' or ' + PC.blockName('P12') + ' would end after the checkpoint date, the plan says to plan for 2030 instead. Planned dates assume no exam periods and ' + D.planHoursPerWeek + ' h weeks; projected dates use your exam weeks, your logged pace and done ticks.')]));
@@ -509,6 +513,7 @@
         }), function (i) { var st = statusOf(list[i], today); return st === 'current' || st === 'overdue' ? 'current' : ''; })]));
     });
 
+    out.push(blockChecklist(sched, today));
     var conflicts = S.deadlineConflicts(sched, dls);
     out.push(el('details', { className: 'tablebox' }, [el('summary', { text: 'Blocks that end after a deadline (' + conflicts.length + ')' }),
       conflicts.length ? table(['Block', 'Projected end', 'Deadline', 'Deadline date', 'Days late'], conflicts.map(function (c) {
@@ -522,22 +527,21 @@
     return out;
   }
 
-  function viewSyllabus(today) {
-    var sched = schedule(today);
-    var out = [el('h2', { text: 'Syllabus' }),
-      el('p', { className: 'muted', text: 'Mastery is scored out of 12 with the rubric below. 10+ advance, 8-9 advance and revise, below 8 stay.' })];
-    out = out.concat(trackerSection(today));
-    out.push(el('h3', { text: 'Block checklist' }));
+  // ---------- block checklist (a collapsed section in Timeline) ----------
+
+  function blockChecklist(sched, today) {
+    var kids = [el('summary', { text: 'Block checklist: what each block covers' }),
+      el('p', { className: 'muted', text: 'Per-block items, mastery and sign-off. The Syllabus lists chapters by book; this lists the work by block.' })];
     D.lanes.forEach(function (l) {
-      out.push(el('h4', { text: PC.laneName(l.id) + ': ' + l.title }));
+      kids.push(el('h4', { text: PC.laneName(l.id) + ': ' + l.title }));
       D.blocks.filter(function (b) { return b.lane === l.id; }).forEach(function (b) {
         var items = D.syllabus.filter(function (it) { return it.blockId === b.id; });
         var doneN = items.filter(function (it) { return itemState(it.id).status === 'done'; }).length;
         var e = sched.filter(function (x) { return x.id === b.id; })[0];
         var st = statusOf(e, today);
-        var det = el('details', { open: st === 'current' || st === 'overdue' }, [
-          el('summary', { text: b.title + ' (' + doneN + '/' + items.length + ' done, ' + (STATUS_TEXT[st] || st).toLowerCase() + ')' }),
-          el('p', { className: 'muted', text: 'Sources: ' + plain(b.sources) + '. Exit test: ' + plain(b.exitTest) + '.' }),
+        kids.push(el('details', { open: st === 'current' || st === 'overdue' }, [
+          el('summary', { 'data-key': 'blk-' + b.id, text: b.title + ' (' + doneN + '/' + items.length + ' done, ' + (STATUS_TEXT[st] || st).toLowerCase() + ')' }),
+          el('p', { className: 'muted', text: 'Sources: ' + plain(b.sources) + '. Exit test: ' + plain(b.exitTest) + '.' + (b.note ? ' ' + b.note : '') }),
           table(['Item', 'Source', 'Guidance', 'Target', 'Status', 'Done on', 'Mastery /12', 'Decision'], items.map(function (it) {
             var s = itemState(it.id);
             var sel = select(ITEM_STATUS, s.status, { 'aria-label': 'Status ' + it.id, onchange: function (ev) {
@@ -554,12 +558,102 @@
             return [it.title, it.source, it.guidance, it.target, sel, s.doneDate || '',
               m, s.mastery === '' || s.mastery === undefined ? '' : S.masteryDecision(Number(s.mastery))];
           }))
-        ]);
-        out.push(det);
+        ]));
       });
     });
-    out.push(el('h3', { text: 'Mastery rubric' }));
-    out.push(table(['Criterion', '0', '1', '2'], D.rubric.map(function (r) { return [r.criterion].concat(r.levels); })));
+    return el('details', { className: 'tablebox' }, kids);
+  }
+
+  // ---------- Syllabus: book first ----------
+
+  // 'Headline sentence. Rest of the explanation.' -> bold headline plus plain text.
+  function noteBox(text) {
+    var i = text.indexOf('. ');
+    return el('p', { className: 'note' }, i > 0 ? [el('b', { text: text.slice(0, i + 1) }), ' ' + text.slice(i + 2)] : [el('b', { text: text })]);
+  }
+
+  function bookSummary(b) {
+    var c = b.counts;
+    return el('summary', { className: 'book', 'data-key': 'book-' + b.id }, [
+      el('span', { className: 'bname', text: b.title }),
+      el('span', { className: 'bcount', text: c.done + ' of ' + c.needed + ' ' + b.rowWord + ' done' }),
+      el('span', { className: 'meter' + (c.needed && c.done === c.needed ? ' ok' : ''), role: 'img', 'aria-label': b.pct + ' percent' }, el('i', { style: 'width:' + Math.min(100, b.pct) + '%' })),
+      el('span', { className: 'bess', text: c.essential + ' essential' })
+    ]);
+  }
+
+  function chapterEditor(r, it, today) {
+    var pr = state.progress[r.id] || {}, meta = itemMeta[r.id], isPages = r.unit === 'pages';
+    var UNIT_DONE = { chapters: 'Chapters done', lectures: 'Lectures done', problems: 'Problems done', exercises: 'Problem sets done' };
+    var fields = [];
+    if (r.track) fields.push(el('p', { className: 'muted wide', text: 'This row is a topic from your plan. Its block runs on planned weeks, so only the finish date counts.' }));
+    else if (isPages) {
+      fields.push(field('First page', numIn(r.id, 'pageStart', 'First page', pr.pageStart !== undefined ? pr.pageStart : (meta.pageStart === null ? '' : meta.pageStart), { placeholder: 'from' })));
+      fields.push(field('Last page', numIn(r.id, 'pageEnd', 'Last page', pr.pageEnd !== undefined ? pr.pageEnd : (meta.pageEnd === null ? '' : meta.pageEnd), { placeholder: 'to' })));
+      fields.push(field('Pages read', numIn(r.id, 'pagesRead', 'Pages read', pr.pagesRead || 0)));
+    } else {
+      fields.push(field('Total ' + r.unit, numIn(r.id, 'total', 'Total', pr.total !== undefined ? pr.total : (meta.total === null ? '' : meta.total), { placeholder: 'enter' })));
+      fields.push(field(UNIT_DONE[r.unit] || 'Done', numIn(r.id, 'unitsDone', 'Done', pr.unitsDone || 0)));
+    }
+    if (!r.track) fields.push(field('Exercises done', numIn(r.id, 'exercisesDone', 'Exercises done', pr.exercisesDone || 0)));
+    fields.push(field('Mastery /12', numIn(r.id, 'mastery', 'Mastery', pr.mastery === undefined ? '' : pr.mastery, null, 0, 12)));
+    fields.push(field('Started', dateIn(r.id, 'startDate', 'Start date', pr.startDate)));
+    fields.push(field('Finished', dateIn(r.id, 'doneDate', 'Finish date', pr.doneDate)));
+    fields.push(el('label', { className: 'wide' }, ['Notes', el('input', { type: 'text', maxlength: 1000, value: pr.notes || '', 'aria-label': 'Notes ' + r.id, onchange: function (ev) { setProg(r.id, { notes: ev.target.value }); commit(); } })]));
+    var now = '';
+    if (it && !r.track && it.total) now = isPages ? 'Now ' + round1(it.done) + ' of ' + it.total + ' pages' : (r.unit === 'chapters' ? 'Now about ' + Math.round(100 * it.done / it.total) + '% of the chapter' : 'Now ' + round1(it.done) + ' of ' + it.total + ' ' + r.unit);
+    var mark = el('button', { type: 'button', className: 'small', text: r.finished ? 'Finished' : 'Mark finished', disabled: r.finished && !r.track ? true : false, onclick: function () {
+      var patch = { doneDate: today };
+      if (!r.track && it && it.total) patch[isPages ? 'pagesRead' : 'unitsDone'] = it.total;
+      setProg(r.id, patch); commit('Marked finished.');
+    } });
+    return el('div', { className: 'ceditor' }, [
+      el('p', { className: 'muted' }, ['Why ' + r.priority.toLowerCase() + ': ' + meta.tagReason + ' ', link('Source', meta.source)]),
+      meta.note && !r.track ? el('p', { className: 'muted', text: meta.note }) : '',
+      now ? el('p', { className: 'mono', text: now }) : '',
+      el('div', { className: 'cform' }, fields),
+      el('div', { className: 'row' }, [mark])
+    ]);
+  }
+
+  function chapterRow(r, itemsById, today) {
+    var pagesChip = r.pagesAssumed && !r.track ? el('span', { className: 'chip assumed', title: 'Pages per chapter are a guess until you enter yours', text: 'pages assumed' }) : '';
+    var sum = el('summary', { className: 'chap', 'data-key': 'ch-' + r.id }, [
+      el('span', { className: 'cname', text: r.title }),
+      el('span', { className: 'cmeta' }, [el('span', { className: 'chip ' + r.tag, text: r.priority }), r.goalNames.map(function (g) { return el('span', { className: 'goal', text: g }); }), pagesChip]),
+      el('span', { className: 'cwhen', text: r.when }),
+      el('span', { className: 'cstat' }, [el('span', { className: 'chip ' + r.status.toLowerCase().replace(/ /g, '-'), text: r.status }), r.status === 'In progress' ? el('span', { className: 'mono', text: ' ' + r.pct + '%' }) : ''])
+    ]);
+    return el('details', { className: 'chapter' }, [sum, chapterEditor(r, itemsById[r.id], today)]);
+  }
+
+  function viewSyllabus(today) {
+    var pr = derived(today).p, books = PC.syllabusBooks(state, today, { projection: pr }), itemsById = {};
+    pr.items.forEach(function (i) { itemsById[i.id] = i; });
+    var shown = books.filter(function (b) { return b.counts.needed > 0; }), hidden = books.filter(function (b) { return b.counts.needed === 0; });
+    var needed = 0, done = 0;
+    shown.forEach(function (b) { needed += b.counts.needed; done += b.counts.done; });
+    var out = [el('div', { className: 'pagehead' }, [el('h2', { text: 'Syllabus' }),
+      el('p', { className: 'muted', text: 'Every chapter you need to finish by the end of your degree, book by book: ' + done + ' of ' + needed + ' done.' })]),
+      el('p', { className: 'muted', text: 'Open a book to see its chapters. Each chapter shows how important it is, which goals it serves (GATE, Quant, AI/ML, SWE) and when the plan schedules it at your pace. Open a chapter to log pages, exercises and mastery.' })];
+    shown.forEach(function (b) {
+      var kids = [bookSummary(b)];
+      if (b.caution) kids.push(noteBox(b.caution));
+      kids.push(el('p', { className: 'muted' }, [b.edition ? 'Edition: ' + b.edition + '. ' : '', 'Source: ', link('link', b.source), '.']));
+      kids.push(el('div', { className: 'chapters' }, b.rows.map(function (r) { return chapterRow(r, itemsById, today); })));
+      if (b.skipped.length) {
+        kids.push(el('details', { className: 'notneeded' }, [el('summary', { 'data-key': 'skip-' + b.id, text: 'Not needed (' + b.skipped.length + ')' }),
+          el('ul', { className: 'plain' }, b.skipped.map(function (r) { return el('li', null, [el('b', { text: r.title + ': ' }), itemMeta[r.id].tagReason]); }))]));
+      }
+      out.push(el('details', { className: 'bookbox' }, kids));
+    });
+    if (hidden.length) {
+      out.push(el('details', { className: 'notneeded' }, [el('summary', { 'data-key': 'skip-books', text: 'Books you do not need (' + hidden.length + ')' }),
+        el('ul', { className: 'plain' }, hidden.map(function (b) { return el('li', null, [el('b', { text: b.title + ': ' }), b.skipped.map(function (r) { return itemMeta[r.id].tagReason; }).join(' ')]); }))]));
+    }
+    out.push(el('details', { className: 'tablebox' }, [el('summary', { text: 'How mastery is scored' }),
+      el('p', { className: 'muted', text: 'Mastery is scored out of 12 with the rubric below. 10+ advance, 8-9 advance and revise, below 8 stay.' }),
+      table(['Criterion', '0', '1', '2'], D.rubric.map(function (r) { return [r.criterion].concat(r.levels); }))]));
     return out;
   }
 
@@ -1269,47 +1363,6 @@
     } });
   }
 
-  function trackerSection(today) {
-    var p = derived(today).p, its = p.items, end = {};
-    p.blocks.forEach(function (b) { b.items.forEach(function (i) { end[i.id] = i.end; }); });
-    var out = [el('h3', { text: 'Chapter tracker' }),
-      el('p', { className: 'muted', text: 'One row per chapter or section. Edit totals and page ranges to match your copy: the projection uses what you enter. "Done" is your baseline before logging; the study log adds on top. A slow chapter simply stretches its own dates.' })];
-    var missing = its.filter(function (i) { return i.excludedUnknown && i.tag !== 'optional'; });
-    if (missing.length) out.push(el('div', { className: 'alert' }, [chip('total needed'), ' ' + missing.length + ' item(s) have no known total and are left out of the projection: ' + missing.map(function (i) { return i.title; }).slice(0, 4).join(', ') + (missing.length > 4 ? ' and more' : '') + '. Enter a total in the Total column.']));
-    BK.books.forEach(function (b) {
-      var list = its.filter(function (i) { return i.book === b.id; });
-      if (!list.length) return;
-      var doneN = list.filter(function (i) { return i.total && i.remaining === 0; }).length;
-      var det = el('details', null, [el('summary', null, [b.title + ' (' + doneN + '/' + list.length + ' done) ', chip(b.verified ? 'verified' : 'unverified')]),
-        el('p', { className: 'muted' }, [b.edition ? 'Edition: ' + b.edition + '. ' : '', 'Source: ', link('link', b.source), b.note ? '. ' + b.note : ''])]);
-      det.appendChild(el('div', { className: 'wrap' }, el('table', { className: 'tracker' }, [
-        el('thead', null, el('tr', null, ['Item', 'Range', 'Total', 'Done', 'Exercises', 'Mastery /12', 'Started', 'Finished', 'Likely end', 'Notes'].map(function (h) { return el('th', { text: h }); }))),
-        el('tbody', null, list.map(function (i) {
-          var pr = state.progress[i.id] || {}, meta = itemMeta[i.id], isPages = i.unit === 'pages';
-          var range = isPages ? el('div', { className: 'row' }, [
-            numIn(i.id, 'pageStart', 'First page', pr.pageStart !== undefined ? pr.pageStart : (meta.pageStart === null ? '' : meta.pageStart), { placeholder: 'from' }),
-            numIn(i.id, 'pageEnd', 'Last page', pr.pageEnd !== undefined ? pr.pageEnd : (meta.pageEnd === null ? '' : meta.pageEnd), { placeholder: 'to' })]) : el('span', { className: 'muted', text: i.unit });
-          var pct = i.total ? Math.round(100 * i.done / i.total) : null;
-          return el('tr', null, [
-            el('td', null, [i.title, ' ', chip(i.tag), ' ', chip(i.verified ? 'verified' : 'unverified'), ' ', link('source', meta.source),
-              i.assumedTotal ? [' ', flag('assumed')] : '', i.total === null ? el('div', null, flag('total needed')) : el('div', { className: 'meter' + (pct >= 100 ? ' ok' : ''), role: 'img', 'aria-label': pct + ' percent' }, el('i', { style: 'width:' + Math.min(100, pct) + '%' }))]),
-            el('td', null, range),
-            el('td', null, isPages ? [String(i.total === null ? '' : i.total) + ' pp'] : numIn(i.id, 'total', 'Total', pr.total !== undefined ? pr.total : (meta.total === null ? '' : meta.total), { placeholder: 'enter' })),
-            el('td', null, [numIn(i.id, isPages ? 'pagesRead' : 'unitsDone', 'Done', isPages ? pr.pagesRead || 0 : pr.unitsDone || 0), el('div', { className: 'muted mono', text: 'now ' + (i.unit === 'chapters' ? Math.round(i.done * (PC.RATES[i.book].pagesPerUnit || 50)) + ' pages' + (i.total ? ' of about ' + Math.round(i.total * (PC.RATES[i.book].pagesPerUnit || 50)) : '') : round1(i.done) + (i.total ? '/' + i.total : '')) })]),
-            el('td', null, numIn(i.id, 'exercisesDone', 'Exercises done', pr.exercisesDone || 0)),
-            el('td', null, numIn(i.id, 'mastery', 'Mastery', pr.mastery === undefined ? '' : pr.mastery, null, 0, 12)),
-            el('td', null, dateIn(i.id, 'startDate', 'Start date', pr.startDate)),
-            el('td', null, dateIn(i.id, 'doneDate', 'Finish date', pr.doneDate)),
-            el('td', { className: 'mono', text: end[i.id] ? end[i.id].likely : (i.remaining === 0 ? 'done' : '') }),
-            el('td', null, el('input', { type: 'text', maxlength: 1000, value: pr.notes || '', 'aria-label': 'Notes ' + i.id, onchange: function (ev) { setProg(i.id, { notes: ev.target.value }); commit(); } }))
-          ]);
-        }))
-      ])));
-      out.push(det);
-    });
-    return out;
-  }
-
   // ---------- global Log session dialog ----------
 
   var UNIT_FIELD = { pages: ['pages', 'Pages read'], chapters: ['pages', 'Pages read'], problems: ['problems', 'Problems solved'], lectures: ['lectures', 'Lectures watched'], exercises: ['exercises', 'Exercises done'] };
@@ -1428,7 +1481,7 @@
     var main = document.getElementById('main');
     // Keep expanded sections open across a redraw on the same page (a tick would otherwise collapse its table).
     var openKeys = {};
-    if (route === prevRoute) Array.prototype.forEach.call(main.querySelectorAll('details[open] > summary'), function (sm) { openKeys[sm.textContent] = true; });
+    if (route === prevRoute) Array.prototype.forEach.call(main.querySelectorAll('details[open] > summary'), function (sm) { openKeys[sm.getAttribute('data-key') || sm.textContent] = true; });
     prevRoute = route;
     main.textContent = '';
     cache = {};
@@ -1436,7 +1489,7 @@
       var view = el('div', { className: 'view' });
       append(view, VIEWS[route](todayISO()));
       main.appendChild(view);
-      Array.prototype.forEach.call(view.querySelectorAll('details > summary'), function (sm) { if (openKeys[sm.textContent]) sm.parentNode.open = true; });
+      Array.prototype.forEach.call(view.querySelectorAll('details > summary'), function (sm) { if (openKeys[sm.getAttribute('data-key') || sm.textContent]) sm.parentNode.open = true; });
     } catch (err) {
       main.textContent = '';
       append(main, el('div', { className: 'state error' }, [CH.icon('alert'),

@@ -47,9 +47,15 @@ test('exam weeks snap to Monday-Sunday, de-duplicate, buffer adds 7 days, estima
 test('unknown chapter totals: equal share of the book total, flagged; user edit wins; open-ended items excluded', () => {
   const st = mk();
   const items = P.itemList(st, TODAY, { scope: 'all' });
-  const ross = items.filter((i) => i.book === 'ross');
-  assert.ok(ross.every((i) => i.assumedTotal && !i.verified));
-  assert.ok(Math.abs(ross.reduce((a, i) => a + i.total, 0) - 467) < 1);
+  // Ross and Strang pages are verified now, so blank a chapter total temporarily to test the equal-share path.
+  const spare = B.items.find((i) => i.id === 'ross-9'), spareTotal = spare.total, sp = [spare.pageStart, spare.pageEnd];
+  assert.ok(items.filter((i) => i.book === 'ross').every((i) => !i.assumedTotal && i.verified));
+  spare.total = null; spare.pageStart = null; spare.pageEnd = null;
+  try {
+  const ross0 = P.itemList(st, TODAY, { scope: 'all' }).filter((i) => i.book === 'ross');
+  assert.equal(ross0.filter((i) => i.assumedTotal).length, 1);
+  assert.ok(Math.abs(ross0.reduce((a, i) => a + i.total, 0) - 467) < 1);
+  assert.ok(P.risks(st, TODAY).some((r) => r.id === 'assumed-pages'));
   const cf = items.find((i) => i.id === 'codeforces');
   assert.equal(cf.total, null);
   assert.equal(cf.included, false);
@@ -57,10 +63,11 @@ test('unknown chapter totals: equal share of the book total, flagged; user edit 
   const ed = P.itemList(st, TODAY, { scope: 'all' });
   assert.equal(ed.find((i) => i.id === 'ross-1').total, 30);
   assert.equal(ed.find((i) => i.id === 'ross-1').assumedTotal, false);
-  assert.ok(Math.abs(ed.filter((i) => i.book === 'ross').reduce((a, i) => a + i.total, 0) - 467) < 1);
+  assert.equal(ed.find((i) => i.id === 'ross-9').assumedTotal, true);
   st.progress['ross-2'] = { pageStart: 31, pageEnd: 60 };
   assert.equal(P.itemList(st, TODAY, { scope: 'all' }).find((i) => i.id === 'ross-2').total, 30);
   assert.ok(P.project(mk(), TODAY).notices.some((n) => /assumed/.test(n) && /codeforces|No known total/.test(n) + n));
+  } finally { spare.total = spareTotal; spare.pageStart = sp[0]; spare.pageEnd = sp[1]; }
 });
 
 test('rate blending: default fades into the logged rate with weight min(1, sessions/6)', () => {
@@ -210,7 +217,7 @@ test('risks: no log, deadline margin with fix, no exam weeks, severity order', (
   assert.notEqual((P.risks(ess, TODAY).find((r) => r.id === 'gate2030-checkpoint') || {}).severity, 'high');
   assert.ok(r0.find((r) => r.id === 'gate2030-checkpoint'));
   assert.ok(r0.find((r) => r.id === 'unknown-totals'));
-  assert.ok(r0.find((r) => r.id === 'assumed-pages'));
+  assert.equal(r0.find((r) => r.id === 'assumed-pages'), undefined); // Ross and Strang pages are verified
 });
 
 test('risks: stale log, falling pace, and sleep/fatigue cause analysis', () => {
@@ -268,7 +275,7 @@ test('weekly targets: pages use printed page numbers when known, chapter-relativ
   assert.ok(sched.targets.some((x) => /CPH Ch 1 Introduction: pp\. 3-/.test(x.text)) || sched.targets.some((x) => /pp\./.test(x.text)));
   const rel = P.weeklyTargets(mk({ blocksDone: Object.fromEntries(['M1', 'M2', 'M3', 'M4']
     .map((b) => [b, '2027-01-01'])) }), '2027-01-18', '2027-01-18').targets.find((x) => x.itemId === 'ross-1');
-  assert.match(rel.text, /chapter-relative/);
+  assert.match(rel.text, /pp\. 1-21/); // Ross pages are verified, so printed page numbers are used
   const long = mk(); long.progress['rosen-logic'] = { unitsDone: 0.99 };
   const t = P.weeklyTargets(long, '2026-12-21', '2026-12-21');
   assert.ok(t.tests.length >= 1 && t.tests[0].manual && t.tests[0].done === false);
@@ -553,7 +560,7 @@ test('risks: no deadline or overdue noise before the plan starts; auto start nev
 
 test('plain names: blocks, lanes, plan size, margin text', () => {
   assert.equal(P.blockName('M5'), 'Probability I');
-  assert.equal(P.blockName('P13'), 'GATE full mocks and CS revision');
+  assert.equal(P.blockName('P13'), 'GATE mocks and revision');
   assert.equal(P.blockName('M-extra'), 'Maths extras');
   assert.equal(P.blockName('zzz'), 'zzz');
   assert.equal(P.laneName('M'), 'Maths');
@@ -709,9 +716,10 @@ test('typical exam allowance: one shared helper, about 19% of the remaining span
 test('block names come from titles: short, unique, no leftover codes; risk titles use them', () => {
   const names = D.blocks.map((b) => P.blockName(b.id));
   assert.equal(new Set(names).size, names.length, 'names are unique');
-  names.forEach((n) => { assert.ok(n.length <= 36 && !/[(:]/.test(n) && !/^[MP]\d+$/.test(n), n); });
-  assert.equal(P.blockName('M6'), 'Calculus III');
-  assert.equal(P.blockName('M1'), 'Proofs');
+  names.forEach((n) => { assert.ok(n.length <= 30 && !/^[MP]\d+$/.test(n), n); });
+  D.blocks.forEach((b) => assert.ok(b.short && b.short.length <= 30, b.id + ' has a short name of at most 30 characters'));
+  assert.equal(P.blockName('M6'), 'Calculus III + Probability II');
+  assert.equal(P.blockName('M1'), 'Proofs (Rosen ch 1)');
   assert.equal(P.shortBlockTitle('Complete search, greedy, binary search, two pointers, prefix sums'), 'Complete search, greedy');
   const r = P.risks(mk(), TODAY).filter((x) => /^deadline-/.test(x.id));
   assert.ok(r.length > 0);
@@ -723,7 +731,7 @@ test('plainNames converts whole block ids only and leaves the CSES counts string
   const cses = D.targets.find((t) => /cumulative/.test(t.item)).min;
   assert.equal(cses, 'P1 10, P2 34, P3 44, P4 52, P5 68');
   assert.equal(P.plainNames(cses), cses);
-  assert.equal(P.plainNames('M5 and P13 slip'), 'Probability I and GATE full mocks and CS revision slip');
+  assert.equal(P.plainNames('M5 and P13 slip'), 'Probability I and GATE mocks and revision slip');
   assert.equal(P.plainNames('M-extra, M99, scope core'), 'Maths extras, M99, plan size Standard');
   assert.equal(P.plainNames('see docs/06'), 'see the plan notes');
 });

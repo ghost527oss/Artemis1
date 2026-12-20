@@ -67,13 +67,21 @@ test('known counts: CSES 10 sections, learncpp, 18.01SC, 18.06SC, CPH, tracker b
   assert.equal(byBook('rosen').length, 6);
   const get = (id) => B.books.find((b) => b.id === id);
   assert.equal(get('ross').total, 467);
-  assert.equal(get('strang').total, 459);
+  assert.equal(get('strang').total, 458); // Appendix A starts on p 459 (your tracker said 459)
   assert.equal(get('cph').pageStart, 3);
+  assert.equal(byBook('islp').length, 13);
+  assert.equal(byBook('harris').length, 29);
+  assert.equal(byBook('d2l').length, 8);
+  assert.equal(byBook('o18650').reduce((a, i) => a + i.total, 0), 24);
 });
 
 test('unverified chapter pages are flagged, mappings and editions are present', () => {
-  assert.ok(byBook('ross').every((i) => i.verified === false && i.pageStart === null));
-  assert.ok(byBook('strang').every((i) => i.verified === false && i.pageStart === null));
+  // Ross 10th and Strang 4th were verified in the second pass: pages come from the contents pages.
+  const ranges = (id) => byBook(id).map((i) => i.pageStart + '-' + i.pageEnd).join(' ');
+  assert.equal(ranges('ross'), '1-21 22-57 58-118 119-188 189-236 237-302 303-393 394-429 430-449 450-467');
+  assert.equal(ranges('strang'), '1-76 77-158 159-224 225-259 260-344 345-389 390-416 417-458');
+  assert.ok(byBook('ross').concat(byBook('strang')).every((i) => i.verified === true));
+  assert.ok(byBook('mit6006').concat(byBook('leetcode'), byBook('clrs'), byBook('quantpz')).every((i) => i.verified === false));
   assert.ok(B.mappings.length >= 3);
   assert.deepEqual(B.editions.map((e) => e.edition), ['7th', '8th']);
   assert.ok(B.items.some((i) => i.book === 'bh' && i.tag === 'optional'));
@@ -92,4 +100,22 @@ test('no em dashes in book data', () => {
 
 test('browser global', () => {
   assert.equal(globalThis.A1.books, B);
+});
+
+test('every item has goals; skipped items are optional; every book with unverified rows or assumed pages has a note', () => {
+  const GOALS = ['gate', 'quant', 'aiml', 'swe'];
+  for (const i of B.items) {
+    assert.ok(Array.isArray(i.goals) && i.goals.length >= 1, i.id + ' goals');
+    for (const g of i.goals) assert.ok(GOALS.includes(g), i.id + ' ' + g);
+    assert.equal(typeof i.skip, 'boolean', i.id);
+    if (i.skip) assert.equal(i.tag, 'optional', i.id + ' skipped items are optional');
+    assert.equal(typeof i.track, 'boolean', i.id);
+  }
+  for (const b of B.books) {
+    assert.ok(b.rowWord, b.id + ' rowWord');
+    const its = byBook(b.id);
+    const needsNote = !b.verified || its.some((i) => i.unit === 'chapters' && !i.track);
+    if (needsNote) assert.ok(b.caution.length > 20, b.id + ' needs a note');
+  }
+  assert.ok(B.books.every((b) => byBook(b.id).length > 0), 'every book has rows');
 });

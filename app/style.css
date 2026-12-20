@@ -296,3 +296,40 @@ details.tablebox > summary { font-size: 14px; }
 .nav.sub { padding-left: 16px; }
 [hidden] { display: none !important; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* Syllabus: book first */
+details.bookbox { padding: 0 12px; }
+details.bookbox > summary.book { display: grid; grid-template-columns: minmax(0, 1fr) 190px 120px 84px; align-items: center; gap: 4px 14px; padding: 10px 0; cursor: pointer; font-weight: 400; }
+summary.book .bname { font-weight: 700; min-width: 0; overflow-wrap: anywhere; }
+summary.book .bcount, summary.book .bess { font: 12px var(--mono); color: var(--muted); white-space: nowrap; }
+summary.book .bcount { text-align: right; } summary.book .bess { text-align: right; }
+summary.book .meter { margin: 0; }
+p.note { margin: 6px 0; padding: 8px 10px; border: 1px solid var(--warn); background: var(--warn-bg); border-radius: 3px; font-size: 13px; }
+.chapters { border-top: 1px solid var(--rule); }
+details.chapter { border: 0; border-bottom: 1px solid var(--rule); border-radius: 0; background: none; margin: 0; padding: 0; }
+details.chapter > summary.chap { display: grid; grid-template-columns: minmax(0, 2.2fr) minmax(0, 2fr) minmax(0, 1.6fr) auto; align-items: center; gap: 4px 12px; padding: 8px 0; cursor: pointer; font-weight: 400; }
+summary.chap .cname { font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+summary.chap .cmeta { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+summary.chap .cwhen { font-size: 13px; color: var(--muted); min-width: 0; }
+summary.chap .cstat { white-space: nowrap; display: flex; align-items: center; gap: 4px; }
+.goal { display: inline-block; font: 600 11px/1 var(--mono); padding: 3px 6px; border: 1px solid var(--rule); border-radius: 3px; color: var(--ink); background: transparent; white-space: nowrap; }
+.chip.essential { border-color: var(--ink); font-weight: 700; }
+.chip.stretch { color: var(--ink); }
+.chip.optional, .chip.not-started { color: var(--muted); }
+.ceditor { padding: 0 0 12px; }
+.ceditor .cform { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px 12px; margin: 8px 0; }
+.ceditor .cform label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--muted); }
+.ceditor .cform label.wide, .ceditor .cform p.wide { grid-column: 1 / -1; }
+.ceditor input[type=number], .ceditor input[type=date], .ceditor input[type=text] { width: 100%; min-width: 0; }
+details.notneeded { margin: 6px 0; padding: 0 12px; }
+details.notneeded > summary { font-size: 13px; color: var(--muted); }
+.chart .gbar.cond { stroke-dasharray: 4 3; fill: none; }
+@media (max-width: 720px) {
+  details.bookbox > summary.book { grid-template-columns: minmax(0, 1fr) auto; }
+  summary.book .meter { grid-column: 1 / -1; grid-row: 2; }
+  summary.book .bcount { grid-column: 1; grid-row: 3; } summary.book .bess { grid-column: 2; grid-row: 3; text-align: right; }
+  details.chapter > summary.chap { grid-template-columns: minmax(0, 1fr) auto; }
+  summary.chap .cmeta { grid-column: 1 / -1; grid-row: 2; }
+  summary.chap .cwhen { grid-column: 1 / -1; grid-row: 3; }
+  summary.chap .cstat { grid-column: 2; grid-row: 1; }
+}
