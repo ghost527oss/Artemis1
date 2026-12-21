@@ -19,6 +19,7 @@
   var SVG_NS = 'http://www.w3.org/2000/svg';
   var CH = A1.charts;
   var BK = A1.books;
+  var PRD0 = A1.data.projects;
 
   var state = store.load();
   var weekOffset = 0;
@@ -198,7 +199,7 @@
     return el('section', { className: 'about' }, [el('h3', { text: 'About this goal' }),
       el('p', { text: 'Sit GATE 2029' + (gate ? ' (exam ' + gate.date + ')' : '') + ' with a solid maths and programming base, and build the contest rating, C++ project and competition record that quant and software employers can check. Two lanes run side by side: maths and programming. Each lane is a row of blocks; each block is a few chapters or lectures plus a timed test.' }),
       extra || '',
-      el('p', null, [el('a', { href: '#milestones', text: 'Milestones' }), ' | ', el('a', { href: '#timeline', text: 'Timeline' }), ' | ', el('a', { href: '#syllabus', text: 'Syllabus' })])]);
+      el('p', null, [el('a', { href: '#milestones', text: 'Milestones' }), ' | ', el('a', { href: '#timeline', text: 'Timeline' }), ' | ', el('a', { href: '#syllabus', text: 'Syllabus' }), ' | ', el('a', { href: '#projects', text: 'Projects' })])]);
   }
   function fitShort(g, p) {
     if (!g) return 'The GATE 2029 date is missing from the plan data.';
@@ -341,7 +342,7 @@
   }
   function riskList(today) {
     var c = derived(today);
-    if (!c.r) c.r = PC.risks(state, today);
+    if (!c.r) c.r = PC.risks(state, today).concat(A1.projects.risks(state, today));
     return c.r;
   }
   function gate29(today) {
@@ -495,7 +496,7 @@
     var marks = gateMarks(today);
     var w = chartW(1);
     out.push(rows.length ? el('div', { className: 'chartwrap' }, CH.gantt(rows, { from: from, to: to, width: w, flags: flags, marks: marks, rowH: 18, label: 'Projected block dates' })) : empty('All blocks are done.'));
-    out.push(el('p', { className: 'legend' }, [el('span', { className: 'sw' }), 'Maths ', el('span', { className: 'sw p' }), 'Programming. ', 'Red bars end after GATE 2029. Dashed bars run only if needed. Blocks after GATE 2029 are the rest of the degree: statistics, a second project and interview prep. Hover a name for the full title. Flags are deadlines, which never move.']));
+    out.push(el('p', { className: 'legend' }, [el('span', { className: 'sw' }), 'Maths ', el('span', { className: 'sw p' }), 'Programming. ', 'Red bars end after GATE 2029. Dashed bars run only if needed. Blocks after GATE 2029 are the rest of the degree: statistics and interview prep. Hover a name for the full title. Flags are deadlines, which never move.']));
     out.push(el('div', { className: 'alert' + (cpt.tripped ? ' bad' : '') }, [chipc(cpt.tripped ? 'Missed' : 'Clear', cpt.tripped ? 'high' : 'ok'), ' Checkpoint on ' + cpt.date + ': ' +
       (cpt.marginDays === null ? 'no data yet' : marginLabel(cpt.marginDays) + ' for ' + PC.blockName('M15') + ' and ' + PC.blockName('P12')) + '. ',
       why('GATE 2030 is the second try. If ' + PC.blockName('M15') + ' or ' + PC.blockName('P12') + ' would end after the checkpoint date, the plan says to plan for 2030 instead. Planned dates assume no exam periods and ' + D.planHoursPerWeek + ' h weeks; projected dates use your exam weeks, your logged pace and done ticks.')]));
@@ -1240,19 +1241,22 @@
     var planStart = el('input', { type: 'date', value: S.isISO(st.planStart) ? st.planStart : '' });
     var cap = {};
     ['college', 'holiday', 'exam'].forEach(function (k) { cap[k] = el('input', { type: 'number', min: k === 'college' ? 1 : 0, max: 100, step: k === 'college' ? 0.5 : 1, value: st.capacity[k], placeholder: k === 'college' ? 'e.g. 15' : '' }); });
+    var projH = el('input', { type: 'number', min: 1, max: 40, step: 0.5, value: st.projectHours });
     var general = el('form', { onsubmit: function (ev) {
       ev.preventDefault();
       if (planStart.value !== '' && !S.isISO(planStart.value)) { showMsg('Enter a valid plan start date, or clear it for automatic.'); return; }
       st.planStart = planStart.value;
       st.capacity.college = cap.college.value === '' ? '' : Math.max(1, Math.min(100, num(cap.college.value, 1)));
       ['holiday', 'exam'].forEach(function (k) { st.capacity[k] = num(cap[k].value, st.capacity[k]); });
+      st.projectHours = Math.max(1, Math.min(40, num(projH.value, PRD0.hoursPerWeek)));
       commit('Settings saved.');
-    } }, [field('Hours I can study per week', cap.college), field('Plan start (blank = automatic)', planStart), field('Holiday week h (shown only)', cap.holiday),
+    } }, [field('Hours I can study per week', cap.college), field('Hours per week for projects', projH), field('Plan start (blank = automatic)', planStart), field('Holiday week h (shown only)', cap.holiday),
       field('Exam week h (shown only)', cap.exam), el('button', { type: 'submit', text: 'Save' })]);
     var capNote = el('p', { className: 'muted', text: 'Plan start now: ' + PC.planStartOf(state, today) + (S.isISO(st.planStart) ? ' (set by you)' : ' (automatic: your first logged session, or today until you log one)') +
       '. Your weekly hours drive every target, projection and the GATE 2029 check. Block lengths assume ' + D.planHoursPerWeek + ' h weeks, so fewer hours stretch every projected block (18 h: x' +
       round1(D.planHoursPerWeek / 18) + '). Holiday weeks do not shorten blocks automatically: finish early and tick the block done.' });
 
+    var projNote = el('p', { className: 'muted', text: 'Your study hours per week are for study only; project hours are extra. Project hours (default ' + PRD0.hoursPerWeek + ') are used only inside a project stage window, so they never change your study targets or the GATE 2029 check.' });
     var bs = el('input', { type: 'date', required: true });
     var be = el('input', { type: 'date', required: true });
     var bl = el('input', { type: 'text', maxlength: 100, placeholder: 'e.g. Sem 2 end exams' });
@@ -1300,7 +1304,7 @@
     var rosen = select([{ value: '8', text: '8th (the app\'s data)' }, { value: '7', text: '7th' }, { value: 'unknown', text: 'Not sure' }], st.rosenEdition);
     rosen.onchange = function () { st.rosenEdition = rosen.value; commit('Rosen edition saved.'); };
 
-    return [el('h2', { text: 'Settings' }), general, capNote,
+    return [el('h2', { text: 'Settings' }), general, capNote, projNote,
       el('h3', { text: 'Exam weeks' }), examList, examForm,
       el('div', { className: 'row' }, [field('Rosen edition', rosen), field('Plan size', scopeSel), field('Ramp-up: start lower than your weekly hours (optional)', startH)]),
       el('h3', { text: 'Exam and busy periods' }),
@@ -1314,7 +1318,7 @@
       busyForm,
       el('h3', { text: 'Backup' }),
       el('p', { className: 'muted', text: 'Data lives only in this browser (localStorage). Export a backup every week.' }),
-      state.archived && state.archived.entries.length ? el('p', { className: 'muted', text: state.archived.entries.length + ' entries from removed books archived' }) : '',
+      state.archived && state.archived.entries.length ? el('p', { className: 'muted', text: state.archived.entries.length + ' entries from removed books and blocks archived (kept in your export)' }) : '',
       el('div', { className: 'row' }, [
         el('button', { type: 'button', text: 'Export JSON', onclick: function () { store.exportFile(state, today); } }),
         field('Import JSON', file),
@@ -1390,7 +1394,12 @@
       commit();
     } });
     var sub, viz;
-    if (info.numeric) {
+    if (m.projects) {
+      var ms = A1.projects.milestoneStatus(state, m.projects);
+      sub = ms.text;
+      viz = el('div', { className: 'mtext' }, [el('div', null, [el('b', { text: 'Minimum: ' }), m.min]), el('a', { href: '#projects', text: 'Open Projects' })]);
+      status.value = state.milestones[msKey(m)] || (ms.allDone ? 'hit' : 'not set');
+    } else if (info.numeric) {
       sub = cur === null ? 'No value yet' + (MS_NOTE[m.metric] ? '. Add contests or problems to see it.' : '. Enter your result when you have it.')
         : 'Now ' + cur + (info.next ? '; ' + info.toNext + ' to go for ' + info.next : '; all levels reached');
       viz = CH.levelBar(info, { width: 340 });
@@ -1606,11 +1615,137 @@
     f.hours.focus();
   }
 
+  // ---------- projects ----------
+
+  var PJ = A1.projects;
+  var PRD = D.projects;
+  var PSTATUS = { done: 'Done', current: 'In progress', upcoming: 'Not started', overdue: 'Past plan date' };
+  function pStatusChip(s) { return chipc(PSTATUS[s] || s, String(s)); }
+  function fmtRange(a, b) { return a === b ? String(a) : a + '-' + b; }
+
+  function projectLogForm(today) {
+    var f = {
+      date: el('input', { type: 'date', value: today, required: true }),
+      stage: select(PRD.stages.map(function (s) { return { value: s.id, text: s.name }; }), PJ.project(state, today).stages.filter(function (r) { return r.status === 'current'; }).map(function (r) { return r.id; })[0] || 'S0'),
+      hours: el('input', { type: 'number', min: 0.25, max: 24, step: 0.25, required: true }),
+      note: el('input', { type: 'text', maxlength: 200 })
+    };
+    f.stage.setAttribute('aria-label', 'Stage');
+    return el('form', { className: 'row', onsubmit: function (ev) {
+      ev.preventDefault();
+      var r = PJ.addLog(state, { date: f.date.value, stage: f.stage.value, hours: f.hours.value, note: f.note.value });
+      if (!r.ok) { showMsg(r.error); return; }
+      state.projects = r.projects;
+      commit('Project hours saved. This is not counted as study time.');
+    } }, [field('Date', f.date), field('Stage', f.stage), field('Hours', f.hours), field('Note', f.note), el('button', { type: 'submit', className: 'primary', text: 'Add project hours' })]);
+  }
+
+  function stageCard(r, today, firstOpen) {
+    var s = r.stage, id = s.id;
+    var late = r.lateDays > 0 && !r.done;
+    var box = el('button', { type: 'button', className: r.done ? '' : 'primary', text: r.done ? 'Reopen' : 'Done', 'aria-label': (r.done ? 'Reopen ' : 'Mark done: ') + s.name, onclick: function () {
+      state.projects = PJ.setStageDone(state, id, !r.done, today);
+      commit(r.done ? s.name + ' reopened.' : s.name + ' marked done.');
+    } });
+    var list = el('ul', { className: 'checklist' }, r.items.map(function (i) {
+      return el('li', null, el('label', { className: 'check' }, [
+        el('input', { type: 'checkbox', checked: i.ticked, onchange: function (ev) { state.projects = PJ.tickItem(state, id, i.key, ev.target.checked); commit(); } }), ' ', i.text]));
+    }));
+    var proj = r.done ? 'Done ' + r.done : 'Projected end ' + r.projected.likely.end + (late ? ' (' + r.lateDays + ' days after plan)' : '');
+    function notes(title, arr) { return el('div', null, [el('h5', { text: title }), el('ul', { className: 'plain' }, arr.map(function (t) { return el('li', { text: t }); }))]); }
+    return el('section', { className: 'card pstage ' + r.status + (late ? ' late' : '') }, [
+      el('div', { className: 'phead' }, [el('h4', { text: s.name }), pStatusChip(r.status), box]),
+      el('p', { className: 'muted mini' }, [s.when + '. Plan ' + s.start + ' to ' + s.end + '. ', proj + '.']),
+      el('p', { className: 'pdeliver', text: s.deliverable }),
+      el('p', { className: 'mini' }, [el('b', { text: r.logged + ' h logged' }), ' of ' + fmtRange(r.hoursMin, r.hoursMax) + ' h planned. ' + r.itemsDone + ' of ' + r.itemsTotal + ' items ticked.']),
+      list,
+      el('details', { className: 'tablebox' }, [el('summary', { 'data-key': 'pj-' + id, text: 'Learn, interview, measure, mistakes' }), el('div', { className: 'pnotes' }, [
+        notes('What to learn', s.learn), notes('Interview questions it prepares for', s.interview), notes('How to measure results', s.measure), notes('Mistakes to avoid', s.mistakes)])])
+    ]);
+  }
+
+  function viewProjects(today) {
+    var p = PJ.project(state, today), prog = p.progress, h = PJ.hft(state, today, p);
+    var out = [el('div', { className: 'pagehead' }, [el('h2', { text: 'Projects' }),
+      el('p', { className: 'muted', text: PRD.title + ': one staged project, tracked on its own. It is not part of the study lanes, syllabus, targets or study log.' })])];
+
+    // Visuals first: overall progress, hours against budget, stage timeline.
+    var pct = Math.round(prog.frac * 100);
+    var first = PRD.stages[0].start, last = PRD.stages[PRD.stages.length - 1].end;
+    var from = S.addDays(today < first ? today : first, -14), to = S.addDays(last > today ? last : today, 21);
+    var budget = CH.budget(p.stages.map(function (r) { return { label: r.stage.short, used: r.logged, min: r.hoursMin, max: r.hoursMax }; }), { width: chartW(0.5), label: 'Project hours used against budget' });
+    out.push(el('div', { className: 'hero' }, [
+      card('', [el('h4', { text: 'Overall progress' }),
+        el('div', { className: 'rings' }, ringBox(prog.frac, pct + '%', 'Project', prog.stagesDone + ' of ' + PRD.stages.length + ' stages done')),
+        el('p', { className: 'mini', text: prog.itemsDone + ' of ' + prog.itemsTotal + ' checklist items ticked. ' + prog.hoursLogged + ' h logged of about ' + prog.hoursPlannedMin + '-' + prog.hoursPlannedMax + ' h.' })]),
+      card('', [el('h4', { text: 'Hours used against budget' }), el('div', { className: 'chartwrap' }, budget),
+        el('p', { className: 'legend', text: 'Outline = planned range, tick = lower end, filled bar = hours you logged.' })])
+    ]));
+    var rows = p.stages.map(function (r) {
+      return { label: r.stage.short, full: r.stage.name, start: r.stage.start, end: r.stage.end, cls: (r.lateDays > 0 && !r.done ? 'late' : r.done ? 'done' : 'p') };
+    });
+    var flags = h ? [{ date: h.deadline.date, label: 'HFT28 applications' }] : [];
+    var marks = [{ date: today, label: 'Today' }];
+    out.push(el('div', { className: 'chartwrap' }, CH.gantt(rows, { from: from, to: to, width: chartW(1), flags: flags, marks: marks, rowH: 18, groupH: 0, label: 'Project stages' })));
+    out.push(el('p', { className: 'legend' }, ['Bars are the planned windows. Red = projected to end after its window. Green = done. ',
+      'Stage 0 and Stage 1 share one window: Stage 0 is a small first step inside it.']));
+
+    // HFT28 link.
+    if (h) {
+      var cls = h.late ? ' bad' : ' good';
+      out.push(el('div', { className: 'alert' + cls }, [chipc(h.done ? 'Done' : h.late ? 'Late' : 'On plan', h.done ? 'done' : h.late ? (h.pastDeadline ? 'high' : 'medium') : 'ok'),
+        ' Internship applications (HFT28, about ' + h.deadline.date + '): Stage 2 is planned to end ' + h.plannedEnd + '. ' +
+        (h.done ? 'It is done.' : 'At your project pace it ends ' + h.projectedEnd + ' (' + marginLabel(h.marginDays) + ' before the postings date).') + ' ',
+        why('Stage 2 is the replay and benchmark. Finish it before the postings so the repo has real numbers. If it is projected after its planned end, it shows in Risks. ' + PRD.honestNote)]));
+    }
+
+    // Pace.
+    out.push(el('p', { className: 'muted mini' }, ['Project pace: ' + p.hours.source + '. ', 'Project hours are extra to your study hours and are used only inside a stage window. ', el('a', { href: '#settings', text: 'Change in Settings' }), '.']));
+
+    // Stages.
+    out.push(el('h3', { text: 'Stages' }));
+    out.push(el('div', { className: 'pstages' }, p.stages.map(function (r) { return stageCard(r, today); })));
+
+    // Optional extensions.
+    out.push(el('h3', { text: 'Optional extensions' }));
+    out.push(el('div', { className: 'card' }, PRD.extensions.map(function (x) {
+      var d = state.projects.ext[x.id];
+      return el('div', { className: 'mrow', style: 'grid-template-columns:minmax(0,1fr) auto' }, [
+        el('div', { className: 'mname' }, [x.name, el('span', { className: 'msub', text: x.note })]),
+        el('label', { className: 'check' }, [el('input', { type: 'checkbox', checked: !!d, 'aria-label': 'Done: ' + x.name, onchange: function (ev) {
+          state.projects = PJ.setExtensionDone(state, x.id, ev.target.checked, today); commit(); } }), d ? ' Done ' + d : ' Done'])]);
+    })));
+
+    // Log.
+    var logs = state.projects.logs.slice().sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : 0; });
+    out.push(el('h3', { text: 'Project hours log' }));
+    out.push(el('p', { className: 'muted', text: 'Separate from the study log. These hours never change your study targets or the GATE 2029 check.' }));
+    out.push(projectLogForm(today));
+    out.push(logs.length ? table(['Date', 'Stage', 'Hours', 'Note', ''], logs.slice(0, 30).map(function (l) {
+      var st = PJ.stageById(l.stage);
+      return [l.date, st ? st.short : l.stage, String(l.hours), l.note, el('button', { type: 'button', className: 'small', text: 'Delete', 'aria-label': 'Delete project log ' + l.date, onclick: function () {
+        state.projects = PJ.removeLog(state, l.id); commit('Project log deleted.'); } })];
+    }), null, true) : empty('No project hours logged yet.'));
+    if (logs.length > 30) out.push(el('p', { className: 'muted mini', text: 'Showing the latest 30 of ' + logs.length + '. All are kept and exported.' }));
+
+    // About.
+    out.push(el('section', { className: 'about' }, [el('h3', { text: 'About this project' }),
+      el('p', { text: 'Build a C++ order book, replay free real market data through it, measure it honestly, then add features, a baseline-to-gradient-boosting model and a backtester, and write up what you found. It is built in six stages so each one ships something you can show.' }),
+      el('p', { text: PRD.honestNote }),
+      el('p', { text: 'It does not claim a profitable trading strategy. Free sample data is for learning and for showing method, not for proving returns.' }),
+      el('h4', { text: 'Mistakes to avoid' }),
+      el('ul', { className: 'plain' }, PRD.mistakes.map(function (m) { return el('li', null, [el('b', { text: m.tag }), ' (' + m.stages.map(function (id) { return PJ.stageById(id).short; }).join(', ') + ')']); })),
+      el('h4', { text: 'Data and tools (all free)' }),
+      el('ul', { className: 'plain' }, PRD.sources.map(function (x) { return el('li', null, [x.url ? link(x.name, x.url) : x.name, ' (' + x.cost + '). ' + x.note + '.']); })),
+      el('p', null, [el('a', { href: '#timeline', text: 'Timeline' }), ' | ', el('a', { href: '#risks', text: 'Risks' }), ' | ', el('a', { href: '#settings', text: 'Settings' })])]));
+    return out;
+  }
+
   // ---------- navigation ----------
 
   var NAV = [
     { group: 'Overview', items: [['dashboard', 'Dashboard'], ['targets', 'Targets'], ['milestones', 'Milestones'], ['risks', 'Risks'], ['reports', 'Reports']] },
-    { group: 'Plan', items: [['timeline', 'Timeline'], ['syllabus', 'Syllabus'], ['planner', 'Planner'], ['deadlines', 'Deadlines']] },
+    { group: 'Plan', items: [['timeline', 'Timeline'], ['projects', 'Projects'], ['syllabus', 'Syllabus'], ['planner', 'Planner'], ['deadlines', 'Deadlines']] },
     { group: 'Record', items: [['log', 'Study log'], ['problems', 'Mistakes'], ['metrics', 'Metrics'], ['review', 'Review']] },
     { group: 'App', items: [['settings', 'Settings']] }
   ];
@@ -1646,7 +1781,7 @@
   var VIEWS = {
     dashboard: viewDashboard, timeline: viewTimeline, syllabus: viewSyllabus, planner: viewPlanner,
     log: viewLog, problems: viewProblems, deadlines: viewDeadlines, metrics: viewMetrics,
-    review: viewReview, settings: viewSettings, targets: viewTargets, milestones: viewMilestones, risks: viewRisks, reports: viewReports
+    projects: viewProjects, review: viewReview, settings: viewSettings, targets: viewTargets, milestones: viewMilestones, risks: viewRisks, reports: viewReports
   };
 
   function render() {

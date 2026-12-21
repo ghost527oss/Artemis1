@@ -48,7 +48,7 @@ Run A as the base plan. B and D are parallel bets that reuse the same work.
 ## What a recruiter can check without knowing your college (in order)
 
 1. Competition ranks: Codeforces rating, ICPC regional, IICPC CodeFest/QuantFest, IMC Prosperity.
-2. One deep C++ performance project with tests and latency benchmarks (Project 1: MVP in P7, v2 in P11).
+2. One deep C++ performance project with tests and latency benchmarks (the order-book lab, tracked in Projects, docs/11).
 3. A referral (contest communities, open source, alumni of programs you attend).
 4. CGPA. Used as a filter; many programs state cutoffs (often 8.0 or higher). Keep it high.
 

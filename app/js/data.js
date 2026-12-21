@@ -38,6 +38,9 @@
  *   collegeDays: [{day, M, P}]                 docs/07 example week; planner uses it
  *   gaFrom: iso                                weekly GA set on Sundays until GATE29
  *   planHoursPerWeek: number                   college-week hours the block weeks assume
+ *   projects: {title, hoursPerWeek, learnItems, stages: [{id: 'S0'..'S5', name, short, when, start, end, hoursMin, hoursMax, dependsDeadline?: [deadlineId] (S2: HFT28),
+ *             deliverable, items: [{key, text}], learn, interview, measure, mistakes}], extensions: [{id, name, note}],
+ *             mistakes: [{tag, stages}], honestNote, sources}   docs/11; tracked in the Projects view, not in the study lanes
  *   settings: {planStart, capacity: {college, holiday, exam},
  *              busyPeriods: [{start, end, label, estimate}]}
  *     busyPeriods default to an empty list: the user adds real exam weeks.
@@ -95,20 +98,18 @@
       { id: 'P4', lane: 'P', short: 'Recursion, backtracking, DP', title: 'Recursion, backtracking, DP intro', weeks: 6, notBefore: null, sources: 'CPH 5.3, ch 7; CSES DP', exitTest: '8 CSES DP solved; 2 unseen DP problems in 60 min', dependsDeadline: [] },
       { id: 'P5', lane: 'P', short: 'Graphs and number theory', title: 'Graphs, number theory basics', weeks: 7, notBefore: null, sources: 'CPH ch 11-13, ch 21; CSES Graph, Mathematics; AtCoder ABC', exitTest: 'CSES total >=60; ABC A-C in 60 min', dependsDeadline: ['ICPC27'] },
       { id: 'P6', lane: 'P', short: 'GATE DS + Algorithms', title: 'GATE Programming and DS + Algorithms (10 wk), then trees, DSU, MST, segment tree (4 wk)', weeks: 14, notBefore: null, sources: 'PW lectures (Programming and DS, Algorithms) + GATE Overflow PYQs; CPH ch 14-15, 9.2-9.3; CF Div 2', exitTest: 'GATE DS + Algo PYQ set timed >=70%', dependsDeadline: [GATE] },
-      { id: 'P7', lane: 'P', short: 'Project 1: order book', title: 'Project 1 MVP: C++ limit order book and matching engine (single-threaded)', weeks: 6, notBefore: null, sources: 'learncpp, cppreference', exitTest: 'Public repo with unit tests, replay test and latency benchmark (median, p99)', dependsDeadline: ['HFT28'] },
       { id: 'P8', lane: 'P', short: 'GATE Digital Logic', title: 'GATE Digital Logic', weeks: 4, notBefore: null, sources: 'PW lectures (Digital Logic) + GATE Overflow PYQs', exitTest: 'DL PYQ set timed >=70%', dependsDeadline: [GATE] },
       { id: 'P9', lane: 'P', short: 'GATE Computer Organization', title: 'GATE Computer Organization and Architecture', weeks: 6, notBefore: null, sources: 'PW lectures (Computer Organization and Architecture) + GATE Overflow PYQs', exitTest: 'COA PYQ set timed >=70%', dependsDeadline: [GATE] },
       { id: 'P10', lane: 'P', short: 'Interview sprint', title: 'Interview sprint: timed OA sets, C++ questions, mock interviews', weeks: 4, notBefore: null, sources: 'CF virtual contests; NeetCode 150 (missed patterns only); learncpp', exitTest: '8 timed OA-style sets; 4 mock interviews logged', dependsDeadline: [] },
-      { id: 'P11', lane: 'P', short: 'GATE OS + Project 1 v2', title: 'GATE OS (5 wk), then Project 1 v2: threads and a lock-free queue (2 wk)', weeks: 7, notBefore: null, sources: 'PW lectures (Operating System) + GATE Overflow PYQs; cppreference (std::thread, std::atomic)', exitTest: 'OS PYQ set timed >=70%; v2 benchmark published', dependsDeadline: [GATE] },
+      { id: 'P11', lane: 'P', short: 'GATE OS', title: 'GATE OS', weeks: 5, notBefore: null, sources: 'PW lectures (Operating System) + GATE Overflow PYQs', exitTest: 'OS PYQ set timed >=70%', dependsDeadline: [GATE] },
       { id: 'P12', lane: 'P', short: 'GATE DBMS + Networks', title: 'GATE DBMS (4 wk), then Computer Networks (5 wk)', weeks: 9, notBefore: null, sources: 'PW lectures (Databases, Computer Networks) + GATE Overflow PYQs', exitTest: 'DBMS and CN PYQ sets timed >=70%', dependsDeadline: [GATE] },
       { id: 'P13', lane: 'P', short: 'GATE mocks and revision', title: 'GATE full mocks and CS revision', weeks: 4, notBefore: '2028-12-21', sources: 'Paid mock series (only spend); own error log', exitTest: '8 full mocks; last 3 in the target rank band', dependsDeadline: [GATE], note: 'Slack before: first GATE revision pass (mixed PYQ sets), retests, end-sem exams' },
-      { id: 'P14', lane: 'P', short: 'Project 2 / open source', title: 'Project 2 or open-source contributions', weeks: 10, notBefore: '2029-02-05', sources: 'Own project; cppreference or the project\'s own docs', exitTest: 'Public repo or merged pull requests, with a README that says what you measured', dependsDeadline: [], post: true },
       { id: 'P15', lane: 'P', short: 'Full-time interview prep', title: 'Interview prep for full-time recruiting', weeks: 10, notBefore: '2029-08-01', sources: 'CF virtual contests; NeetCode 150 (missed patterns only); Brainstellar; Zetamac', exitTest: '8 timed OA-style sets; 6 mock interviews logged', dependsDeadline: [], post: true }
     ],
 
     outline: [
-      { period: 'Feb 2029', laneM: 'GATE 2029 (attempt 1)', laneP: '', notes: 'Blocks M17, M21, P14 and P15 start after the exam' },
-      { period: 'Feb-Apr 2029', laneM: 'M17 Statistics (18.650 with Wasserman)', laneP: 'P14 Project 2 or open-source work', notes: 'May-Jul 2029 is left free for a summer internship, slack and the GATE 2029 result' },
+      { period: 'Feb 2029', laneM: 'GATE 2029 (attempt 1)', laneP: '', notes: 'Blocks M17, M21 and P15 start after the exam. Projects Stage 4 (backtester) starts after it too' },
+      { period: 'Feb-Apr 2029', laneM: 'M17 Statistics (18.650 with Wasserman)', laneP: '', notes: 'May-Jul 2029 is left free for a summer internship, slack and the GATE 2029 result' },
       { period: 'Aug-Oct 2029', laneM: 'M21 GATE 2030 prep, only if attempt 1 is weak (decide by Aug 2029)', laneP: 'P15 Interview prep for full-time recruiting', notes: 'Full-time recruiting runs Aug 2029-Jun 2030' },
       { period: 'Jan-Jun 2030', laneM: 'GATE 2030 (attempt 2) only if needed, Feb 2030', laneP: '', notes: 'M.Tech counselling ~Mar-Jun 2030' }
     ],
@@ -192,7 +193,6 @@
       { id: 'P6-b', blockId: 'P6', title: 'GATE PYQs: Programming and DS, Algorithms (weeks 8-10)', source: 'GATE Overflow', guidance: 'Topic-wise, then timed set', target: 'PYQ set >=70%' },
       { id: 'P6-c', blockId: 'P6', title: 'CPH ch 14 Tree algorithms, 15 Spanning trees (union-find), 9.2-9.3 BIT and segment tree (weeks 11-14)', source: 'CPH', guidance: 'Read, then CF Div 2 problems', target: 'Chapters read' },
 
-      { id: 'P7-a', blockId: 'P7', title: 'Project 1 MVP: C++ limit order book and matching engine', source: 'Own project; learncpp, cppreference', guidance: 'Single-threaded. Price-time priority; add/cancel/modify; unit tests; replay of a synthetic order stream; latency benchmark (median, p99); README with what you measured and optimised. Ship by the block end, not polish', target: 'Public repo with tests and benchmarks' },
 
       { id: 'P8-a', blockId: 'P8', title: 'Digital logic: Boolean algebra, minimisation, combinational and sequential circuits, number representation', source: 'PW lectures (Digital Logic)', guidance: 'Lectures, then GATE PYQs', target: 'DL PYQ set >=70%' },
 
@@ -201,7 +201,6 @@
       { id: 'P10-a', blockId: 'P10', title: 'Timed OA-style sets (CF Div 2 virtuals); missed NeetCode patterns; C++ questions (memory, STL internals, move semantics)', source: 'Codeforces, NeetCode, learncpp', guidance: 'Run alongside applications; see the 72 h rule in docs/06', target: '8 sets; 4 mocks logged' },
 
       { id: 'P11-a', blockId: 'P11', title: 'Operating systems (weeks 1-5)', source: 'PW lectures (Operating System)', guidance: 'Lectures, then GATE OS PYQs', target: 'OS PYQs >=70%' },
-      { id: 'P11-b', blockId: 'P11', title: 'Project 1 v2: feed thread + matching thread over a lock-free SPSC queue; benchmark again (weeks 6-7)', source: 'cppreference (std::thread, std::atomic)', guidance: 'Uses the OS concurrency chapters just finished', target: 'v2 benchmark in the README' },
 
       { id: 'P12-a', blockId: 'P12', title: 'DBMS (weeks 1-4)', source: 'PW lectures (Databases)', guidance: 'Lectures, then GATE PYQs', target: 'PYQ set >=70%' },
       { id: 'P12-b', blockId: 'P12', title: 'Computer networks (weeks 5-9)', source: 'PW lectures (Computer Networks)', guidance: 'Lectures, then GATE PYQs', target: 'PYQ set >=70%' },
@@ -209,7 +208,6 @@
       { id: 'P13-a', blockId: 'P13', title: 'Full-length GATE mocks, 2 per week, each reviewed the next day', source: 'Paid mock series (only spend)', guidance: 'Include the GA section every time', target: '8 full mocks' },
       { id: 'P13-b', blockId: 'P13', title: 'CS subject revision from the mock error log', source: 'Own error log; GATE Overflow', guidance: 'Weakest 2 subjects each week', target: 'Last 3 mocks in the target band' },
 
-      { id: 'P14-a', blockId: 'P14', title: 'Project 2 (for example a backtester or a multithreaded market-data feed handler) or open-source contributions to one organisation', source: 'Own project; project docs', guidance: 'Pick one; ship by the block end. Summer 2029 internship runs alongside if obtained', target: 'Public repo or merged pull requests' },
       { id: 'P15-a', blockId: 'P15', title: 'Timed OA-style sets (CF Div 2 virtuals), missed NeetCode patterns, C++ and probability questions aloud, mock interviews', source: 'Codeforces, NeetCode, Brainstellar, Zetamac', guidance: 'Aug-Oct 2029, alongside applications; see the 72 h rule in docs/06', target: '8 sets; 6 mocks logged' }
     ],
 
@@ -258,7 +256,7 @@
       { period: 'End Y2 (Aug 2028)', metric: 'ICPC India', min: 'Prelim attempted', ambitious: 'Regional qualified', exceptional: 'Strong regional rank' },
       { period: 'End Y2 (Aug 2028)', metric: 'IMC Prosperity (2 entries)', min: 'Entered', ambitious: 'Top 30%', exceptional: 'Top 10%' },
       { period: 'End Y2 (Aug 2028)', metric: 'GATE subjects done', min: 'DM, maths, DSA, algorithms, DL, COA, OS, TOC', ambitious: '', exceptional: '' },
-      { period: 'End Y2 (Aug 2028)', metric: 'Project 1', min: 'Shipped with tests and benchmarks', ambitious: '', exceptional: '' },
+      { period: 'End Y2 (Aug 2028)', metric: 'Order-book project (Stages 0-2)', min: 'Order book, replay and benchmark shipped', ambitious: '', exceptional: '', projects: ['S0', 'S1', 'S2'] },
       { period: 'End Y2 (Aug 2028)', metric: 'Zetamac', min: '40', ambitious: '50', exceptional: '60' },
       { period: 'End Y3 (Aug 2029)', metric: 'Codeforces rating', min: '1700', ambitious: '1900', exceptional: '2100' },
       { period: 'End Y3 (Aug 2029)', metric: 'GATE 2029', min: 'Valid score', ambitious: 'Rank for an IIT M.Tech', exceptional: 'Rank for IISc / top IIT CS' },
@@ -336,7 +334,7 @@
         { subject: 'Probability', name: 'Blitzstein and Hwang, Introduction to Probability + Harvard Stat 110', cost: 'Free', links: [{ label: 'probabilitybook.net', url: 'http://probabilitybook.net/' }, { label: 'stat110.net (unverified)', url: 'https://www.stat110.net/' }, { label: 'Stat 110 lectures', url: 'https://www.youtube.com/playlist?list=PL2SOU6wwxB0uwwH80KTQ6ht66KWxbzTIo' }], blocks: 'M5, M6, M9' },
         { subject: 'Multivariable (selective)', name: 'MIT 18.02SC Multivariable Calculus', cost: 'Free', links: [{ label: 'OCW 18.02SC', url: 'https://ocw.mit.edu/courses/18-02sc-multivariable-calculus-fall-2010/' }], blocks: 'M11' },
         { subject: 'Statistics', name: 'MIT 18.650 Statistics for Applications (lectures and problem sets) + Wasserman, All of Statistics (book)', cost: 'Course and problem sets free; book not free legally: buy or borrow from a library', links: [{ label: 'OCW 18.650', url: 'https://ocw.mit.edu/courses/18-650-statistics-for-applications-fall-2016/' }, { label: 'All of Statistics (Springer)', url: 'https://link.springer.com/book/10.1007/978-0-387-21736-9' }], blocks: 'M17' },
-        { subject: 'C++', name: 'learncpp.com (selected chapters) + cppreference', cost: 'Free', links: [{ label: 'learncpp.com', url: 'https://www.learncpp.com/' }, { label: 'cppreference (unverified)', url: 'https://en.cppreference.com/' }], blocks: 'P1, P7, P11' },
+        { subject: 'C++', name: 'learncpp.com (selected chapters) + cppreference', cost: 'Free', links: [{ label: 'learncpp.com', url: 'https://www.learncpp.com/' }, { label: 'cppreference (unverified)', url: 'https://en.cppreference.com/' }], blocks: 'P1, Projects' },
         { subject: 'CP / DSA', name: 'Laaksonen, Competitive Programmer\'s Handbook (CPH)', cost: 'Free', links: [{ label: 'CPH PDF', url: 'https://cses.fi/book/book.pdf' }], blocks: 'P2-P6' },
         { subject: 'CP practice', name: 'CSES Problem Set, Codeforces, AtCoder ABC', cost: 'Free', links: [{ label: 'CSES', url: 'https://cses.fi/problemset/' }, { label: 'Codeforces', url: 'https://codeforces.com/' }, { label: 'AtCoder', url: 'https://atcoder.jp/' }], blocks: 'P1-P6, ongoing' },
         { subject: 'Contest calendar', name: 'clist.by', cost: 'Free', links: [{ label: 'clist.by', url: 'https://clist.by/' }], blocks: 'Sunday check' },
@@ -388,6 +386,121 @@
     // Dates in docs/01 and docs/10 are computed from this example start (Mon 21 Dec 2026). The app does
     // not use it: the real plan start is the user's first logged session (or this week) unless set in Settings.
     docsExampleStart: '2026-12-21',
+
+    // Projects: the order-book lab, tracked apart from the study lanes (docs/11-projects.md). Project hours are extra:
+    // settings.projectHours h/week, used only inside a stage's window, never taken from the study hours.
+    projects: {
+      title: 'Order-book lab',
+      hoursPerWeek: 5,                  // default for settings.projectHours
+      // learncpp chapters (books.js ids) for Stage 1. They stay in the Books view; their hours count as project hours, not study hours.
+      learnItems: ['learncpp-9', 'learncpp-10', 'learncpp-11', 'learncpp-f', 'learncpp-12', 'learncpp-13', 'learncpp-14', 'learncpp-15', 'learncpp-16', 'learncpp-17', 'learncpp-18'],
+      stages: [
+        { id: 'S0', name: 'Stage 0: Setup', short: 'Setup', when: 'Sep 2027 - Feb 2028', start: '2027-09-06', end: '2028-02-29', hoursMin: 10, hoursMax: 10,
+          deliverable: 'Repo, CMake, unit tests (GoogleTest), CI',
+          items: [
+            { key: 'repo', text: 'Public repo with a README that says what the project is' },
+            { key: 'cmake', text: 'CMake builds a library and a test program' },
+            { key: 'gtest', text: 'One GoogleTest unit test runs and passes' },
+            { key: 'ci', text: 'CI (GitHub Actions) runs the tests on every push' }
+          ],
+          learn: ['CMake: targets, a library plus a test executable, Debug and Release builds', 'GoogleTest: TEST, EXPECT_EQ, test fixtures', 'A basic GitHub Actions workflow that builds and runs the tests'],
+          interview: ['How do you build and test a C++ project?', 'What is the difference between a Debug and a Release build?'],
+          measure: ['The build passes from a clean clone on one command', 'CI is green on the main branch'],
+          mistakes: ['Starting every stage and finishing none: finish this small stage first, then move on'] },
+        { id: 'S1', name: 'Stage 1: Order book', short: 'Order book', when: 'Sep 2027 - Feb 2028', start: '2027-09-06', end: '2028-02-29', hoursMin: 60, hoursMax: 80,
+          deliverable: 'C++ add/cancel/modify, price-time matching, unit tests',
+          items: [
+            { key: 'add', text: 'Add an order (limit orders, buy and sell)' },
+            { key: 'cancel', text: 'Cancel an order by id' },
+            { key: 'modify', text: 'Modify an order (and say what happens to its place in the queue)' },
+            { key: 'match', text: 'Price-time matching: best price first, oldest order first at the same price' },
+            { key: 'tests', text: 'Unit tests for partial fills, an empty book, many orders at one price, and cancel after fill' },
+            { key: 'readme', text: 'README explains the design and the data structures chosen' }
+          ],
+          learn: ['learncpp chapters 9 to 18 (the Books view lists them)', 'Order books: bids, asks, price levels, price-time priority', 'Data structures for a book: map of price levels, queue per level, hash map from order id'],
+          interview: ['Design a limit order book: which data structures, and the cost of add, cancel and match?', 'What happens to queue priority when an order is modified?', 'Why is cancel the most common message?'],
+          measure: ['Unit tests pass, including the edge cases', 'Time complexity of add, cancel and match written down and checked with a quick timing run'],
+          mistakes: ['Tutorial copies: write your own and be able to explain every line', 'Starting every stage and finishing none: ship the book with tests before touching replay'] },
+        { id: 'S2', name: 'Stage 2: Replay and benchmark', short: 'Replay + benchmark', when: 'Mar - Jun 2028', start: '2028-03-01', end: '2028-06-30', hoursMin: 30, hoursMax: 40, dependsDeadline: ['HFT28'],
+          deliverable: 'Replay LOBSTER sample data, compare with its snapshots, benchmark in a release build. Ship by end Jun 2028',
+          items: [
+            { key: 'parse', text: 'Read a LOBSTER free sample message file' },
+            { key: 'rebuild', text: 'Rebuild the book from the messages' },
+            { key: 'compare', text: 'Compare with LOBSTER\'s orderbook snapshots and report the % match' },
+            { key: 'bench', text: 'Release-build benchmark: median and p99 latency, messages per second' },
+            { key: 'repeat', text: 'Benchmark repeated several times (not one run), with the spread shown' },
+            { key: 'ship', text: 'README with the numbers, published before the internship applications (Jul 2028)' }
+          ],
+          learn: ['The LOBSTER message file format (event types: new, cancel, delete, execute) and the matching snapshot file', 'Release builds (-O2), warm-up, and timing with a steady clock', 'Percentiles: median and p99'],
+          interview: ['How did you check that your book is correct?', 'How did you measure latency, and what did you leave out of the timer?', 'What does p99 tell you that the average does not?'],
+          measure: ['% of snapshot levels that match, over the whole file', 'Median and p99 latency per message in a release build', 'Messages per second, with several runs and their spread'],
+          mistakes: ['Debug-build latency: only quote release-build numbers', 'Timing that includes I/O: read and parse the file first, then time only the book', 'Single-run numbers: repeat and show the spread'] },
+        { id: 'S3', name: 'Stage 3: Features and ML', short: 'Features + ML', when: 'Aug 2028 onward (3rd year, alongside college ML)', start: '2028-08-01', end: '2028-12-20', hoursMin: 50, hoursMax: 60,
+          deliverable: 'Order-flow imbalance, spread and depth features; next mid-price move; baseline, logistic regression, gradient boosting; walk-forward splits; repeat on FI-2010',
+          items: [
+            { key: 'features', text: 'Features: order-flow imbalance, spread and depth' },
+            { key: 'label', text: 'Label: the next mid-price move (up, down, flat)' },
+            { key: 'baseline', text: 'Baseline model (for example always predict the most common move)' },
+            { key: 'logreg', text: 'Logistic regression' },
+            { key: 'gbm', text: 'Gradient boosting' },
+            { key: 'walk', text: 'Walk-forward (time-ordered) splits, never random' },
+            { key: 'fi2010', text: 'Repeat on FI-2010 and compare' },
+            { key: 'table', text: 'Results table over several runs, with the spread' }
+          ],
+          learn: ['Order-flow imbalance, spread, depth and mid-price', 'Logistic regression and gradient boosting, from your college ML course', 'Walk-forward validation, and why random splits leak the future', 'The FI-2010 dataset (arXiv 1705.03233)'],
+          interview: ['Why not split time series at random?', 'What is look-ahead bias, and where could it hide in your features?', 'Why does gradient boosting beat the baseline, or why not?', 'How would you know the signal is real and not noise?'],
+          measure: ['Accuracy and F1 against the baseline, on later data only', 'The same table on FI-2010', 'Several runs or folds, with the spread'],
+          mistakes: ['Look-ahead bias: a feature may only use data up to the prediction time', 'Random time-series splits: train on the past, test on the future', 'Single-run numbers: show several folds', 'Tutorial copies: change the features and explain why'] },
+        { id: 'S4', name: 'Stage 4: Backtester', short: 'Backtester', when: 'After Stage 3 (likely after GATE Feb 2029)', start: '2029-02-05', end: '2029-04-15', hoursMin: 40, hoursMax: 50,
+          deliverable: 'Event-driven backtester with spread-crossing costs, position limits, P&L and drawdown, out-of-sample only',
+          items: [
+            { key: 'events', text: 'Event-driven loop: market event in, order out, fill back' },
+            { key: 'costs', text: 'Costs: crossing the spread on every trade' },
+            { key: 'limits', text: 'Position limits' },
+            { key: 'pnl', text: 'P&L and maximum drawdown' },
+            { key: 'oos', text: 'Run on out-of-sample data only' },
+            { key: 'nocost', text: 'Show results with and without costs side by side' }
+          ],
+          learn: ['Event-driven backtesting', 'Why crossing the spread costs money on every trade', 'P&L, drawdown, and position limits'],
+          interview: ['How do you avoid look-ahead bias in a backtest?', 'What costs did you include, and what did you leave out?', 'What does maximum drawdown tell you?'],
+          measure: ['P&L and drawdown out-of-sample, with and without costs', 'Number of trades and the average gain per trade compared with the spread'],
+          mistakes: ['Look-ahead bias: the strategy may only see what was known at that moment', 'Ignoring costs: a signal that pays before costs often loses after them', 'Claiming profitable HFT: a backtest on free sample data is not evidence of a profitable strategy'] },
+        { id: 'S5', name: 'Stage 5: Write-up', short: 'Write-up', when: 'After Stage 4', start: '2029-04-16', end: '2029-05-06', hoursMin: 15, hoursMax: 15,
+          deliverable: 'README with results, limitations and next steps',
+          items: [
+            { key: 'results', text: 'README with the results of every stage' },
+            { key: 'limits', text: 'Limitations section: what the data and the method cannot show' },
+            { key: 'next', text: 'Next steps' }
+          ],
+          learn: ['Writing a short, honest README: what you built, what you measured, what you did not'],
+          interview: ['Walk me through your project in two minutes.', 'What would you do next, and what are the limits of your results?'],
+          measure: ['A reader can rerun your results from the README alone'],
+          mistakes: ['Claiming profitable HFT: say what the numbers show and no more', 'Single-run numbers: report several runs', 'Starting every stage and finishing none: link only to stages that are finished'] }
+      ],
+      extensions: [
+        { id: 'X1', name: 'Multithreaded feed to book over a lock-free SPSC queue', note: 'Optional. Best after Stage 2, once the OS concurrency chapters are done. Benchmark again and add the numbers to the README.' },
+        { id: 'X2', name: 'Market-making simulation with inventory risk', note: 'Optional. Needs the backtester (Stage 4). Later idea: open-source contributions to one organisation.' }
+      ],
+      // The nine mistakes the plan warns about, each tied to the stage(s) where it bites (every one appears in a stage's notes).
+      mistakes: [
+        { tag: 'Look-ahead bias', stages: ['S3', 'S4'] },
+        { tag: 'Random time-series splits', stages: ['S3'] },
+        { tag: 'Ignoring costs', stages: ['S4'] },
+        { tag: 'Claiming profitable HFT', stages: ['S4', 'S5'] },
+        { tag: 'Debug-build latency', stages: ['S2'] },
+        { tag: 'Timing that includes I/O', stages: ['S2'] },
+        { tag: 'Single-run numbers', stages: ['S2', 'S3', 'S5'] },
+        { tag: 'Tutorial copies', stages: ['S1', 'S3'] },
+        { tag: 'Starting every stage and finishing none', stages: ['S0', 'S1', 'S5'] }
+      ],
+      honestNote: 'Without Stage 3, the 2028 internship applications show C++ and systems work but no ML. That is fine for quant developer and software roles, and weaker for AI/ML internships.',
+      sources: [
+        { name: 'LOBSTER free samples', cost: 'Free', note: 'One trading day per ticker', url: 'https://php.lobsterdata.com/info/DataSamples.php' },
+        { name: 'FI-2010 limit order book benchmark', cost: 'Free', note: 'Public benchmark, arXiv 1705.03233', url: 'https://arxiv.org/abs/1705.03233' },
+        { name: 'Kaggle Optiver "Trading at the Close"', cost: 'Free', note: 'Needs a free Kaggle account', url: '' },
+        { name: 'GoogleTest, CMake, GitHub Actions', cost: 'Free', note: 'Open source or free for public repos', url: '' }
+      ]
+    },
 
     settings: {
       planStart: '',                                  // '' = automatic (first logged session, else this week's Monday)

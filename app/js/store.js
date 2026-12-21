@@ -5,7 +5,14 @@
  * State is one JSON object under KEY. load() never throws: missing or corrupt
  * data falls back to defaults (and reports it via lastError).
  *
- * State shape (version 6; version 1 to 5 files and the artemis1.v1 key migrate on load, keeping blocksDone, ticks, progress and logs)
+ * State shape (version 7; version 1 to 6 files and the artemis1.v1 key migrate on load, keeping blocksDone, ticks, progress and logs)
+ *   Version 7 moved the order-book project out of the study lanes into the Projects view (blocks P7 and P14 are gone; P11 is GATE OS only).
+ *   Nothing is deleted. P7's done mark (blocksDone or a done P7-a) becomes Stage 1 done; a done P11-b becomes extension X1 done; study logs on
+ *   the project's learncpp chapters (data.projects.learnItems) become project logs of Stage 1 (their lessons are added to the chapter's progress);
+ *   the 'Project 1' milestone status keeps its value under its new name. Everything else tied to P7, P11-b and P14 (exit-test ticks,
+ *   syllabus statuses, P14 marks, the moved logs as they were) is kept in `archived`. See moveProjects.
+ *   projects: {done: {stageId: iso}, ticks: {'S1:add': true}, ext: {X1: iso}, logs: [{id, date, stage, hours, note}]}   the Projects view
+ *   settings.projectHours: hours per week for projects (default 5). Extra to the study hours, used only inside project stage windows.
  *   Version 6 removed GATE subject books (CLRS, Mano, COA, OSTEP, Korth, Kurose, Sipser, Aho), ISLP, d2l.ai and Harris, and blocks M18-M20.
  *   GATE subjects are studied from PW lectures (books.js 'pw'). Saved data of removed books is never deleted: ticks that map cleanly move onto the
  *   official GATE topic under PW lectures, logs keep their hours and move to the PW row (or lose only their item link), and everything else is
@@ -47,7 +54,7 @@
   var S = A1.schedule;
   var KEY = 'artemis1.v2';
   var LEGACY_KEY = 'artemis1.v1';
-  var VERSION = 6;
+  var VERSION = 7;
   var OLD_DEFAULT_START = '2026-12-21';
   var UNIT_FIELDS = ['pages', 'exercises', 'problems', 'lectures', 'chapters'];
   var ARRAYS = ['logs', 'problems', 'customDeadlines', 'metrics', 'reviews'];
@@ -74,7 +81,8 @@
         rosenEdition: '8',
         scope: 'core',
         startHours: '',
-        sem5EndSems: ''
+        sem5EndSems: '',
+        projectHours: A1.data.projects.hoursPerWeek
       },
       blocksDone: {},
       blocksAuto: {},
@@ -92,6 +100,7 @@
       ticks: {},
       topics: {},
       customTopics: {},
+      projects: { done: {}, ticks: {}, ext: {}, logs: [] },
       archived: { entries: [], moved: [] }
     };
   }
@@ -99,7 +108,7 @@
   // Coerce any parsed object into a safe state. Throws on wrong top-level shape.
   function normalize(raw) {
     if (!isObj(raw)) throw new Error('File is not a JSON object.');
-    if (raw.version !== VERSION && raw.version !== 5 && raw.version !== 4 && raw.version !== 3 && raw.version !== 2 && raw.version !== 1) throw new Error('Unsupported version: ' + raw.version + ' (expected ' + VERSION + ').');
+    if (raw.version !== VERSION && raw.version !== 6 && raw.version !== 5 && raw.version !== 4 && raw.version !== 3 && raw.version !== 2 && raw.version !== 1) throw new Error('Unsupported version: ' + raw.version + ' (expected ' + VERSION + ').');
     var st = defaults();
     var rs = isObj(raw.settings) ? raw.settings : {};
     // '' = automatic. Earlier versions stored the hard-coded default 2026-12-21; it was never a user choice, so it becomes automatic.
@@ -129,6 +138,7 @@
     if (['essential', 'core', 'all'].indexOf(rs.scope) >= 0) st.settings.scope = rs.scope;
     if (rs.startHours !== '' && rs.startHours !== null && isFinite(Number(rs.startHours)) && Number(rs.startHours) > 0) st.settings.startHours = Number(rs.startHours);
     if (S.isISO(rs.sem5EndSems)) st.settings.sem5EndSems = rs.sem5EndSems;
+    if (rs.projectHours !== '' && rs.projectHours !== null && isFinite(Number(rs.projectHours)) && Number(rs.projectHours) > 0 && Number(rs.projectHours) <= 40) st.settings.projectHours = Number(rs.projectHours);
     ARRAYS.forEach(function (k) {
       if (Array.isArray(raw[k])) st[k] = raw[k].filter(isObj);
     });
@@ -207,6 +217,8 @@
       });
     }
     if (raw.version < 6) archiveRemoved(st);
+    if (raw.version >= 7) readProjects(st, raw.projects);
+    else moveProjects(st);
     return st;
   }
 
@@ -301,6 +313,98 @@
         if (k.indexOf(b + '-') === 0) { entries.push({ kind: 'syllabus', id: k, data: copy(st.syllabus[k]) }); delete st.syllabus[k]; }
       });
     });
+  }
+
+  // Version 7 state: the Projects data, cleaned. Unknown stages, bad dates and out-of-range hours are dropped.
+  function readProjects(st, raw) {
+    if (!isObj(raw)) return;
+    var PR = A1.data.projects, stages = {}, exts = {};
+    PR.stages.forEach(function (x) { stages[x.id] = x; });
+    PR.extensions.forEach(function (x) { exts[x.id] = true; });
+    var out = st.projects;
+    if (isObj(raw.done)) Object.keys(raw.done).forEach(function (k) { if (stages[k] && S.isISO(raw.done[k])) out.done[k] = raw.done[k]; });
+    if (isObj(raw.ext)) Object.keys(raw.ext).forEach(function (k) { if (exts[k] && S.isISO(raw.ext[k])) out.ext[k] = raw.ext[k]; });
+    if (isObj(raw.ticks)) Object.keys(raw.ticks).forEach(function (k) {
+      var m = /^(S\d):(.+)$/.exec(k);
+      if (raw.ticks[k] === true && m && stages[m[1]] && stages[m[1]].items.some(function (i) { return i.key === m[2]; })) out.ticks[k] = true;
+    });
+    if (Array.isArray(raw.logs)) {
+      var seen = {};
+      out.logs = raw.logs.filter(function (l) {
+        var h = Number(l && l.hours);
+        return isObj(l) && S.isISO(l.date) && stages[l.stage] && isFinite(h) && h >= 0 && h <= 24 && typeof l.id === 'string' && l.id && !seen[l.id] && (seen[l.id] = true);
+      }).map(function (l) { return { id: l.id, date: l.date, stage: l.stage, hours: Number(l.hours), note: String(l.note || '').slice(0, 200) }; });
+    }
+  }
+
+  // Version 7: project work leaves the study lanes (blocks P7 and P14, the project half of P11). Nothing is deleted.
+  //  - P7 done (blocksDone, or P7-a marked done with a date) -> Stage 1 done. P11-b marked done with a date -> extension X1 done.
+  //  - Study logs on the project's learncpp chapters move to project logs of Stage 1 (hours and date kept); the lessons they logged are added to
+  //    the chapter's progress so the Books view still shows them; the original log is kept in archived.entries.
+  //  - The 'Project 1' year milestone keeps its status under its new name.
+  //  - Everything else tied to P7, P11-b or P14 is kept as it was in archived.entries: other done marks, exit-test ticks, syllabus
+  //    statuses (with mastery), and P14 entirely (its backtester idea is Stage 4 and extension X2; open source is a later note).
+  function moveProjects(st) {
+    var PR = A1.data.projects, P = st.projects, entries = st.archived.entries, moved = st.archived.moved;
+    function copy(o) { return JSON.parse(JSON.stringify(o)); }
+    var GONE = ['P7', 'P14'];
+    // Done marks of the removed blocks.
+    ['blocksDone', 'blocksAuto', 'blocksOpen'].forEach(function (k) {
+      GONE.forEach(function (b) {
+        if (st[k][b] === undefined) return;
+        if (k === 'blocksDone' && b === 'P7' && S.isISO(st[k][b])) {
+          if (!P.done.S1 || st[k][b] < P.done.S1) P.done.S1 = st[k][b];
+          moved.push({ kind: 'project', from: 'block P7 done', to: 'S1', date: st[k][b] });
+        } else if (k !== 'blocksAuto') entries.push({ kind: k, id: b, data: st[k][b] });
+        delete st[k][b];
+      });
+    });
+    // Exit-test and milestone ticks of the removed blocks.
+    GONE.forEach(function (b) {
+      Object.keys(st.ticks).forEach(function (k) {
+        if (k.slice(-(b.length + 1)) === ':' + b) { entries.push({ kind: 'tick', id: k, data: true }); delete st.ticks[k]; }
+      });
+    });
+    // Syllabus statuses of the removed items.
+    var MAP = { 'P7-a': ['done', 'S1'], 'P11-b': ['ext', 'X1'], 'P14-a': [null, null] };
+    Object.keys(MAP).forEach(function (id) {
+      var sy = st.syllabus[id];
+      if (!sy) return;
+      var to = MAP[id][0], target = MAP[id][1], ok = to && sy.status === 'done' && S.isISO(sy.doneDate);
+      if (ok) {
+        var bag = P[to];
+        if (!bag[target] || sy.doneDate < bag[target]) bag[target] = sy.doneDate;
+        moved.push({ kind: 'project', from: 'syllabus ' + id, to: target, date: sy.doneDate });
+      }
+      if (!ok || sy.mastery !== '') entries.push({ kind: 'syllabus', id: id, data: copy(sy) });
+      delete st.syllabus[id];
+    });
+    // Milestone status: same goal, new name.
+    var oldKey = 'End Y2 (Aug 2028)|Project 1', newKey = 'End Y2 (Aug 2028)|Order-book project (Stages 0-2)';
+    if (st.milestones[oldKey] !== undefined) {
+      if (st.milestones[newKey] === undefined) st.milestones[newKey] = st.milestones[oldKey];
+      moved.push({ kind: 'milestone', from: oldKey, to: newKey });
+      delete st.milestones[oldKey];
+    }
+    // Study logs on the project's learncpp chapters become Stage 1 project logs.
+    var learn = {};
+    PR.learnItems.forEach(function (id) { learn[id] = true; });
+    var keep = [], used = {};
+    st.logs.forEach(function (l) {
+      if (!l.itemId || !learn[l.itemId]) { keep.push(l); return; }
+      var id = 'PL-' + String(l.id || l.date + '-' + P.logs.length);
+      while (used[id]) id += 'x';
+      used[id] = true;
+      P.logs.push({ id: id, date: l.date, stage: 'S1', hours: num(l.hours, 0), note: String(l.topic || l.itemId).slice(0, 200) });
+      var lessons = num(l.lectures, 0);
+      if (lessons > 0) {
+        var p = st.progress[l.itemId] || (st.progress[l.itemId] = { pagesRead: 0, exercisesDone: 0, unitsDone: 0, mastery: '', notes: '', startDate: '', doneDate: '' });
+        p.unitsDone = num(p.unitsDone, 0) + lessons;
+      }
+      entries.push({ kind: 'log', id: String(l.id || ''), itemId: l.itemId, date: l.date, hours: l.hours, data: copy(l) });
+      moved.push({ kind: 'log', id: String(l.id || ''), from: l.itemId, to: 'S1' });
+    });
+    st.logs = keep;
   }
 
   // A progress record the user never filled in (all zero or blank) carries no information. Versions before 4 could leave

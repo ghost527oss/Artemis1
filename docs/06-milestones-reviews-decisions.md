@@ -18,7 +18,7 @@ Targets, not guarantees. Min = on track for route A. Ambitious = route B is live
 | End Y2 | ICPC India | Prelim attempted | Regional qualified | Strong regional rank |
 | End Y2 | IMC Prosperity (2 entries) | Entered | Top 30% | Top 10% |
 | End Y2 | GATE subjects done | DM, maths, DSA, algorithms, DL, COA, OS, TOC | | |
-| End Y2 | Project 1 | Shipped with tests and benchmarks | | |
+| End Y2 | Order-book project (Stages 0-2) | Order book, replay and benchmark shipped | | |
 | End Y2 | Zetamac | 40 | 50 | 60 |
 | End Y3 (Aug 2029) | Codeforces rating | 1700 | 1900 | 2100 |
 | End Y3 | GATE 2029 | Valid score | Rank for an IIT M.Tech | Rank for IISc / top IIT CS |

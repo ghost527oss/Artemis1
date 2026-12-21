@@ -120,10 +120,13 @@
     P4: ['cph-7', 'cses-dp'],
     P5: ['cph-11', 'cph-12', 'cph-13', 'cph-21', 'cph-22', 'cph-24', 'cses-graph', 'cses-math'],
     P6: ['cph-9', 'cph-10', 'cph-14', 'cph-15', 'cph-16', 'cph-17', 'cph-18', 'cses-range', 'cses-tree'].concat(range('mit6006-ps', 0, 8)),
-    P7: ['learncpp-9', 'learncpp-10', 'learncpp-11', 'learncpp-f', 'learncpp-12', 'learncpp-13', 'learncpp-14', 'learncpp-15', 'learncpp-16', 'learncpp-17', 'learncpp-18'],
     P10: range('leetcode-', 1, 18).concat(['codeforces']),
     M17: ['o18650-intro', 'o18650-param', 'o18650-mle', 'o18650-mom', 'o18650-ht', 'o18650-gof', 'o18650-reg', 'o18650-bayes', 'o18650-pca', 'o18650-glm']
   };
+  // learncpp chapters for the order-book project (Projects, Stage 1). They stay in the Books view for ticking, but their hours
+  // belong to the project hours, so the study lanes (and the GATE 2029 check) do not count them.
+  var PROJECT_ITEMS = {};
+  D.projects.learnItems.forEach(function (id) { PROJECT_ITEMS[id] = true; });
   // Rows with track: true are not counted by the pace engine: their block runs on its planned weeks.
   // This map says which block each one belongs to, so every syllabus row has a scheduled time.
   var TRACK_BLOCK = {};
@@ -134,7 +137,7 @@
   // PW lectures: one row per GATE subject, scheduled in that subject's block.
   var PW_BLOCK = { 'pw-DL': 'P8', 'pw-CO': 'P9', 'pw-PD': 'P6', 'pw-AL': 'P6', 'pw-TC': 'M13', 'pw-CD': 'M15', 'pw-OS': 'P11', 'pw-DB': 'P12', 'pw-CN': 'P12', 'pw-GA': 'M16' };
   Object.keys(PW_BLOCK).forEach(function (id) { TRACK_BLOCK[id] = PW_BLOCK[id]; });
-  // Planned weeks of each PW subject inside a block that has no counted items (the block's weeks in data.js: P11 is 5 wk of OS + 2 wk project,
+  // Planned weeks of each PW subject inside a block that has no counted items (the block's weeks in data.js: P11 is 5 wk of OS,
   // P12 is 4 wk DBMS + 5 wk networks). Only used once you enter a lecture count (blockHours).
   var PW_WEEKS = { P8: { 'pw-DL': 4 }, P9: { 'pw-CO': 6 }, M13: { 'pw-TC': 5 }, M15: { 'pw-CD': 4 }, P11: { 'pw-OS': 5 }, P12: { 'pw-DB': 4, 'pw-CN': 5 } };
   ['M12', 'M12', 'M14', 'M14'].forEach(function (b, i) { TRACK_BLOCK['quantpz-' + (i + 1)] = b; });
@@ -350,7 +353,7 @@
         verified: it.verified, total: total, assumedTotal: tt.assumed, pageStart: tt.pageStart, pageEnd: tt.pageEnd,
         done: done, remaining: remaining, exPlanned: exPlanned, exRemaining: exRem, perHour: rate.perHour,
         rateEstimate: rate.estimate, effortHours: effort, mastery: num(p.mastery, null),
-        included: !it.track && tags.indexOf(it.tag) >= 0 && !excl[it.id] && total !== null, excludedUnknown: total === null && !it.track,
+        included: !it.track && !PROJECT_ITEMS[it.id] && tags.indexOf(it.tag) >= 0 && !excl[it.id] && total !== null, excludedUnknown: total === null && !it.track && !PROJECT_ITEMS[it.id], project: !!PROJECT_ITEMS[it.id],
         goals: it.goals || [], skip: !!it.skip, track: !!it.track, finished: finished,
         frac: finished ? 1 : cf.frac, pct: Math.round(100 * (finished ? 1 : cf.frac)),
         workFrac: cf.workFrac, topicFrac: cf.topicFrac, topicsNeeded: cf.topicsNeeded, topicsDone: cf.topicsDone, marked: marked,
@@ -1109,6 +1112,7 @@
   function blockName(id) {
     var b = D.blocks.filter(function (x) { return x.id === String(id); })[0];
     if (b) return b.short || shortBlockTitle(b.title);
+    if (id === 'PROJECT') return 'Projects';
     var x = /^([MP])-extra$/.exec(String(id));
     return x ? LANE_NAME[x[1]] + ' extras' : String(id);
   }
@@ -1144,6 +1148,7 @@
   }
   // The block that schedules an item: its engine block, its topic block, or the lane's extras block.
   function blockOfItem(id) {
+    if (PROJECT_ITEMS[id]) return 'PROJECT';
     if (TRACK_BLOCK[id]) return TRACK_BLOCK[id];
     var found = null;
     Object.keys(BLOCK_ITEMS).forEach(function (k) { if (BLOCK_ITEMS[k].indexOf(id) >= 0) found = k; });
@@ -1160,7 +1165,8 @@
     var byBook = {};
     p.items.forEach(function (i) {
       var block = blockOfItem(i.id), r = rec[block], when, whenISO = null;
-      if (r) {
+      if (block === 'PROJECT') when = 'Projects, Stage 1 (project hours)';
+      else if (r) {
         whenISO = endOf[i.id] || r.likely.end;
         when = blockName(block) + (r.done ? ', done' : ', by ' + monthYear(whenISO));
       } else when = blockName(block) + ', if time allows';
@@ -1369,7 +1375,7 @@
   }
 
   var pace = {
-    K: K, RATES: RATES, BLOCK_ITEMS: BLOCK_ITEMS, PW_WEEKS: PW_WEEKS, LANE_OF: LANE_OF, LANE_SHARE: LANE_SHARE,
+    K: K, RATES: RATES, BLOCK_ITEMS: BLOCK_ITEMS, PROJECT_ITEMS: PROJECT_ITEMS, PW_WEEKS: PW_WEEKS, LANE_OF: LANE_OF, LANE_SHARE: LANE_SHARE,
     mondayOf: mondayOf, addExamWeek: addExamWeek, removeExamWeek: removeExamWeek, examBusy: examBusy, allBusy: allBusy,
     statusFor: statusFor, checkpointDate: checkpointDate, itemList: itemList, rateFor: rateFor, weeklyHoursBand: weeklyHoursBand, weeklyBase: weeklyBase, hoursSetting: hoursSetting, planStartOf: planStartOf,
     project: project, typicalExamDays: typicalExamDays, examAllowanceText: examAllowanceText, gate2030Checkpoint: gate2030Checkpoint, hoursNeeded: hoursNeeded, dropToFit: dropToFit, fitReport: fitReport,

@@ -180,7 +180,6 @@ test('default plan: hard deadlines unchanged and margins kept with estimated exa
   assert.deepEqual(S.deadlineConflicts(Object.values(s), data.deadlines), []);
   const date = Object.fromEntries(data.deadlines.map((d) => [d.id, d.date]));
   const margin = (id, dl) => S.diffDays(date[dl], s[id].projectedEnd);
-  assert.ok(margin('P7', 'HFT28') >= 90, 'Project 1 MVP well before HFT28');
   assert.ok(margin('P10', 'HFT28') >= 0, 'interview sprint before postings');
   assert.ok(margin('M5', 'QF27') >= 14);
   assert.ok(margin('P5', 'ICPC27') >= 28);
@@ -225,10 +224,10 @@ test('default plan: revision margin, checkpoint rule (docs/06) and known breakin
   assert.deepEqual(conflicts(busy.concat([{ start: '2029-01-01', end: '2029-01-17' }])), []);
   assert.deepEqual(conflicts(busy, { pace: 21 / 22 }), []);
   assert.ok(conflicts(busy, { pace: 20 / 22 }).length > 0);
-  // About 4 weeks of total slip before the end-sems trips the checkpoint.
+  // About 5 weeks of total slip before the end-sems trips the checkpoint.
   const longer = (n) => busy.map((p) => ({ start: S.addDays(p.start, -n), end: p.end }));
-  assert.equal(checkpoint(longer(3)), false);
-  assert.equal(checkpoint(longer(4)), true);
+  assert.equal(checkpoint(longer(4)), false);
+  assert.equal(checkpoint(longer(5)), true);
 });
 
 test('entryForDay: overdue block stays on later days; projected range otherwise', () => {

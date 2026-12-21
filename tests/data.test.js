@@ -93,8 +93,9 @@ test('block -> deadline links match docs/01 feeder table', () => {
   }
   const got = {};
   for (const b of data.blocks) for (const d of b.dependsDeadline) (got[d] = got[d] || []).push(b.id);
+  // HFT28 is fed by Projects Stage 2, not by a study block (docs/11).
   assert.deepEqual(got, want);
-  assert.deepEqual(Object.keys(want).sort(), ['GATE29', 'HFT28', 'ICPC27', 'PROS28', 'QF27']);
+  assert.deepEqual(Object.keys(want).sort(), ['GATE29', 'ICPC27', 'PROS28', 'QF27']);
 });
 
 test('planner day pattern matches the docs/07 college-week example', () => {

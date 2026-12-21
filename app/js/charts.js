@@ -13,6 +13,7 @@
  *                           opts: {from, to, marks: [{date, label, cls}]}  projection bands
  *   ring(frac, opts)        opts: {center, label, size}       progress ring, frac 0..1
  *   levelBar(info, opts)    info: A1.pace.milestoneLevels()   min / ambitious / exceptional bar with a current fill
+ *   budget(rows, opts)      rows: [{label, used, min, max}]    hours used against the planned range, one row each
  *   gantt(rows, opts)       rows: [{label, group, start, end, cls}]  one bar per row on a date axis;
  *                           opts: {from, to, width, rowH, marks: [{date, label}], flags: [{date, label}]}
  */
@@ -54,6 +55,7 @@
     check: 'M4 12l5 5L20 6',
     alert: 'M12 8v5M12 16.5v.5M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z',
     empty: 'M4 7l2-3h12l2 3v13H4zM4 7h5l1 2h4l1-2h5',
+    projects: 'M4 20h16M6 20V9h4v11M10 20V4h4v16M14 20v-7h4v7',
     milestones: 'M5 21V3M5 4h11l-2 4 2 4H5M9 21h10',
     close: 'M6 6l12 12M18 6 6 18'
   };
@@ -331,5 +333,27 @@
     return s;
   }
 
-  A1.charts = { icon: icon, bars: bars, sparkline: sparkline, bands: bands, ring: ring, levelBar: levelBar, gantt: gantt, svg: svg, ringFrac: ringFrac, ringPercent: ringPercent, ringDash: ringDash, dateX: dateX, labelAnchors: labelAnchors, niceMax: nice, wrapLabel: wrapLabel, labelColumn: labelColumn, charsPerLine: charsPerLine };
+  // Hours used against the planned range: an outline from 0 to max, a tick at min, a filled bar for the hours used.
+  function budget(rows, opts) {
+    var o = opts || {}, W = o.width || 520, narrow = W < 420, L = 126, R = 62, RH = 22, T = 6;
+    var H = T + rows.length * RH + 16;
+    var top = Math.max.apply(null, rows.map(function (r) { return Math.max(r.max, r.used); }).concat([1]));
+    var s = svg('svg', { viewBox: '0 0 ' + W + ' ' + H, 'class': 'chart budget', role: 'img', focusable: 'false',
+      'aria-label': (o.label || 'Hours used against budget') + ': ' + rows.map(function (r) { return r.label + ' ' + r.used + ' of ' + r.min + (r.max !== r.min ? ' to ' + r.max : '') + ' h'; }).join('; ') });
+    s.style.minWidth = '0';
+    function x(v) { return L + (W - L - R) * Math.min(1, v / top); }
+    rows.forEach(function (r, i) {
+      var cy = T + i * RH + RH / 2;
+      s.appendChild(svg('text', { x: 2, y: cy + 4, 'class': 'rowlabel' }, r.label));
+      s.appendChild(svg('rect', { x: L, y: cy - 6, width: Math.max(2, x(r.max) - L), height: 12, rx: 2, 'class': 'bud-plan' }));
+      if (r.used > 0) s.appendChild(svg('rect', { x: L, y: cy - 4, width: Math.max(2, x(r.used) - L), height: 8, rx: 1, 'class': 'bud-used' + (r.used > r.max ? ' over' : '') }));
+      s.appendChild(svg('line', { x1: x(r.min), x2: x(r.min), y1: cy - 8, y2: cy + 8, 'class': 'bud-min' }));
+      s.appendChild(svg('text', { x: W - R + 4, y: cy + 4, 'class': 'axis' }, r.used + '/' + (r.min === r.max ? r.max : r.min + '-' + r.max)));
+    });
+    s.appendChild(svg('text', { x: L, y: H - 3, 'class': 'axis' }, '0'));
+    s.appendChild(svg('text', { x: W - R, y: H - 3, 'class': 'axis', 'text-anchor': 'end' }, top + ' h'));
+    return s;
+  }
+
+  A1.charts = { budget: budget, icon: icon, bars: bars, sparkline: sparkline, bands: bands, ring: ring, levelBar: levelBar, gantt: gantt, svg: svg, ringFrac: ringFrac, ringPercent: ringPercent, ringDash: ringDash, dateX: dateX, labelAnchors: labelAnchors, niceMax: nice, wrapLabel: wrapLabel, labelColumn: labelColumn, charsPerLine: charsPerLine };
 })(typeof window !== 'undefined' ? window : globalThis);
