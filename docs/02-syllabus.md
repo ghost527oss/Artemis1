@@ -10,7 +10,8 @@ Subject -> block -> sections. Block dates and exit tests: [01-roadmap-timeline.m
 | MIT OCW Scholar (18.01SC, 18.06SC, 18.02SC) | Every problem set in the unit. Then the unit exam timed and closed-book, before looking at solutions. |
 | Stat 110 / B&H | Strategic practice + homework for the chapter, then past exam questions timed. |
 | CPH + CSES | Read the chapter, then the matching CSES problems in list order. Stuck rule from [05-study-method.md](05-study-method.md). |
-| GATE subjects | Book chapters for concepts, then GATE Overflow PYQs topic-wise, then a timed subject set. |
+| GATE subjects | PW lectures for concepts, then GATE Overflow PYQs topic-wise, then a timed subject set (the exit test). |
+| 18.650 + Wasserman | Each week: the 18.650 sessions, the paired Wasserman chapter and its exercises, then the 18.650 problem set. The 18.650 hours include the Wasserman work, so the pace engine counts them once. |
 
 ## Discrete maths (Rosen, 8th edition)
 
@@ -72,8 +73,7 @@ Watch 3Blue1Brown "Essence of Linear Algebra" in week 1 of M7 if vectors feel ab
 | M12 | Brainstellar, Mosteller | Brainstellar Easy then Medium and Probability albums; Mosteller, 30 problems unaided |
 | M14 (wk 1-3) | Zhou | Brain teaser and probability chapters (verify chapter titles in your edition). Entry: M12 exit test passed |
 | M14 (wk 4-5) | Brainstellar, Zetamac | Hard problems, solved aloud as in an interview; timed mental maths to >=40 |
-| Year 3 | MIT 18.650 | Estimation, hypothesis tests, regression |
-| Year 2-3 | ISLP | Linear regression, classification, resampling, regularisation chapters |
+| M17 (after GATE) | MIT 18.650 + Wasserman, All of Statistics | Estimation, hypothesis tests, regression (see below) |
 
 ## Programming and CP
 
@@ -84,13 +84,13 @@ Watch 3Blue1Brown "Essence of Linear Algebra" in week 1 of M7 if vectors feel ab
 | P3 | CPH ch 5 Complete search, 6 Greedy, 3.3 Binary search, 8.1 Two pointers, 9.1 Static array queries (prefix sums) | CSES Sorting and Searching to ~20; CF weekly |
 | P4 | CPH 5.3 Backtracking (revisit), ch 7 Dynamic programming | CSES Dynamic Programming, 8 |
 | P5 | CPH ch 11 Basics of graphs, 12 Graph traversal, 13 Shortest paths; ch 21 Number theory | CSES Graph Algorithms 10, CSES Mathematics 6; AtCoder ABC weekly |
-| P6 | Wk 1-7: CLRS selected: asymptotics, recurrences, sorting, heaps, DP, greedy, graph algorithms (chapter numbers differ between 3rd and 4th ed; verify). Wk 11-14: CPH ch 14 Tree algorithms, 15 Spanning trees (union-find), 9.2-9.3 BIT and segment tree | Wk 8-10: GATE PYQs, Programming and DS, Algorithms. Wk 11-14: CF Div 2 |
+| P6 | Wk 1-7: PW lectures (Programming and DS, Algorithms): asymptotics, recurrences, sorting, heaps, DP, greedy, graph algorithms. Wk 11-14: CPH ch 14 Tree algorithms, 15 Spanning trees (union-find), 9.2-9.3 BIT and segment tree | Wk 8-10: GATE PYQs, Programming and DS, Algorithms. Wk 11-14: CF Div 2 |
 | P7 | learncpp/cppreference as needed | Project 1 MVP (scope below) |
-| P8 | Morris Mano (digital logic) | GATE PYQs |
-| P9 | Hamacher or Patterson and Hennessy (COA) | GATE PYQs |
+| P8 | PW lectures (Digital Logic) | GATE PYQs |
+| P9 | PW lectures (Computer Organization and Architecture) | GATE PYQs |
 | P10 | NeetCode 150 (only patterns you miss); learncpp for C++ questions | 8 timed OA-style sets (CF Div 2 virtuals); 4 mock interviews |
-| P11 | Wk 1-5: OSTEP. Wk 6-7: cppreference std::thread, std::atomic | GATE OS PYQs; Project 1 v2 |
-| P12 | Wk 1-4: Korth (DBMS). Wk 5-9: Kurose and Ross (networks) | GATE PYQs |
+| P11 | Wk 1-5: PW lectures (Operating System). Wk 6-7: cppreference std::thread, std::atomic | GATE OS PYQs; Project 1 v2 |
+| P12 | Wk 1-4: PW lectures (Databases). Wk 5-9: PW lectures (Computer Networks) | GATE PYQs |
 | P13 | Own error log | 8 full mocks (2 per week), each reviewed the next day |
 
 Project 1 MVP scope (P7, 6 weeks, single-threaded): C++ limit order book and matching engine; price-time priority; add/cancel/modify; unit tests; replay of a synthetic order stream; latency benchmark (median and p99); README with what you measured and optimised. Ship at the block end even if rough: it must be public before HFT28 postings open.
@@ -101,8 +101,8 @@ Project 1 v2 (last 2 weeks of P11, after OS concurrency): feed thread and matchi
 
 | Block | Subject | Topics |
 |---|---|---|
-| M13 | TOC (Sipser or Linz) | Regular languages, context-free languages, Turing machines, undecidability |
-| M15 | Compilers (Aho et al.) | Lexical analysis, parsing (LL, LR), syntax-directed translation, runtime environments, intermediate code, local optimisation, data flow |
+| M13 | TOC (PW lectures) | Regular languages, context-free languages, Turing machines, undecidability |
+| M15 | Compilers (PW lectures) | Lexical analysis, parsing (LL, LR), syntax-directed translation, runtime environments, intermediate code, local optimisation, data flow |
 | M16 | Revision | Before the sem 5 end-sems (slack): first pass, mixed timed PYQ sets in every GATE subject. Wk 1-3: second pass, engineering maths, DM, TOC, compilers. Wk 4: General Aptitude and weak topics |
 | Sundays from 3 Sep 2028, M16, P13 | General Aptitude (15 marks) | One timed GA section from a past paper per week (45 min); GA in every full mock. Target >=11/15 |
 
@@ -137,12 +137,13 @@ The Syllabus view has three levels for every subject: book, then one row per rea
 
 | Book | Chapters needed | Essential | Stretch | Optional | Not needed | Topics (sections) | Scheduled in |
 |---|---|---|---|---|---|---|---|
-| Discrete Mathematics and Its Applications | 14 chapters | 10 | 4 | 0 | 0 | 79 | M1, M4, M10, M-extra |
-| A First Course in Probability | 9 chapters | 8 | 1 | 0 | 1 | 63 | M5, M6, M9 |
-| Linear Algebra and Its Applications | 8 chapters | 6 | 1 | 1 | 0 | 42 | M7, M8, M-extra |
-| MIT OCW 18.01SC Single Variable Calculus | 5 units | 4 | 1 | 0 | 0 | 17 | M2, M3, M6 |
-| MIT OCW 18.06SC Linear Algebra | 3 units | 2 | 1 | 0 | 0 | 38 | M7, M8 |
-| MIT OCW 18.02SC Multivariable Calculus | 2 units | 1 | 1 | 0 | 2 | 8 | M11 |
+| Discrete Mathematics and Its Applications | 13 chapters | 10 | 3 | 0 | 0 | 70 | M1, M4, M10 |
+| Applied Discrete Structures (groups and monoids) | 2 chapters | 2 | 0 | 0 | 0 | 10 | M10 |
+| A First Course in Probability | 9 chapters | 8 | 1 | 0 | 1 | 56 | M5, M6, M9 |
+| Linear Algebra and Its Applications | 8 chapters | 6 | 1 | 1 | 0 | 39 | M7, M8, M-extra |
+| MIT OCW 18.01SC Single Variable Calculus | 5 units | 4 | 1 | 0 | 0 | 16 | M2, M3, M6 |
+| MIT OCW 18.06SC Linear Algebra | 3 units | 2 | 1 | 0 | 0 | 35 | M7, M8 |
+| MIT OCW 18.02SC Multivariable Calculus | 2 units | 1 | 1 | 0 | 2 | 6 | M11 |
 | Competitive Programmer's Handbook | 27 chapters | 20 | 7 | 0 | 3 | 108 | P2, P3, P4, P6, P5, P-extra |
 | CSES Problem Set (first 10 sections) | 9 sections | 7 | 2 | 0 | 1 | 242 | P1, P2, P4, P5, P6, P-extra |
 | learncpp.com | 20 chapters | 11 | 9 | 0 | 11 | 238 | P1, P7 |
@@ -150,32 +151,65 @@ The Syllabus view has three levels for every subject: book, then one row per rea
 | MIT 6.006 Introduction to Algorithms | 8 problem sets | 8 | 0 | 0 | 1 | 0 | P6 |
 | LeetCode interview problems (NeetCode 150) | 18 patterns | 0 | 18 | 0 | 0 | 150 | P10 |
 | Codeforces | 1 goals | 1 | 0 | 0 | 0 | 0 | P10 |
-| CLRS, Introduction to Algorithms (selected) | 18 chapters | 14 | 4 | 0 | 1 | 74 | P6 |
-| Morris Mano, Digital Design | 7 chapters | 6 | 1 | 0 | 0 | 61 | P8 |
-| Hamacher, Computer Organization and Embedded Systems | 7 chapters | 6 | 1 | 0 | 0 | unverified | P9 |
-| OSTEP, Operating Systems: Three Easy Pieces | 31 chapters | 22 | 9 | 0 | 1 | 204 | P11 |
-| Korth, Database System Concepts | 11 chapters | 10 | 1 | 0 | 1 | 90 (some unverified) | P12 |
-| Kurose and Ross, Computer Networking | 6 chapters | 6 | 0 | 0 | 0 | 41 | P12 |
-| Sipser, Introduction to the Theory of Computation | 6 chapters | 5 | 1 | 0 | 0 | 20 | M13 |
-| Aho et al., Compilers (the Dragon Book) | 6 chapters | 6 | 0 | 0 | 0 | unverified | M15 |
+| PW lectures (Physics Wallah GATE CS) | 10 subjects | 10 | 0 | 0 | 0 | 52 | P8, P9, P6, M13, M15, P11, P12, M16 |
 | GATE Overflow past questions | 12 subjects | 12 | 0 | 0 | 0 | unverified | P6, M10, M11, M13, M15, P8, P9, P11, P12, M16 |
 | Quant interview puzzles (Brainstellar, Mosteller, Zhou) | 4 sets | 4 | 0 | 0 | 0 | unverified | M12, M14 |
 | MIT OCW 18.650 Statistics for Applications | 10 topics | 6 | 4 | 0 | 0 | 24 | M17 |
-| ISLP, An Introduction to Statistical Learning with Python | 12 chapters | 8 | 3 | 1 | 1 | 61 (some unverified) | M18 |
-| Harris, Trading and Exchanges | 15 chapters | 4 | 8 | 3 | 14 | unverified | M19 |
-| Dive into Deep Learning (Basics, chapters 1-8) | 8 chapters | 0 | 4 | 4 | 0 | 54 | M20 |
-| Introduction to Probability | 0 chapters | 0 | 0 | 0 | 10 | 0 |  |
+| All of Statistics: A Concise Course in Statistical Inference | 12 chapters | 4 | 3 | 5 | 12 | unverified | M17 |
+| Introduction to Probability | 0 chapters | 0 | 0 | 0 | 10 | unverified |  |
 
-Total: 311 chapter rows the plan needs across 28 books and sets, with 1614 topics. Rows with block id `M-extra` or `P-extra` run in the extras slot before the GATE revision blocks.
+Total: 207 chapter rows the plan needs across 19 books and sets, with 1046 topics. Rows with block id `M-extra` or `P-extra` run in the extras slot before the GATE revision blocks.
+
+## GATE subjects: PW lectures
+
+Each GATE subject has one study source: PW lectures (Physics Wallah GATE CS), one row per subject in the app: Digital Logic, Computer Organization and Architecture, Programming and Data Structures, Algorithms, Theory of Computation, Compiler Design, Operating System, Databases, Computer Networks, and General Aptitude. The topics of each row are the official GATE 2027 CS topics for that subject (all 52 of them, from [the organizing institute's syllabus](https://gate2027.iitm.ac.in/exam_papers_and_syllabus)); the PW lecture list itself is not verified (PW content is paid and its playlist structure was not checked), and the app assumes no lecture count.
+
+- Engineering Mathematics has no PW row. Each of its 15 official topics already maps to Rosen, Applied Discrete Structures (groups and monoids), Ross, Strang or 18.01SC, and keeps that mapping.
+- GATE Overflow past questions stay as the question source and the exit test of every subject.
+- Progress is by topics ticked. Enter your number of lectures per subject in the app (Syllabus, PW lectures, the subject row). Until you do, the pace engine uses the block's planned weeks; after, that subject's part of the block shrinks as you tick topics and log lectures.
+- Every official topic still maps to at least one source: "PW lectures: <subject>" or a book chapter (the GATE view in the Syllabus, `tests/chapters.test.js`).
+- Books removed in this version: CLRS, Morris Mano, Hamacher (COA), OSTEP, Korth, Kurose and Ross, Sipser, Aho, ISLP, Dive into Deep Learning (d2l.ai), Harris, Trading and Exchanges. Blocks M18 (ML depth), M19 (market microstructure) and M20 (deep learning basics) are removed with them. Your saved ticks, logs and notes for them are archived, not deleted (docs/09).
+
+## Statistics: 18.650 with Wasserman
+
+MIT 18.650 Statistics for Applications (Fall 2016) is unchanged: 24 sessions in 10 topics, block M17. Its OCW page lists 11 problem sets, no solutions and no exams, so the plan does the problem sets and times itself on questions from them and from the Wasserman exercises; there is no exam to sit.
+
+The statistics book is Larry Wasserman, All of Statistics: A Concise Course in Statistical Inference (Springer Texts in Statistics, 2004; eBook ISBN 978-0-387-21736-9, DOI 10.1007/978-0-387-21736-9). It is not free legally: buy it or borrow it from a library. Chapter titles and printed pages come from the Springer chapter records (docs/09). The model: the 18.650 sessions are the lectures and are the only thing the pace engine counts (4 h per session, problem sets included); the Wasserman chapters are reading and exercises done inside those hours, so they are tracked in the Syllabus but never counted twice.
+
+| Ch | Title | Pages | Status | Pairs with (18.650) or reason |
+|---|---|---|---|---|
+| 1 | Probability | 3-17 | Not needed | Covered by Ross ch 1-3 |
+| 2 | Random Variables | 19-46 | Not needed | Covered by Ross ch 4-6 |
+| 3 | Expectation | 48-61 | Not needed | Covered by Ross ch 4 and 7 |
+| 4 | Inequalities | 63-69 | Not needed | Covered by Ross ch 8 |
+| 5 | Convergence of Random Variables | 71-84 | Stretch | Introduction and parametric inference: the language of estimators and the CLT |
+| 6 | Models, Statistical Inference and Learning | 87-96 | Essential | Introduction and parametric inference |
+| 7 | Estimating the CDF and Statistical Functionals | 97-105 | Stretch | Goodness of fit |
+| 8 | The Bootstrap | 107-118 | Optional | Not one of the ten 18.650 topics; useful for standard errors on real data |
+| 9 | Parametric Inference | 119-148 | Essential | Maximum likelihood and method of moments |
+| 10 | Hypothesis Testing and p-values | 149-173 | Essential | Hypothesis testing and goodness of fit |
+| 11 | Bayesian Inference | 175-192 | Stretch | Bayesian statistics |
+| 12 | Statistical Decision Theory | 193-205 | Optional | Beyond 18.650; read after the Bayesian chapter if you want the theory |
+| 13 | Linear and Logistic Regression | 209-229 | Essential | Regression and the logistic part of generalized linear models |
+| 14 | Multivariate Models | 231-238 | Optional | Not one of the ten 18.650 topics |
+| 15 | Inference About Independence | 239-249 | Not needed | Beyond the ten 18.650 topics |
+| 16 | Causal Inference | 251-262 | Not needed | Not in 18.650 or your goals |
+| 17 | Directed Graphs and Conditional Independence | 263-279 | Not needed | Graphical models are not in 18.650 or your goals |
+| 18 | Undirected Graphs | 281-289 | Not needed | Same as ch 17 |
+| 19 | Log-Linear Models | 291-301 | Optional | Close to the Poisson regression in the 18.650 GLM lecture, but not needed |
+| 20 | Nonparametric Curve Estimation | 303-326 | Not needed | Beyond 18.650 |
+| 21 | Smoothing Using Orthogonal Functions | 327-348 | Not needed | Beyond 18.650 |
+| 22 | Classification | 349-379 | Optional | A short introduction to classifiers for ML context; not in 18.650 |
+| 23 | Probability Redux: Stochastic Processes | 381-401 | Not needed | Markov chains and the Poisson process are in Ross ch 9 |
+| 24 | Simulation Methods | 403-433 | Not needed | Simulation and MCMC are not in 18.650 or your goals |
+
+18.650 has no matching Wasserman chapter for PCA or Poisson regression. The section titles inside each chapter were not read, so the app marks the topics unverified and lets you add your own.
 
 ## After GATE 2029
 
 | Block | Sections | Notes |
 |---|---|---|
-| M17 | MIT 18.650: introduction, parametric inference, maximum likelihood, method of moments, hypothesis testing, goodness of fit, regression, Bayesian statistics, PCA, generalized linear models (24 sessions in 10 topics) | Essential: introduction, inference, MLE, testing, regression, PCA. Goals: Quant, AI/ML |
-| M18 | ISLP ch 1-13 (Python edition). Essential: 1-6, 8, 12. Stretch: 7, 9, 10. Optional: 13. Skipped: 11 Survival Analysis | Run every Python lab. Goals: AI/ML, Quant |
-| M19 | Harris, Trading and Exchanges. Essential: ch 4, 5, 6, 14. Stretch: 1, 2, 3, 10, 11, 13, 19, 21 | Ties to your Project 1 order book. Goal: Quant |
-| M20 | d2l.ai Basics ch 2, 3, 4, 6 (stretch); ch 1, 5, 7, 8 optional | Optional block: dropped first when time is short. ISLP ch 10 already gives a first look at deep learning. Goal: AI/ML |
+| M17 | MIT 18.650: introduction, parametric inference, maximum likelihood, method of moments, hypothesis testing, goodness of fit, regression, Bayesian statistics, PCA, generalized linear models (24 sessions in 10 topics), with the Wasserman chapters above as reading and exercises | Essential: introduction, inference, MLE, testing, regression, PCA. Goals: Quant, AI/ML |
 | M21 | GATE 2030 attempt 2 prep (conditional) | Decide by Aug 2029. Skip if the GATE 2029 result is good enough |
 | P14 | Project 2 or open-source contributions | Public repo or merged pull requests |
 | P15 | Interview prep for full-time recruiting (Aug-Oct 2029) | Timed OA sets, mock interviews |

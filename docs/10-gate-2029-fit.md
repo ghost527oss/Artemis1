@@ -6,30 +6,31 @@ Computed with the app's pace engine (`app/js/pace.js`, `pace.fitReport`) from an
 
 - Weekly hours: 22 h in every non-exam week (the plan's college week), split 55% lane M and 45% lane P. Also run at 26 h.
 - Study rates are the defaults in `pace.js` (`RATES`). Rosen uses your measured 9 pages in 3 h and 10 pages in 4 h (about 2.75 pages/hour) on its **real printed pages** (8th edition, 942 pages in 13 chapters, docs/09), plus about 25 exercises per 60 pages. Earlier runs assumed 60 pages per chapter (780 pages); real chapters run from 38 pages (ch 12) to 120 pages (ch 1), so Rosen takes 21% more reading time. The two Applied Discrete Structures chapters (groups and monoids, needed because Rosen 8th has none) are assumed at 8 h each in block M10. Every other rate is a guess until you log units.
-- Blocks without content items (GATE PYQ blocks, quant, projects) keep their plan hours. Blocks with content items take as long as their remaining effort needs, plus 3 h for the exit test.
+- Blocks without content items (GATE subject blocks studied from PW lectures, quant, projects) keep their plan hours. PW lecture rows are tracked rows: until you enter a number of lectures for a subject, its block keeps the planned weeks, and no PW lecture count is assumed. Blocks with content items take as long as their remaining effort needs, plus 3 h for the exit test.
 - Two exam cases: no exam weeks (earliest possible), and the 8 reference windows from docs/01 (about 10 exam weeks a year, entered as busy periods). The real answer sits between them until you enter your timetable.
 - Holiday weeks are not given extra hours, so results are slightly pessimistic for that reason. Illness and slips are not modelled; the pessimistic band covers a lower-hours spread.
-- The "before" column was re-run on the previous commit (400e06d: Rosen 7th data, 60 pages per chapter assumed) with the same script. The numbers printed in the previous version of this file were older than that commit and are replaced.
+- The numbers were re-run for this version (PW lectures replace the GATE subject books; ISLP, d2l.ai and Harris and their blocks M18-M20 are removed; Wasserman is added next to 18.650) and compared with the previous version (main, commit ef965ba) with the same script. Every GATE 2029 figure below is identical in both runs. Only the post-GATE lane ends changed (last section).
 
 ## Result at 22 h per week
 
-Scope = which tags are kept: essential, essential + stretch (core), all three tags. Margin is in days before GATE 2029 (negative = late). Computed 20 Dec 2026 with `pace.fitReport`, start Mon 21 Dec 2026, nothing logged.
+Scope = which tags are kept: essential, essential + stretch (core), all three tags. Margin is in days before GATE 2029 (negative = late). Computed 21 Dec 2026 with `pace.fitReport`, start Mon 21 Dec 2026, nothing logged.
 
-| Exam weeks | Scope | Margin now | Margin before (7th, assumed pages) | Optimistic / pessimistic now | GATE 2030 checkpoint now |
-|---|---|---|---|---|---|
-| None | All tags | 201 days late | 165 late | 110 late / 443 late | Trips |
-| None | Essential + stretch | 65 days late | 65 late | 12 days of margin / 274 late | Trips (M15 ends 28 Jan 2029, P12 ends 19 Jan 2029) |
-| None | Essential only | 17 days of margin | 17 | 20 / 118 late | Does not trip (22 days of margin) |
-| Reference windows | All tags | 337 days late | 301 late | 246 late / 579 late | Trips |
-| Reference windows | Essential + stretch | 201 days late | 201 late | 124 late / 410 late | Trips |
-| Reference windows | Essential only | 74 days late | 18 late | 8 late / 254 late | Trips |
+| Exam weeks | Scope | Margin now | Optimistic / pessimistic now | GATE 2030 checkpoint now |
+|---|---|---|---|---|
+| None | All tags | 201 days late | 110 late / 443 late | Trips |
+| None | Essential + stretch | 65 days late | 12 days of margin / 274 late | Trips (M15 ends 28 Jan 2029, P12 ends 19 Jan 2029) |
+| None | Essential only | 17 days of margin | 20 / 118 late | Does not trip (22 days of margin) |
+| Reference windows | All tags | 337 days late | 246 late / 579 late | Trips |
+| Reference windows | Essential + stretch | 201 days late | 124 late / 410 late | Trips |
+| Reference windows | Essential only | 74 days late | 8 late / 254 late | Trips |
 
-Weekly hours the likely case needs for a 0-day margin (before in brackets): essential only 20.5 h (19) with no exam weeks or 25 h (23) with the reference windows; essential + stretch 24.5 h (24.5) or 29.5 h (29.5); all tags 28 h (27) or 33.5 h (32.5). At 26 h with no exam weeks, essential + stretch fits with 21 days of margin (same as before); with the reference windows only essential fits, with 21 days of margin.
+Weekly hours the likely case needs for a 0-day margin: essential only 20.5 h with no exam weeks or 25 h with the reference windows; essential + stretch 24.5 h or 29.5 h; all tags 28 h or 33.5 h. At 26 h with no exam weeks, essential + stretch fits with 21 days of margin; with the reference windows only essential fits, with 21 days of margin.
 
 ## What this says
 
-- The real Rosen page counts matter most for the essential-only plan with exam weeks: it moves from 18 days late to 74 days late at 22 h, because the maths lane now carries more Rosen reading (real chapter sizes) and the two groups chapters. Essential only still fits at 22 h with no exam weeks (17 days of margin: the margin is capped by the revision blocks anchored on 21 Dec 2028), but the checkpoint now has 22 days of slack instead of 78.
-- Essential + stretch and the full plan are unchanged or slightly later: their margin is set by other books (CPH, Strang, Ross), not by Rosen.
+- Replacing the GATE subject books with PW lectures does not move any GATE 2029 number. The removed books (CLRS, Mano, Hamacher, OSTEP, Korth, Kurose and Ross, Sipser, Aho) were tracked rows, which the engine never counted, and the PW rows are tracked rows too. Those blocks (M13, M15, P8, P9, P11, P12) still run on their planned weeks, so the margins, the checkpoint and the hours needed are as before.
+- Essential only fits at 22 h with no exam weeks (17 days of margin: the margin is capped by the revision blocks anchored on 21 Dec 2028), and the GATE 2030 checkpoint has 22 days of slack. With the reference windows essential only is 74 days late.
+- Essential + stretch and the full plan are late at 22 h: their margin is set by other books (CPH, Strang, Ross, Rosen).
 - The full plan does not fit at 22 h with or without exam weeks. It needs 28 to 33.5 h every non-exam week.
 - The pessimistic band (a spread of 20% of the plan hours, since nothing is logged) misses in every case except essential only at 26 h with no exam weeks. The estimate narrows once you log a few weeks of hours and units.
 - With typical exam weeks, expect GATE 2030 as the main attempt unless pace or scope changes. This matches the rule in docs/06.
@@ -63,8 +64,17 @@ Not cut but at risk: the quant prep blocks (M12, M14) and projects (P7, P11) kee
 
 Re-run this report any time: `node -e "const P=require('./app/js/pace.js'); console.log(P.fitReport(state, today))"` with a state object (see `tests/pace.test.js` for a minimal one).
 
-The Syllabus view has a GATE CS 2027 section with the official subjects and topics and where the plan covers each (all 67 topics map to a chapter or section; "Monoids, Groups" maps to the free Applied Discrete Structures ch 11 and 15 because Rosen 8th has no such section). Its coverage figures are read from the chapter rows, so they show the same progress as the books.
+The Syllabus view has a GATE CS 2027 section with the official subjects and topics and where the plan covers each (all 67 topics map to a chapter, a section, or the "PW lectures" row of their subject; "Monoids, Groups" maps to the free Applied Discrete Structures ch 11 and 15 because Rosen 8th has no such section). Its coverage figures are read from the chapter rows, so they show the same progress as the books.
 
-## After GATE 2029 (blocks M17-M21, P14-P15)
+## After GATE 2029 (blocks M17, M21, P14, P15)
 
-The post-GATE blocks do not enter any number above: lane ends, margins and the checkpoint use the last block before GATE (M16, P13). At 22 h with no exam weeks and the default scope, the extra blocks end: lane M on 1 Feb 2030 (M17 statistics to M20 deep learning basics, then the conditional GATE 2030 block), lane P on 9 Oct 2029 (Project 2, then interview prep). (Not re-run with exam weeks after this change.) These dates are the `fullEnd` of each lane in `pace.project`.
+The post-GATE blocks do not enter any number above: lane ends, margins and the checkpoint use the last block before GATE (M16, P13). The post-GATE lane changed in this version: M18 (ISLP), M19 (Harris) and M20 (d2l.ai) are gone, so lane M after GATE is M17 statistics (18.650 with Wasserman, 10 weeks from 5 Feb 2029, ends 15 Apr 2029) and the conditional M21 GATE 2030 block (from 3 Sep 2029, 18 weeks). Lane P is unchanged: P14 Project 2 (5 Feb to 15 Apr 2029) and P15 interview prep (1 Aug to 9 Oct 2029). May to July 2029 is free in both lanes for the summer internship and slack.
+
+These are the `fullEnd` of each lane in `pace.project` at 22 h, essential + stretch (the default scope), lane M then lane P:
+
+| Exam weeks | Lane M ends | Lane P ends | Before this change (main ef965ba) |
+|---|---|---|---|
+| None | 6 Jan 2030 | 9 Oct 2029 | Lane M 1 Feb 2030, lane P 9 Oct 2029 |
+| Reference windows | 10 Jan 2030 | 10 Jan 2030 | Lane M 17 Jun 2030, lane P 10 Jan 2030 |
+
+Lane M now ends with M21, which is anchored on 3 Sep 2029 and runs about 18 weeks; the wait before it is the free summer. M17 is the 18.650 course (24 sessions at an assumed 4 h each including problem sets). The Wasserman chapters are reading and exercises inside those hours, so they add no time to the pace engine.

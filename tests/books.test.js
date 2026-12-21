@@ -44,7 +44,11 @@ test('page ranges are consistent and sit inside the book range', () => {
       assert.ok(i.pageStart <= i.pageEnd, i.id);
       assert.equal(i.total, i.pageEnd - i.pageStart + 1, i.id + ' total');
       if (b.pageStart !== null) assert.ok(i.pageStart >= b.pageStart && i.pageEnd <= b.pageEnd, i.id + ' inside book');
-      if (k > 0 && its[k - 1].pageEnd !== null) assert.equal(i.pageStart, its[k - 1].pageEnd + 1, i.id + ' contiguous');
+      if (k > 0 && its[k - 1].pageEnd !== null) {
+        // Wasserman's printed ranges (Springer) skip part-title and blank pages: increasing, never overlapping, gaps of at most 3 pages.
+        if (b.id === 'wasser') assert.ok(i.pageStart > its[k - 1].pageEnd && i.pageStart - its[k - 1].pageEnd - 1 <= 3, i.id + ' increasing with a small gap');
+        else assert.equal(i.pageStart, its[k - 1].pageEnd + 1, i.id + ' contiguous');
+      }
     });
   }
 });
@@ -72,10 +76,9 @@ test('known counts: one row per real chapter, section counts from the contents p
   assert.equal(get('rosen').total, 942);
   assert.equal(get('strang').total, 458); // Appendix A starts on p 459 (your tracker said 459)
   assert.equal(get('cph').pageStart, 3);
-  assert.equal(byBook('islp').length, 13);
-  assert.equal(get('islp').total, 596);
-  assert.equal(byBook('harris').length, 29);
-  assert.equal(byBook('d2l').length, 8);
+  assert.equal(byBook('wasser').length, 24);
+  assert.equal(get('wasser').total, 413, 'sum of the 24 chapter page ranges');
+  assert.equal(byBook('pw').length, 10, 'one PW row per GATE subject (Engineering Mathematics is covered by the maths books)');
   assert.equal(byBook('o18650').reduce((a, i) => a + i.total, 0), 24);
   assert.equal(byBook('leetcode').reduce((a, i) => a + i.total, 0), 150);
   assert.equal(byBook('leetcode').length, 18);
@@ -92,9 +95,8 @@ test('unverified chapter pages are flagged, mappings and editions are present', 
   const ranges = (id) => byBook(id).map((i) => i.pageStart + '-' + i.pageEnd).join(' ');
   assert.equal(ranges('ross'), '1-21 22-57 58-118 119-188 189-236 237-302 303-393 394-429 430-449 450-467');
   assert.equal(ranges('strang'), '1-76 77-158 159-224 225-259 260-344 345-389 390-416 417-458');
-  assert.equal(ranges('islp'), '1-14 15-68 69-134 135-200 201-228 229-288 289-330 331-366 367-398 399-468 469-502 503-556 557-596');
   assert.ok(byBook('ross').concat(byBook('strang')).every((i) => i.verified === true && i.topicsVerified === true));
-  assert.ok(byBook('codeforces').concat(byBook('quantpz'), byBook('gateoverflow'), byBook('bh')).every((i) => i.verified === false));
+  assert.ok(byBook('codeforces').concat(byBook('quantpz'), byBook('gateoverflow'), byBook('bh'), byBook('pw')).every((i) => i.verified === false));
   assert.ok(B.mappings.length >= 3);
   assert.deepEqual(B.editions.map((e) => e.edition), ['8th', '7th']);
   assert.ok(byBook('bh').every((i) => i.tag === 'optional'));

@@ -27,7 +27,7 @@ test('a fresh install shows zero everywhere: chapters, books, GATE topics, block
   assert.deepEqual(st.topics, {});
   assert.deepEqual(st.blocksDone, {});
   const items = P.itemList(st, TODAY, { scope: 'all' });
-  assert.ok(items.length > 300);
+  assert.ok(items.length > 200);
   for (const i of items) {
     assert.equal(i.frac, 0, i.id);
     assert.equal(i.pct, 0, i.id);
@@ -65,7 +65,7 @@ test('every row is one real chapter: no grouped ranges, keys match titles', () =
   assert.deepEqual(keys('ross'), ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10']);
   assert.equal(B.byId['rosen-1'].title, 'Ch 1 The Foundations: Logic and Proofs');
   assert.equal(B.byId['rosen-6'].title, 'Ch 6 Counting');
-  for (const i of B.items.filter((x) => /^(rosen|ross|strang|cph|islp|d2l|harris)$/.test(x.book) && /^\d+$/.test(x.key))) assert.ok(i.title.startsWith('Ch ' + i.key + ' '), i.id);
+  for (const i of B.items.filter((x) => /^(rosen|ross|strang|cph|wasser)$/.test(x.book) && /^\d+$/.test(x.key))) assert.ok(i.title.startsWith('Ch ' + i.key + ' '), i.id);
   // A resource with no chapters is one row.
   assert.equal(B.items.filter((i) => i.book === 'codeforces').length, 1);
 });
@@ -89,9 +89,10 @@ test('every topic has a source or the chapter is flagged unverified', () => {
   // Spot checks against the sources.
   assert.equal(B.byId['ross-4'].topics.length, 10);
   assert.equal(B.byId['cph-7'].topics.map((t) => t.title).join('|'), 'Coin problem|Longest increasing subsequence|Paths in a grid|Knapsack problems|Edit distance|Counting tilings');
-  assert.equal(B.byId['sipser-2'].topics[1].title, 'Pushdown Automata');
-  assert.equal(B.byId['ostep-26'].topics[0].title, 'Why Use Threads?');
-  assert.ok(!B.byId['coa-8'].topicsVerified && !B.byId['aho-3'].topicsVerified && !B.byId['harris-4'].topicsVerified);
+  assert.equal(B.byId['pw-OS'].topics[1].title, 'Concurrency and synchronization');
+  assert.equal(B.byId['pw-OS'].topicsSource, G.source);
+  assert.ok(B.byId['pw-OS'].topicsVerified && !B.byId['pw-OS'].verified, 'PW topics are official, the PW lecture list is not verified');
+  assert.ok(!B.byId['wasser-9'].topicsVerified && B.byId['wasser-9'].topics.length === 0);
 });
 
 test('official GATE CS 2027 syllabus: 10 sections plus General Aptitude, every topic maps to a plan chapter or section', () => {
@@ -196,18 +197,18 @@ test('topics marked not needed leave the count; your own topics join it', () => 
   assert.equal(P.topicList(st, 'rosen-5').find((t) => t.key === '5.4').reason, 'Not in my exam list');
   st.topics = P.setTopicSkip(st, 'rosen-5:5.5', false, '');
   assert.equal(P.itemList(st, TODAY, {}).find((i) => i.id === 'rosen-5').topicsNeeded, 4);
-  st.customTopics = P.addCustomTopic(st, 'aho-3', '  Lexical analysis, 3.1 from my copy ');
-  const l = P.topicList(st, 'aho-3');
+  st.customTopics = P.addCustomTopic(st, 'wasser-9', '  Lexical analysis, 3.1 from my copy ');
+  const l = P.topicList(st, 'wasser-9');
   assert.equal(l.length, 1);
   assert.equal(l[0].title, 'Lexical analysis, 3.1 from my copy');
   assert.equal(l[0].official, false);
-  assert.equal(P.addCustomTopic(st, 'aho-3', '   '), null);
-  st.customTopics = P.addCustomTopic(st, 'aho-3', 'Second');
-  assert.equal(st.customTopics['aho-3'].length, 2);
-  st = Object.assign({}, st, P.setTopicDone(st, 'aho-3', l[0].id, true, TODAY));
-  assert.equal(P.itemList(st, TODAY, {}).find((i) => i.id === 'aho-3').pct, 50);
-  const rm = P.removeCustomTopic(st, 'aho-3', l[0].id);
-  assert.equal(rm.customTopics['aho-3'].length, 1);
+  assert.equal(P.addCustomTopic(st, 'wasser-9', '   '), null);
+  st.customTopics = P.addCustomTopic(st, 'wasser-9', 'Second');
+  assert.equal(st.customTopics['wasser-9'].length, 2);
+  st = Object.assign({}, st, P.setTopicDone(st, 'wasser-9', l[0].id, true, TODAY));
+  assert.equal(P.itemList(st, TODAY, {}).find((i) => i.id === 'wasser-9').pct, 50);
+  const rm = P.removeCustomTopic(st, 'wasser-9', l[0].id);
+  assert.equal(rm.customTopics['wasser-9'].length, 1);
   assert.equal(rm.topics[l[0].id], undefined);
   // They survive a save and load.
   const back = store.normalize(JSON.parse(JSON.stringify(st)));
@@ -262,11 +263,13 @@ test('migration from grouped rows keeps every log, entered value and finished ma
   old.blocksDone = { M1: '2027-01-24' };
   old.ticks = { k: true };
   const st = store.normalize(JSON.parse(JSON.stringify(old)));
-  assert.equal(st.version, 5);
+  assert.equal(st.version, 6);
   // Logs: all kept, hours unchanged, ids valid.
   assert.equal(st.logs.length, 6);
   assert.equal(st.logs.reduce((a, l) => a + l.hours, 0), 11);
   for (const l of st.logs) if (l.itemId) assert.ok(B.byId[l.itemId], l.itemId);
+  assert.equal(st.logs[3].itemId, undefined, 'ISLP was removed: only the link is cleared, the hours stay');
+  assert.equal(st.logs[3].fromItem, 'islp-3');
   assert.deepEqual(st.logs.slice(0, 3).map((l) => l.itemId), ['rosen-2', 'rosen-2', 'rosen-3']);
   assert.equal(st.logs[0].fromItem, 'rosen-structures');
   assert.equal(st.logs[0].exercises, 8);
@@ -282,17 +285,16 @@ test('migration from grouped rows keeps every log, entered value and finished ma
   assert.equal(st.progress['rosen-2'].notes, 'mine');
   assert.equal(st.progress['rosen-1'].doneDate, '2027-01-30');
   assert.equal(st.progress['rosen-1'].pagesRead, 120);
-  // Finished marks move to every chapter the old row covered.
-  assert.equal(st.progress['clrs-3'].doneDate, '2027-02-01');
-  assert.equal(st.progress['clrs-4'].doneDate, '2027-02-01');
-  assert.equal(st.progress['sipser-3'].doneDate, '2027-03-01');
-  assert.equal(st.progress['sipser-5'].doneDate, '2027-03-01');
+  // Finished marks of removed GATE books (CLRS, Sipser) moved onto every chapter the old row covered, and from there (version 6)
+  // onto the official GATE topics under PW lectures: clrs-3 is "Asymptotic worst case ..." (AL-2), sipser-3 to 5 are "Turing machines" (TC-4).
+  assert.equal(st.topics['pw-AL:2'].done, '2027-02-01');
+  assert.equal(st.topics['pw-TC:4'].done, '2027-03-01');
+  assert.equal(st.topics['pw-AL:3'], undefined, 'AL-3 also needs clrs-15 and clrs-16, which were not finished');
+  assert.equal(st.progress['clrs-3'], undefined);
   assert.equal(st.progress['leetcode-1'].unitsDone, 9);
   assert.equal(st.progress['leetcode-2'].unitsDone, 3);
-  // ISLP now counts printed pages.
-  assert.equal(st.progress['islp-3'].pagesRead, Math.round(0.5 * B.byId['islp-3'].total));
-  assert.equal(st.logs[3].pages, Math.round(0.25 * B.byId['islp-3'].total));
-  assert.equal(st.logs[3].chapters, undefined);
+  // ISLP is gone: its progress is archived as it was.
+  assert.ok(st.archived.entries.some((e) => e.kind === 'progress' && e.id === 'islp-3'));
   // Untouched rows are unchanged; empty records are dropped; other state is kept.
   assert.deepEqual(st.progress['ross-1'], old.progress['ross-1']);
   assert.equal(st.progress.empty, undefined);
@@ -315,7 +317,7 @@ test('v1 and v2 files still load, and a v3 file with no grouped rows is unchange
   const st = store.normalize(v3);
   assert.equal(st.progress['ross-2'].pagesRead, 10);
   assert.equal(st.logs[0].itemId, 'ross-2');
-  assert.equal(st.version, 5);
+  assert.equal(st.version, 6);
   assert.equal(store.importText(JSON.stringify(Object.assign(fresh(), { version: 1 }))).ok, true);
   assert.equal(store.importText(JSON.stringify(Object.assign(fresh(), { version: 9 }))).ok, false);
 });
@@ -323,7 +325,8 @@ test('v1 and v2 files still load, and a v3 file with no grouped rows is unchange
 test('every old saved id maps to real chapters', () => {
   for (const [old, list] of Object.entries(B.legacyIds)) {
     assert.ok(list.length >= 1, old);
-    for (const id of list) assert.ok(B.byId[id], old + ' -> ' + id);
+    // Version 6 removed some books: their old ids still lead to chapter ids of those books (store.js then archives the data).
+    for (const id of list) assert.ok(B.byId[id] || B.removed.books.includes(id.split('-')[0]), old + ' -> ' + id);
   }
 });
 

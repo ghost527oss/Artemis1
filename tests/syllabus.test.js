@@ -44,7 +44,7 @@ test('book-first grouping covers every item exactly once, in a book that exists'
   assert.equal(seen.length, B.items.length);
   assert.equal(new Set(seen).size, B.items.length);
   assert.deepEqual(books.slice(0, 3).map((b) => b.id), ['rosen', 'ads', 'ross']);
-  for (const id of ['o1801', 'o1806', 'o1802', 'cph', 'cses', 'learncpp', 'stat110', 'mit6006', 'leetcode', 'codeforces', 'o18650', 'islp', 'harris']) assert.ok(books.some((b) => b.id === id), id);
+  for (const id of ['o1801', 'o1806', 'o1802', 'cph', 'cses', 'learncpp', 'stat110', 'mit6006', 'leetcode', 'codeforces', 'o18650', 'wasser', 'pw']) assert.ok(books.some((b) => b.id === id), id);
 });
 
 test('rows show priority words, goal names, a block name and a month; skipped rows are all optional', () => {
@@ -69,33 +69,33 @@ test('rows show priority words, goal names, a block name and a month; skipped ro
 test('post-GATE chapters are scheduled after GATE 2029; GATE chapters before it', () => {
   const rows = {};
   P.syllabusBooks(mk(), TODAY).forEach((b) => b.rows.forEach((r) => { rows[r.id] = r; }));
-  for (const id of ['o18650-reg', 'islp-3', 'harris-4']) assert.ok(rows[id].whenISO > '2029-02-03', id + ' ' + rows[id].whenISO);
+  for (const id of ['o18650-reg', 'wasser-13']) assert.ok(rows[id].whenISO > '2029-02-03', id + ' ' + rows[id].whenISO);
   for (const id of ['ross-1', 'strang-5', 'rosen-1']) assert.ok(rows[id].whenISO < '2029-02-03', id);
 });
 
 test('progress: finished, in progress and not started; topic rows use the finish date', () => {
-  const st = mk({ progress: { 'rosen-1': { pagesRead: 120 }, 'ross-1': { pagesRead: 5 }, 'sipser-1': { doneDate: '2027-02-01' } } });
+  const st = mk({ progress: { 'rosen-1': { pagesRead: 120 }, 'ross-1': { pagesRead: 5 }, 'pw-TC': { doneDate: '2027-02-01' } } });
   const rows = {};
   P.syllabusBooks(st, TODAY).forEach((b) => b.rows.forEach((r) => { rows[r.id] = r; }));
   assert.equal(rows['rosen-1'].status, 'Done');
   assert.equal(rows['ross-1'].status, 'In progress');
   assert.equal(rows['ross-2'].status, 'Not started');
-  assert.equal(rows['sipser-1'].status, 'Done');
-  assert.equal(rows['sipser-2'].status, 'Not started');
+  assert.equal(rows['pw-TC'].status, 'Done');
+  assert.equal(rows['pw-CD'].status, 'Not started');
 });
 
 test('post-GATE blocks do not change the pre-GATE lane ends or GATE margins', () => {
   const p = P.project(mk(), TODAY);
   const gate = p.deadlines.filter((d) => d.deadlineId === 'GATE29');
   assert.ok(gate.length >= 8);
-  assert.ok(gate.every((d) => !/^M(1[7-9]|2\d)$|^P1[45]$/.test(d.blockId)));
+  assert.ok(gate.every((d) => !/^M(17|2\d)$|^P1[45]$/.test(d.blockId)));
   assert.ok(p.lanes.M.end.likely <= p.lanes.M.fullEnd.likely);
   assert.ok(p.lanes.P.end.likely <= p.lanes.P.fullEnd.likely);
   const m21 = p.blocks.find((b) => b.id === 'M21');
   assert.equal(D.blocks.find((b) => b.id === 'M21').conditional, true);
   assert.ok(m21.likely.start >= '2029-09-03');
   const after = p.blocks.filter((b) => (D.blocks.find((x) => x.id === b.id) || {}).post);
-  assert.equal(after.length, 7);
+  assert.equal(after.length, 4, 'M17, M21, P14, P15');
   for (const b of after) assert.ok(b.likely.start > '2029-02-03', b.id);
 });
 
@@ -132,6 +132,6 @@ test('saved progress, logs, ticks and block ticks survive loading with the new d
   const items = P.itemList(st, TODAY, { scope: 'all' });
   assert.equal(items.find((i) => i.id === 'ross-1').total, 30);
   assert.equal(items.find((i) => i.id === 'ross-2').total, 36);
-  assert.equal(items.find((i) => i.id === 'islp-3').done, 0);
+  assert.equal(items.find((i) => i.id === 'pw-OS').done, 0);
   assert.equal(P.syllabusBooks(st, TODAY).find((b) => b.id === 'ross').rows[0].status, 'In progress');
 });

@@ -9,9 +9,9 @@ The `docs/` folder is the plan. The `app/` folder is an offline planner that rea
 | File | Contents |
 |---|---|
 | [00 Assessment and strategy](docs/00-assessment-and-strategy.md) | Starting point, odds, routes A-E ranked by realism |
-| [01 Roadmap and timeline](docs/01-roadmap-timeline.md) | Exam weeks note, blocks M1-M16 and P1-P13 with dates, slip tolerance, feeder deadlines, outline after Feb 2029 |
+| [01 Roadmap and timeline](docs/01-roadmap-timeline.md) | Exam weeks note, blocks M1-M17, M21 and P1-P15 with dates, slip tolerance, feeder deadlines, outline after Feb 2029 |
 | [02 Syllabus](docs/02-syllabus.md) | Item-by-item syllabus per block with sources and targets |
-| [03 Resources](docs/03-resources.md) | Core, GATE and optional resources, spending |
+| [03 Resources](docs/03-resources.md) | Core, GATE (PW lectures) and optional resources, spending |
 | [04 Competitions, applications, deadlines](docs/04-competitions-deadlines.md) | Contests, programs, internships, GATE, with links |
 | [05 Study method](docs/05-study-method.md) | Exercise rules, S/S*/M/T log, mistake tags, mastery rubric, stuck rule |
 | [06 Milestones, reviews, decisions](docs/06-milestones-reviews-decisions.md) | Milestones by year, quarterly review, decision rules |
@@ -19,6 +19,16 @@ The `docs/` folder is the plan. The `app/` folder is an offline planner that rea
 | [08 Design direction](docs/08-design-direction.md) | Visual choices for the app and why |
 | [09 Book verification](docs/09-book-verification.md) | Which book chapters, page counts and course units were checked against sources, and which were not |
 | [10 GATE 2029 fit](docs/10-gate-2029-fit.md) | Does the full plan fit before GATE 2029; what is cut and why |
+
+## Books and courses
+
+- Maths: Rosen, Discrete Mathematics (8th edition); Applied Discrete Structures (free, groups and monoids only); Ross, A First Course in Probability (10th); Strang, Linear Algebra and Its Applications (4th); MIT OCW 18.01SC, 18.06SC and 18.02SC. Optional: Harvard Stat 110, Blitzstein and Hwang.
+- Statistics (after GATE): MIT OCW 18.650 Statistics for Applications (Fall 2016; 11 problem sets, no exams) with one book, Wasserman, All of Statistics (Springer, 2004). The book is not free legally: buy or borrow it. 18.650 problem sets are free.
+- Programming: Competitive Programmer's Handbook, CSES, learncpp, MIT 6.006 problem sets, NeetCode 150, Codeforces.
+- GATE CS subjects: PW lectures (Physics Wallah), one row per subject with the official GATE 2027 topics, and GATE Overflow past questions as the exit test. No subject textbooks. PW's lecture list is not verified and the app assumes no lecture count: enter yours.
+- Removed in version 6: CLRS, Morris Mano, Hamacher, OSTEP, Korth, Kurose and Ross, Sipser, Aho, ISLP, Dive into Deep Learning, Harris. Your saved data for them is archived, not deleted.
+
+Details and sources: [docs/03](docs/03-resources.md) and [docs/09](docs/09-book-verification.md).
 
 ## Planner app
 
@@ -101,6 +111,7 @@ If you set an optional ramp-up start below your weekly hours, targets rise 10% o
 - Export a JSON backup from Settings every week. Import it to restore or to move between laptop and phone.
 - If saved data is corrupted, the app starts from defaults and shows a message.
 - Data saved by the first version (key `artemis1.v1`) is migrated on load and the old key is kept. Estimated exam windows from that version are dropped because they were guesses.
+- Version 6 (PW lectures replace the GATE subject books; ISLP, d2l.ai and Harris are gone) never deletes saved data. A tick or finished mark of a removed GATE chapter moves to the official GATE topic under PW lectures when every removed chapter that topic used is done. A study log keeps its hours and moves to the PW row of its subject when that is clear, or loses only its item link. Your own topics move the same way. Everything else (progress records, other ticks and skips, marks of blocks M18 to M20) goes to an archive that Export JSON includes, and Settings shows "N entries from removed books archived".
 
 ## Verify yearly
 
@@ -108,7 +119,7 @@ Dates and resources marked `verify` or `[VERIFY]` come from past cycles or estim
 
 ## What is unverified
 
-- Page counts for d2l.ai are an estimate (36 pages per chapter assumed); Rosen 8th, Ross, Strang, CPH, ISLP and Harris pages are read from contents pages. Rosen pages are for the US print (ISBN 978-1-259-67651-2); a reprint may differ. GATE subject rows are topics from the plan, not chapter lists. See [docs/09](docs/09-book-verification.md) for each source.
+- Rosen 8th, Ross, Strang and CPH pages are read from contents pages. Rosen pages are for the US print (ISBN 978-1-259-67651-2); a reprint may differ. Wasserman's chapter titles and page ranges come from Springer's chapter records (the Springer book page itself blocked the checker), and its section titles were not read. PW lecture lists and counts are unverified: the GATE subject rows hold the official GATE 2027 topics, and you enter your own number of lectures. See [docs/09](docs/09-book-verification.md) for each source.
 - Reading and solving rates for items you have not logged yet are assumptions, shown with an `ESTIMATE` chip.
 - The checkpoint date for GATE 2030 is assumed (27 Nov 2028) until you add your exam weeks.
 - Tested in headless Chromium on a laptop only. Not tested on a real Android browser or on GitHub Pages.
