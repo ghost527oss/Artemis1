@@ -36,7 +36,7 @@ test('no removed-book id remains in the plan data (books, blocks, syllabus, GATE
     assert.ok(!D.syllabus.some((x) => x.blockId === b), b + ' syllabus');
     assert.equal(P.BLOCK_ITEMS[b], undefined, b + ' items');
   }
-  assert.deepEqual(D.blocks.filter((b) => b.post).map((b) => b.id), ['M17', 'M21', 'P14', 'P15']);
+  assert.deepEqual(D.blocks.filter((b) => b.post).map((b) => b.id), ['M17', 'M21', 'P15']);
   const ids = (o) => Object.keys(o).concat([].concat(...Object.values(o)));
   for (const id of ids(P.TRACK_BLOCK)) assert.ok(!idRe.test(id), 'TRACK_BLOCK ' + id);
   for (const id of [].concat(...Object.values(P.BLOCK_ITEMS))) assert.ok(!idRe.test(id), 'BLOCK_ITEMS ' + id);
@@ -95,10 +95,10 @@ test('the GATE study blocks keep their subjects, order and dates, with PW lectur
     assert.match(b.sources, /GATE Overflow/, id);
   }
   // Same lanes and weeks as before.
-  assert.deepEqual(['P6', 'P8', 'P9', 'P11', 'P12', 'M13', 'M15'].map((id) => D.blocks.find((x) => x.id === id).weeks), [14, 4, 6, 7, 9, 5, 4]);
+  assert.deepEqual(['P6', 'P8', 'P9', 'P11', 'P12', 'M13', 'M15'].map((id) => D.blocks.find((x) => x.id === id).weeks), [14, 4, 6, 5, 9, 5, 4]);
   const sch = Object.fromEntries(S.computeSchedule(D.blocks, D.docsExampleStart, D.settings.busyPeriods).map((e) => [e.id, e]));
   assert.equal(sch.M15.projectedEnd, '2028-07-02');
-  assert.equal(sch.P12.projectedEnd, '2028-07-09');
+  assert.equal(sch.P12.projectedEnd, '2028-05-14');
   assert.equal(sch.M17.projectedEnd, '2029-04-15');
   assert.equal(sch.M21.projectedStart, '2029-09-03');
   assert.equal(sch.M21.projectedEnd, '2030-01-06');
@@ -214,7 +214,7 @@ function v5State() {
 test('migration to version 6 moves clear ticks to the PW row, archives the rest, and loses nothing', () => {
   const old = v5State();
   const st = store.normalize(JSON.parse(JSON.stringify(old)));
-  assert.equal(st.version, 6);
+  assert.equal(st.version, 7);
   // Ticks that map cleanly moved onto the official GATE topic (same-numbered topic of the PW row).
   assert.equal(st.topics['pw-AL:2'].done, '2027-02-01', 'clrs-3 was the only chapter of AL-2');
   assert.equal(st.topics['pw-PD:2'].done, '2027-03-03', 'clrs-4:4.1 was the only entry of PD-2');
@@ -320,7 +320,7 @@ test('older files (v1 to v5) reach version 6 the same way, and a file with no re
   delete plain.archived;
   plain.progress = { 'ross-2': { pagesRead: 10, exercisesDone: 0, unitsDone: 0, mastery: '', notes: '', startDate: '', doneDate: '' } };
   const st = store.normalize(plain);
-  assert.equal(st.version, 6);
+  assert.equal(st.version, 7);
   assert.deepEqual(st.archived, { entries: [], moved: [] });
   assert.equal(st.progress['ross-2'].pagesRead, 10);
   // A v3 file with a grouped CLRS finish mark: the mark reaches pw-AL:2 through the version 4 step and the version 6 step.
@@ -331,13 +331,13 @@ test('older files (v1 to v5) reach version 6 the same way, and a file with no re
   const m = store.normalize(v3);
   assert.equal(m.topics['pw-AL:2'].done, '2027-02-01');
   assert.equal(m.progress['clrs-3'], undefined);
-  assert.equal(store.VERSION, 6);
-  assert.equal(store.importText(JSON.stringify(Object.assign(fresh(), { version: 7 }))).ok, false);
+  assert.equal(store.VERSION, 7);
+  assert.equal(store.importText(JSON.stringify(Object.assign(fresh(), { version: 8 }))).ok, false);
 });
 
 test('the Settings line and the PW lecture fields exist in the app code', () => {
   const app = fs.readFileSync(path.join(__dirname, '..', 'app', 'js', 'app.js'), 'utf8');
-  assert.ok(app.includes("' entries from removed books archived'"));
+  assert.ok(app.includes("' entries from removed books and blocks archived (kept in your export)'"));
   assert.ok(app.includes("'Number of lectures'"));
   assert.ok(app.includes("planned weeks"));
   const html = fs.readFileSync(path.join(__dirname, '..', 'app', 'index.html'), 'utf8');

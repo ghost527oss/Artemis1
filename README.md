@@ -19,6 +19,7 @@ The `docs/` folder is the plan. The `app/` folder is an offline planner that rea
 | [08 Design direction](docs/08-design-direction.md) | Visual choices for the app and why |
 | [09 Book verification](docs/09-book-verification.md) | Which book chapters, page counts and course units were checked against sources, and which were not |
 | [10 GATE 2029 fit](docs/10-gate-2029-fit.md) | Does the full plan fit before GATE 2029; what is cut and why |
+| [11 Projects](docs/11-projects.md) | The order-book lab: six stages, hours, data sources, honest limits |
 
 ## Books and courses
 
@@ -47,6 +48,7 @@ Open [app/index.html](app/index.html). No install, no internet, no account, no n
 - **Not needed.** Optional chapters the plan skips sit under "Not needed" with a one-line reason; skipped topics stay in their chapter marked "Skipped". The plan runs past GATE 2029 to mid 2030: statistics, ML, market microstructure, a second project and interview prep.
 - **Book verification.** A note appears inside a book only where it matters (for example pages not checked for your edition). Rosen 8th, Ross 10th and Strang 4th are verified, with printed pages. Rosen 8th has no groups or monoids, so that GATE topic uses the free Applied Discrete Structures (ch 11, 15). See [docs/09](docs/09-book-verification.md).
 - **Reports.** Weekly and monthly reports, and a fit table for GATE 2029 at essential, core and all scope.
+- **Projects.** Its own view for the order-book lab (six stages from Sep 2027): overall progress, hours used against budget, a stage timeline with a today marker and the HFT28 internship flag, a tickable checklist and a Done button per stage, notes on what to learn, interview questions, how to measure and mistakes to avoid, and a project-hours log. It is not mixed into the study lanes, syllabus, targets or study log. Project hours are extra: "Hours per week for projects" in Settings (default 5) is separate from your study hours and is used only inside a stage window, so it never changes the GATE 2029 check. Stage 2 (replay and benchmark) is what the HFT28 postings depend on; if it is projected late, Risks says so.
 
 Every main page puts visuals on top (rings, bars, level bars) and a short "About this goal" block at the bottom.
 
@@ -66,6 +68,12 @@ Screenshots show 13 sample study sessions logged between 21 Dec 2026 and 18 Jan 
 
 ![Dashboard in dark mode](docs/screenshots/desktop-dashboard-dark.jpg)
 
+Projects: overall progress, hours against budget, the stage timeline with the HFT28 flag, then one card per stage with its checklist.
+
+![Projects: progress, budget bars, stage timeline and stage cards](docs/screenshots/desktop-projects.jpg)
+
+The Projects screenshot is viewed on 10 Apr 2028 with Stage 0 and Stage 1 done and 25 sample project-hour entries. The other screenshots are from 20 Jan 2027.
+
 The app follows your system light or dark setting.
 
 ### How to mark progress
@@ -73,7 +81,8 @@ The app follows your system light or dark setting.
 - Log session (sidebar button, or the middle tab on a phone) updates this week's targets, chapter progress and block status in one step.
 - Weekly tests and non-count milestones are ticked by hand, next to the target on Targets.
 - Month goals with a count (CSES, contests) fill from your logs. Tick the others on Milestones.
-- Year goals: set minimum, ambitious or exceptional in the status box on Milestones.
+- Year goals: set minimum, ambitious or exceptional in the status box on Milestones. The order-book project goal reads its status from the Projects stages.
+- Projects: tick each checklist item in its stage card, log project hours in the Projects hours log (not the study log), and press Done when the stage is finished. Tick an optional extension in the same view.
 
 ### Reading the GATE 2029 line
 
@@ -104,6 +113,7 @@ If you set an optional ramp-up start below your weekly hours, targets rise 10% o
 3. Syllabus: open a book, then a chapter. Tick topics as you finish them, and enter the first and last page of the chapter in your copy. The GATE CS 2027 section shows your coverage per official topic.
 4. Timeline: tick a block as done when its exit test is passed. An unticked block past its end is extended to today, so the Conflicts table shows when you are late for a deadline.
 5. Log every problem (Mistakes). M results get re-solve dates at +3 and +14 days.
+6. Projects: project work is tracked there, not in the study log. Check "Hours per week for projects" in Settings (default 5, extra to your study hours).
 
 ### Your data
 
@@ -111,7 +121,8 @@ If you set an optional ramp-up start below your weekly hours, targets rise 10% o
 - Export a JSON backup from Settings every week. Import it to restore or to move between laptop and phone.
 - If saved data is corrupted, the app starts from defaults and shows a message.
 - Data saved by the first version (key `artemis1.v1`) is migrated on load and the old key is kept. Estimated exam windows from that version are dropped because they were guesses.
-- Version 6 (PW lectures replace the GATE subject books; ISLP, d2l.ai and Harris are gone) never deletes saved data. A tick or finished mark of a removed GATE chapter moves to the official GATE topic under PW lectures when every removed chapter that topic used is done. A study log keeps its hours and moves to the PW row of its subject when that is clear, or loses only its item link. Your own topics move the same way. Everything else (progress records, other ticks and skips, marks of blocks M18 to M20) goes to an archive that Export JSON includes, and Settings shows "N entries from removed books archived".
+- Version 7 (project work leaves the study lanes) never deletes saved data. A done P7 block or done P7-a row becomes Stage 1 done; a dated done P11-b row becomes extension X1 done; study logs on the project's learncpp chapters 9 to 18 become Stage 1 project logs (hours kept, lessons added to the chapter progress, original log archived); the "Project 1" milestone status keeps its value. Everything else tied to P7, P11-b and P14 (exit-test ticks, other statuses, P14 marks) goes to the archive that Export JSON includes. Block ids are not renumbered, so P7 and P14 no longer exist.
+- Version 6 (PW lectures replace the GATE subject books; ISLP, d2l.ai and Harris are gone) never deletes saved data. A tick or finished mark of a removed GATE chapter moves to the official GATE topic under PW lectures when every removed chapter that topic used is done. A study log keeps its hours and moves to the PW row of its subject when that is clear, or loses only its item link. Your own topics move the same way. Everything else (progress records, other ticks and skips, marks of blocks M18 to M20) goes to an archive that Export JSON includes, and Settings shows "N entries from removed books and blocks archived".
 
 ## Verify yearly
 

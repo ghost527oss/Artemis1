@@ -85,17 +85,14 @@ Watch 3Blue1Brown "Essence of Linear Algebra" in week 1 of M7 if vectors feel ab
 | P4 | CPH 5.3 Backtracking (revisit), ch 7 Dynamic programming | CSES Dynamic Programming, 8 |
 | P5 | CPH ch 11 Basics of graphs, 12 Graph traversal, 13 Shortest paths; ch 21 Number theory | CSES Graph Algorithms 10, CSES Mathematics 6; AtCoder ABC weekly |
 | P6 | Wk 1-7: PW lectures (Programming and DS, Algorithms): asymptotics, recurrences, sorting, heaps, DP, greedy, graph algorithms. Wk 11-14: CPH ch 14 Tree algorithms, 15 Spanning trees (union-find), 9.2-9.3 BIT and segment tree | Wk 8-10: GATE PYQs, Programming and DS, Algorithms. Wk 11-14: CF Div 2 |
-| P7 | learncpp/cppreference as needed | Project 1 MVP (scope below) |
 | P8 | PW lectures (Digital Logic) | GATE PYQs |
 | P9 | PW lectures (Computer Organization and Architecture) | GATE PYQs |
 | P10 | NeetCode 150 (only patterns you miss); learncpp for C++ questions | 8 timed OA-style sets (CF Div 2 virtuals); 4 mock interviews |
-| P11 | Wk 1-5: PW lectures (Operating System). Wk 6-7: cppreference std::thread, std::atomic | GATE OS PYQs; Project 1 v2 |
+| P11 | Wk 1-5: PW lectures (Operating System) | GATE OS PYQs |
 | P12 | Wk 1-4: PW lectures (Databases). Wk 5-9: PW lectures (Computer Networks) | GATE PYQs |
 | P13 | Own error log | 8 full mocks (2 per week), each reviewed the next day |
 
-Project 1 MVP scope (P7, 6 weeks, single-threaded): C++ limit order book and matching engine; price-time priority; add/cancel/modify; unit tests; replay of a synthetic order stream; latency benchmark (median and p99); README with what you measured and optimised. Ship at the block end even if rough: it must be public before HFT28 postings open.
-
-Project 1 v2 (last 2 weeks of P11, after OS concurrency): feed thread and matching thread over a lock-free single-producer single-consumer queue; benchmark again and add the numbers to the README.
+The order-book project is not a study block. Its stages, deliverables and checklists are in [11-projects.md](11-projects.md) and the Projects view. The learncpp chapters 9 to 18 it needs stay in the Books view, but their hours count as project hours.
 
 ## Other GATE subjects
 
@@ -146,7 +143,7 @@ The Syllabus view has three levels for every subject: book, then one row per rea
 | MIT OCW 18.02SC Multivariable Calculus | 2 units | 1 | 1 | 0 | 2 | 6 | M11 |
 | Competitive Programmer's Handbook | 27 chapters | 20 | 7 | 0 | 3 | 108 | P2, P3, P4, P6, P5, P-extra |
 | CSES Problem Set (first 10 sections) | 9 sections | 7 | 2 | 0 | 1 | 242 | P1, P2, P4, P5, P6, P-extra |
-| learncpp.com | 20 chapters | 11 | 9 | 0 | 11 | 238 | P1, P7 |
+| learncpp.com | 20 chapters | 11 | 9 | 0 | 11 | 238 | P1, Projects |
 | Harvard Stat 110 | 34 lectures | 0 | 0 | 34 | 0 | 0 | M5 |
 | MIT 6.006 Introduction to Algorithms | 8 problem sets | 8 | 0 | 0 | 1 | 0 | P6 |
 | LeetCode interview problems (NeetCode 150) | 18 patterns | 0 | 18 | 0 | 0 | 150 | P10 |
@@ -211,5 +208,4 @@ The statistics book is Larry Wasserman, All of Statistics: A Concise Course in S
 |---|---|---|
 | M17 | MIT 18.650: introduction, parametric inference, maximum likelihood, method of moments, hypothesis testing, goodness of fit, regression, Bayesian statistics, PCA, generalized linear models (24 sessions in 10 topics), with the Wasserman chapters above as reading and exercises | Essential: introduction, inference, MLE, testing, regression, PCA. Goals: Quant, AI/ML |
 | M21 | GATE 2030 attempt 2 prep (conditional) | Decide by Aug 2029. Skip if the GATE 2029 result is good enough |
-| P14 | Project 2 or open-source contributions | Public repo or merged pull requests |
 | P15 | Interview prep for full-time recruiting (Aug-Oct 2029) | Timed OA sets, mock interviews |

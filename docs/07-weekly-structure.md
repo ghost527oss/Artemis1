@@ -6,6 +6,7 @@ Capacity figures are starting estimates. Edit them in the app (Settings) after 4
 
 - Max 2 main subjects at any time: the current Lane M block and the current Lane P block ([01-roadmap-timeline.md](01-roadmap-timeline.md)). Two-part blocks run their parts in order, never in parallel.
 - Block lengths assume 22 h in a college week. In the app, the hours per week you enter in Settings set the pace: 18 h stretches every projected block by 22/18. Holiday and exam hours are shown only; finish blocks early in holidays and tick them done, and later blocks move earlier.
+- Project hours are extra. The 22 h are for study only; the order-book project (Projects view, docs/11) uses its own "Hours per week for projects" setting (default 5 h), and only inside a project stage window. Project hours never count toward the study plan or the GATE 2029 check.
 - Hard subject first in each session; H-hours before easy hours.
 - Sessions of 60-90 min with a break.
 

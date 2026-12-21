@@ -191,7 +191,7 @@ test('GATE 2030 checkpoint date is computed: entered, from exam weeks, or an ass
   assert.equal(P.gate2030Checkpoint(fast, TODAY).tripped, false);
 });
 
-test('docs/01 slip table: scheduler trips the checkpoint at +4 days per window, not +3', () => {
+test('docs/01 slip table: scheduler trips the checkpoint at +5 days per window, not +4', () => {
   const { EXAM_WINDOWS } = require('./fixtures.js');
   const x8 = EXAM_WINDOWS[EXAM_WINDOWS.length - 1];
   const trips = (n) => {
@@ -199,17 +199,17 @@ test('docs/01 slip table: scheduler trips the checkpoint at +4 days per window, 
     const m = Object.fromEntries(S.computeSchedule(D.blocks, D.docsExampleStart, busy).map((e) => [e.id, e]));
     return m.M15.projectedEnd >= x8.start || m.P12.projectedEnd >= x8.start;
   };
-  assert.equal(trips(3), false);
-  assert.equal(trips(4), true);
+  assert.equal(trips(4), false);
+  assert.equal(trips(5), true);
   const doc = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'docs', '01-roadmap-timeline.md'), 'utf8');
-  assert.match(doc, /Each window 4 days longer \(\+32 days in total\)\s*\|[^|]*checkpoint/i);
+  assert.match(doc, /Each window 5 days longer \(\+40 days in total\)\s*\|[^|]*checkpoint/i);
 });
 
 test('risks: no log, deadline margin with fix, no exam weeks, severity order', () => {
   const r0 = P.risks(mk(), TODAY);
   assert.ok(r0.find((r) => r.id === 'no-log'));
   assert.ok(r0.find((r) => r.id === 'no-exam-weeks'));
-  const dl = r0.find((r) => r.id === 'deadline-GATE29:P13');
+  const dl = r0.find((r) => /^deadline-GATE29:/.test(r.id) && r.severity === 'high');
   assert.ok(dl && dl.severity === 'high' && dl.marginDays < 0);
   assert.match(dl.fix, /h\/week|drop/);
   assert.ok(dl.evidence.includes('2029'));

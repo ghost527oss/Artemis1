@@ -26,7 +26,7 @@ test('every item has a priority, at least one goal and a scheduled block', () =>
   for (const i of B.items) {
     assert.ok(['essential', 'stretch', 'optional'].includes(i.tag), i.id);
     assert.ok(i.goals.length >= 1, i.id);
-    assert.ok(blockIds.has(P.blockOfItem(i.id)), i.id + ' -> ' + P.blockOfItem(i.id));
+    assert.ok(blockIds.has(P.blockOfItem(i.id)) || P.blockOfItem(i.id) === 'PROJECT', i.id + ' -> ' + P.blockOfItem(i.id));
   }
   for (const id of Object.keys(P.TRACK_BLOCK)) assert.ok(B.items.some((i) => i.id === id), 'track map id exists: ' + id);
   for (const i of B.items.filter((x) => x.track)) assert.ok(P.TRACK_BLOCK[i.id], i.id + ' topic rows need a block');
@@ -54,7 +54,7 @@ test('rows show priority words, goal names, a block name and a month; skipped ro
       assert.ok(['Essential', 'Stretch', 'Optional'].includes(r.priority), r.id);
       assert.ok(r.goalNames.every((g) => ['GATE', 'Quant', 'AI/ML', 'SWE'].includes(g)) && r.goalNames.length >= 1, r.id);
       assert.ok(r.blockName && r.when.startsWith(r.blockName), r.id);
-      assert.ok(/by [A-Z][a-z]{2} \d{4}$|if time allows$|done$/.test(r.when), r.id + ' ' + r.when);
+      assert.ok(/by [A-Z][a-z]{2} \d{4}$|if time allows$|done$|project hours\)$/.test(r.when), r.id + ' ' + r.when);
     }
     for (const r of b.skipped) assert.equal(r.tag, 'optional', r.id);
   }
@@ -88,14 +88,14 @@ test('post-GATE blocks do not change the pre-GATE lane ends or GATE margins', ()
   const p = P.project(mk(), TODAY);
   const gate = p.deadlines.filter((d) => d.deadlineId === 'GATE29');
   assert.ok(gate.length >= 8);
-  assert.ok(gate.every((d) => !/^M(17|2\d)$|^P1[45]$/.test(d.blockId)));
+  assert.ok(gate.every((d) => !/^M(17|2\d)$|^P15$/.test(d.blockId)));
   assert.ok(p.lanes.M.end.likely <= p.lanes.M.fullEnd.likely);
   assert.ok(p.lanes.P.end.likely <= p.lanes.P.fullEnd.likely);
   const m21 = p.blocks.find((b) => b.id === 'M21');
   assert.equal(D.blocks.find((b) => b.id === 'M21').conditional, true);
   assert.ok(m21.likely.start >= '2029-09-03');
   const after = p.blocks.filter((b) => (D.blocks.find((x) => x.id === b.id) || {}).post);
-  assert.equal(after.length, 4, 'M17, M21, P14, P15');
+  assert.equal(after.length, 3, 'M17, M21, P15');
   for (const b of after) assert.ok(b.likely.start > '2029-02-03', b.id);
 });
 
