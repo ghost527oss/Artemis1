@@ -48,16 +48,13 @@ The slack before the end-sems absorbs slips in content blocks. It cannot absorb 
 | M10 | GATE discrete maths completion | 6 | 2027-12-06 | 2028-01-16 | | Rosen 8, 9, 10, 11.1; Applied Discrete Structures ch 11, 15; GATE Overflow PYQs | GATE DM PYQ set timed, >=70% |
 | M11 | Multivariable, selective (2 wk), then GATE engineering maths PYQs (2 wk) | 4 | 2028-01-17 | 2028-02-13 | | 18.02SC Unit 2, Unit 3 Part A; GATE Overflow | GATE engineering-maths PYQ set timed, >=70% |
 | M12 | Quant probability I (entry: M9 done, Stat 110 topics >=9/12) | 6 | 2028-02-14 | 2028-03-26 | | Brainstellar, Mosteller | 20 unseen Brainstellar medium in 3 h, >=60% |
-| M13 | TOC for GATE | 5 | 2028-03-27 | 2028-04-30 | | Sipser or Linz; GATE Overflow | GATE TOC PYQ set timed, >=70% |
+| M13 | TOC for GATE | 5 | 2028-03-27 | 2028-04-30 | | PW lectures (Theory of Computation) + GATE Overflow PYQs | GATE TOC PYQ set timed, >=70% |
 | M14 | Quant interview set: Zhou (3 wk), then Brainstellar hard and timed mental maths (2 wk) | 5 | 2028-05-01 | 2028-06-04 | | Zhou; Brainstellar; Zetamac | 15 unseen Zhou problems >=60%; Zetamac >=40 |
-| M15 | Compilers for GATE | 4 | 2028-06-05 | 2028-07-02 | | Aho et al.; GATE Overflow | GATE compilers PYQ set timed, >=70% |
+| M15 | Compilers for GATE | 4 | 2028-06-05 | 2028-07-02 | | PW lectures (Compiler Design) + GATE Overflow PYQs | GATE compilers PYQ set timed, >=70% |
 | slack | First GATE revision pass (mixed PYQ sets), retests, end-sems | ~8 | 2028-10-23 | 2028-12-20 | | | |
 | M16 | GATE revision: maths, DM, TOC, compilers (3 wk), then GA and weak topics (1 wk) | 4 | 2028-12-21 | 2029-01-17 | 2028-12-21 | GATE Overflow; own error log | Mixed timed PYQ sets >=75% |
-| M17 | Statistics: MIT 18.650 Statistics for Applications | 10 | 2029-02-05 | 2029-04-15 | 2029-02-05 | 18.650 lecture slides and problem sets | Problem sets done; regression and hypothesis-testing questions timed, >=70% |
-| M18 | ML depth: ISLP (An Introduction to Statistical Learning with Python), chapters and Python labs | 12 | 2029-04-16 | 2029-07-08 |  | ISLP (free PDF, statlearning.com) | Every lab run; one small project on public data with a held-out test set |
-| M19 | Market microstructure basics: Harris, Trading and Exchanges (selected chapters) | 5 | 2029-07-09 | 2029-08-12 |  | Harris | Explain order types, matching priority and bid-ask spread components aloud in 10 min |
-| M20 | Deep learning basics (optional): d2l.ai Basics, selected chapters | 4 | 2029-08-13 | 2029-09-09 |  | d2l.ai (free) | Train a small network on public data from scratch |
-| M21 | GATE 2030 attempt 2 preparation (only if attempt 1 is weak) | 18 | 2029-09-10 | 2030-01-13 | 2029-09-03 | GATE Overflow; own error log from GATE 2029 | Mixed timed PYQ sets >=75% |
+| M17 | Statistics: MIT 18.650 Statistics for Applications, with Wasserman, All of Statistics | 10 | 2029-02-05 | 2029-04-15 | 2029-02-05 | 18.650 lecture slides and free problem sets; Wasserman, All of Statistics (ch 5-7, 9-11, 13) | 18.650 problem sets done; Wasserman ch 10 and 13 exercises, regression and hypothesis-testing questions timed, >=70% |
+| M21 | GATE 2030 attempt 2 preparation (only if attempt 1 is weak) | 18 | 2029-09-03 | 2030-01-06 | 2029-09-03 | GATE Overflow; own error log from GATE 2029 | Mixed timed PYQ sets >=75% |
 
 ## Lane P: programming, CS, CP (8-10 h per college week, incl. 1-2 contests)
 
@@ -68,13 +65,13 @@ The slack before the end-sems absorbs slips in content blocks. It cannot absorb 
 | P3 | Complete search, greedy, binary search, two pointers, prefix sums | 7 | 2027-03-08 | 2027-04-25 | | CPH ch 5-6, 3.3, 8.1, 9.1; CSES S&S | CSES total ~44; CF rating trend up over last 4 contests |
 | P4 | Recursion, backtracking, DP intro | 6 | 2027-04-26 | 2027-06-06 | | CPH 5.3, ch 7; CSES DP | 8 CSES DP solved; 2 unseen DP problems in 60 min |
 | P5 | Graphs, number theory basics | 7 | 2027-06-07 | 2027-07-25 | | CPH ch 11-13, ch 21; CSES Graph, Mathematics; AtCoder ABC | CSES total >=60; ABC A-C in 60 min |
-| P6 | GATE Programming and DS + Algorithms (10 wk), then trees, DSU, MST, segment tree (4 wk) | 14 | 2027-07-26 | 2027-10-31 | | CLRS (selected), GATE Overflow; CPH ch 14-15, 9.2-9.3; CF Div 2 | GATE DS + Algo PYQ set timed >=70% |
+| P6 | GATE Programming and DS + Algorithms (10 wk), then trees, DSU, MST, segment tree (4 wk) | 14 | 2027-07-26 | 2027-10-31 | | PW lectures (Programming and DS, Algorithms) + GATE Overflow PYQs; CPH ch 14-15, 9.2-9.3; CF Div 2 | GATE DS + Algo PYQ set timed >=70% |
 | P7 | Project 1 MVP: C++ limit order book and matching engine (single-threaded) | 6 | 2027-11-01 | 2027-12-12 | | learncpp, cppreference | Public repo with unit tests, replay test and latency benchmark (median, p99) |
-| P8 | GATE Digital Logic | 4 | 2027-12-13 | 2028-01-09 | | Morris Mano; GATE Overflow | DL PYQ set timed >=70% |
-| P9 | GATE Computer Organization and Architecture | 6 | 2028-01-10 | 2028-02-20 | | Hamacher or Patterson and Hennessy; GATE Overflow | COA PYQ set timed >=70% |
+| P8 | GATE Digital Logic | 4 | 2027-12-13 | 2028-01-09 | | PW lectures (Digital Logic) + GATE Overflow PYQs | DL PYQ set timed >=70% |
+| P9 | GATE Computer Organization and Architecture | 6 | 2028-01-10 | 2028-02-20 | | PW lectures (Computer Organization and Architecture) + GATE Overflow PYQs | COA PYQ set timed >=70% |
 | P10 | Interview sprint: timed OA sets, C++ questions, mock interviews | 4 | 2028-02-21 | 2028-03-19 | | CF virtual contests; NeetCode 150 (missed patterns only); learncpp | 8 timed OA-style sets; 4 mock interviews logged |
-| P11 | GATE OS (5 wk), then Project 1 v2: threads and a lock-free queue (2 wk) | 7 | 2028-03-20 | 2028-05-07 | | OSTEP; cppreference (std::thread, std::atomic) | OS PYQ set timed >=70%; v2 benchmark published |
-| P12 | GATE DBMS (4 wk), then Computer Networks (5 wk) | 9 | 2028-05-08 | 2028-07-09 | | Korth; Kurose and Ross; GATE Overflow | DBMS and CN PYQ sets timed >=70% |
+| P11 | GATE OS (5 wk), then Project 1 v2: threads and a lock-free queue (2 wk) | 7 | 2028-03-20 | 2028-05-07 | | PW lectures (Operating System) + GATE Overflow PYQs; cppreference (std::thread, std::atomic) | OS PYQ set timed >=70%; v2 benchmark published |
+| P12 | GATE DBMS (4 wk), then Computer Networks (5 wk) | 9 | 2028-05-08 | 2028-07-09 | | PW lectures (Databases, Computer Networks) + GATE Overflow PYQs | DBMS and CN PYQ sets timed >=70% |
 | slack | First GATE revision pass (mixed PYQ sets), retests, end-sems | ~7 | 2028-10-30 | 2028-12-20 | | | |
 | P13 | GATE full mocks and CS revision | 4 | 2028-12-21 | 2029-01-17 | 2028-12-21 | Paid mock series (only spend); own error log | 8 full mocks; last 3 in the target rank band |
 | P14 | Project 2 or open-source contributions | 10 | 2029-02-05 | 2029-04-15 | 2029-02-05 | Own project; cppreference or the project's own docs | Public repo or merged pull requests, with a README that says what you measured |
@@ -96,17 +93,20 @@ One main subject per lane at a time. Blocks with two parts run them in the order
 
 The app warns when a block's projected end passes the deadline it feeds.
 
-## After GATE 2029 (blocks M17-M21 and P14-P15)
+## After GATE 2029 (blocks M17, M21, P14 and P15)
 
 These blocks use the same engine as the rest: hours come from the content units (lectures, chapters, pages) at your pace, or from the planned weeks where there are no units. They never count toward the GATE 2029 checks or the checkpoint. Dates in the tables above are the no-exam-weeks example; the app shows your own projection.
 
 | Period | Lane M | Lane P | Notes |
 |---|---|---|---|
 | Feb 2029 | GATE 2029 (attempt 1) | | Blocks below start after the exam |
-| Feb-Sep 2029 | M17 Statistics, M18 ML depth (ISLP), M19 Market microstructure, M20 Deep learning basics (optional, dropped first) | P14 Project 2 or open source | Summer 2029 internship if obtained |
-| Aug-Oct 2029 | M21 GATE 2030 prep, only if attempt 1 is weak (decide by Aug 2029) | P15 Interview prep for full-time recruiting | Full-time recruiting runs Aug 2029-Jun 2030 |
+| Feb-Apr 2029 | M17 Statistics (18.650 with Wasserman, All of Statistics) | P14 Project 2 or open source | Both run side by side, 10 weeks each, 5 Feb to 15 Apr 2029 |
+| May-Jul 2029 | Free | Free | Summer 2029 internship if obtained, slack, GATE 2029 result |
+| Aug-Oct 2029 | M21 GATE 2030 prep from 3 Sep 2029, only if attempt 1 is weak (decide by Aug 2029) | P15 Interview prep for full-time recruiting, 1 Aug to 9 Oct | Full-time recruiting runs Aug 2029-Jun 2030 |
 | Jan-Jun 2030 | GATE 2030 (attempt 2) only if needed, Feb 2030 | | M.Tech counselling ~Mar-Jun 2030 |
 
-Priority order across the whole degree: GATE essentials and core maths, probability and DSA first; quant interview probability and C++ systems next; statistics and ML after GATE; optional extras (deep learning basics, optional chapters) last. Which chapters of which book are needed, and when each is scheduled, is in [02-syllabus.md](02-syllabus.md).
+Priority order across the whole degree: GATE essentials and core maths, probability and DSA first; quant interview probability and C++ systems next; statistics after GATE; optional chapters last. Which chapters of which book are needed, and when each is scheduled, is in [02-syllabus.md](02-syllabus.md).
 
 The app starts with no progress: every chapter, topic, block and target reads zero until you log a session or tick a topic. Block items in the app are real chapters (for example M4 covers Rosen ch 2 to 8, one row each), so the timeline's per-block progress follows the chapter and topic ticks.
+
+GATE subject blocks (M13, M15, P6, P8, P9, P11, P12, M16) study from PW lectures, one row per subject, with the official GATE 2027 topics as its topics. Those blocks run on their planned weeks. Once you enter a number of lectures for a subject, that subject's share of its block shrinks as you tick topics and log lectures; until then nothing changes. M17 is the 18.650 course with the Wasserman chapters as reading and exercises inside the same hours, so the work is counted once.

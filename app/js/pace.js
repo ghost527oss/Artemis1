@@ -69,14 +69,12 @@
   var LANE_OF = {
     rosen: 'M', ads: 'M', ross: 'M', strang: 'M', o1801: 'M', o1806: 'M', stat110: 'M', bh: 'M',
     cph: 'P', cses: 'P', learncpp: 'P', mit6006: 'P', leetcode: 'P', codeforces: 'P',
-    o1802: 'M', o18650: 'M', islp: 'M', d2l: 'M', harris: 'M', sipser: 'M', aho: 'M', gateoverflow: 'M', quantpz: 'M',
-    clrs: 'P', mano: 'P', coa: 'P', ostep: 'P', korth: 'P', kurose: 'P'
+    o1802: 'M', o18650: 'M', wasser: 'M', gateoverflow: 'M', quantpz: 'M', pw: 'P'
   };
   var BOOK_LABEL = {
     rosen: 'Rosen', ads: 'Applied Discrete Structures', ross: 'Ross', strang: 'Strang', o1801: '18.01SC', o1806: '18.06SC', stat110: 'Stat 110',
     bh: 'B&H', cph: 'CPH', cses: 'CSES', learncpp: 'learncpp', mit6006: '6.006', leetcode: 'LeetCode', codeforces: 'Codeforces',
-    o1802: '18.02SC', o18650: '18.650', islp: 'ISLP', d2l: 'd2l.ai', harris: 'Harris', clrs: 'CLRS', mano: 'Mano', coa: 'COA book', ostep: 'OSTEP',
-    korth: 'Korth', kurose: 'Kurose', sipser: 'TOC book', aho: 'Compilers book', gateoverflow: 'GATE Overflow', quantpz: 'Quant puzzles'
+    o1802: '18.02SC', o18650: '18.650', wasser: 'Wasserman', pw: 'PW lectures', gateoverflow: 'GATE Overflow', quantpz: 'Quant puzzles'
   };
   // Defaults in the item's unit per hour of study (reading plus working through it), and planned
   // exercises per unit with minutes each. All flagged estimates. Rosen: your 9 pages in 3 h and
@@ -96,13 +94,10 @@
     mit6006: { perHour: 0.1, exPerUnit: 0, minPerEx: 0, basis: 'assumed 10 h per problem set' },
     leetcode: { perHour: 0.7, exPerUnit: 0, minPerEx: 0, basis: 'assumed' },
     codeforces: { perHour: 0.5, exPerUnit: 0, minPerEx: 0, basis: 'assumed' },
-    o18650: { perHour: 0.25, exPerUnit: 0, minPerEx: 0, basis: 'assumed 4 h per lecture including the problem sets' },
-    islp: { perHour: 3, exPerUnit: 0, minPerEx: 0, basis: 'assumed 3 pages per hour including the Python labs' },
-    d2l: { perHour: 3, pagesPerUnit: 36, exPerUnit: 0, minPerEx: 0, basis: 'assumed 12 h per chapter including the notebooks; 36 pages per chapter assumed' },
-    harris: { perHour: 6, exPerUnit: 0, minPerEx: 0, basis: 'assumed; light reading with no exercises' }
+    o18650: { perHour: 0.25, exPerUnit: 0, minPerEx: 0, basis: 'assumed 4 h per lecture including the problem sets; the paired Wasserman reading and exercises are inside those hours' }
   };
   // Topic rows are not counted by the engine; their blocks run on planned weeks. A neutral rate keeps rateFor total.
-  ['o1802', 'clrs', 'mano', 'coa', 'ostep', 'korth', 'kurose', 'sipser', 'aho', 'gateoverflow', 'quantpz'].forEach(function (id) {
+  ['o1802', 'pw', 'wasser', 'gateoverflow', 'quantpz'].forEach(function (id) {
     RATES[id] = { perHour: 1, exPerUnit: 0, minPerEx: 0, basis: 'not used: the block runs on its planned weeks' };
   });
   // Which content items feed which block (docs/02 sources). Items not listed run before the
@@ -127,18 +122,21 @@
     P6: ['cph-9', 'cph-10', 'cph-14', 'cph-15', 'cph-16', 'cph-17', 'cph-18', 'cses-range', 'cses-tree'].concat(range('mit6006-ps', 0, 8)),
     P7: ['learncpp-9', 'learncpp-10', 'learncpp-11', 'learncpp-f', 'learncpp-12', 'learncpp-13', 'learncpp-14', 'learncpp-15', 'learncpp-16', 'learncpp-17', 'learncpp-18'],
     P10: range('leetcode-', 1, 18).concat(['codeforces']),
-    M17: ['o18650-intro', 'o18650-param', 'o18650-mle', 'o18650-mom', 'o18650-ht', 'o18650-gof', 'o18650-reg', 'o18650-bayes', 'o18650-pca', 'o18650-glm'],
-    M18: range('islp-', 1, 13),
-    M19: range('harris-', 1, 29),
-    M20: range('d2l-', 1, 8)
+    M17: ['o18650-intro', 'o18650-param', 'o18650-mle', 'o18650-mom', 'o18650-ht', 'o18650-gof', 'o18650-reg', 'o18650-bayes', 'o18650-pca', 'o18650-glm']
   };
   // Rows with track: true are not counted by the pace engine: their block runs on its planned weeks.
   // This map says which block each one belongs to, so every syllabus row has a scheduled time.
   var TRACK_BLOCK = {};
   B.items.forEach(function (it) {
-    var m = { clrs: 'P6', mano: 'P8', coa: 'P9', ostep: 'P11', korth: 'P12', kurose: 'P12', sipser: 'M13', aho: 'M15', o1802: 'M11' }[it.book];
+    var m = { o1802: 'M11', wasser: 'M17' }[it.book];
     if (m) TRACK_BLOCK[it.id] = m;
   });
+  // PW lectures: one row per GATE subject, scheduled in that subject's block.
+  var PW_BLOCK = { 'pw-DL': 'P8', 'pw-CO': 'P9', 'pw-PD': 'P6', 'pw-AL': 'P6', 'pw-TC': 'M13', 'pw-CD': 'M15', 'pw-OS': 'P11', 'pw-DB': 'P12', 'pw-CN': 'P12', 'pw-GA': 'M16' };
+  Object.keys(PW_BLOCK).forEach(function (id) { TRACK_BLOCK[id] = PW_BLOCK[id]; });
+  // Planned weeks of each PW subject inside a block that has no counted items (the block's weeks in data.js: P11 is 5 wk of OS + 2 wk project,
+  // P12 is 4 wk DBMS + 5 wk networks). Only used once you enter a lecture count (blockHours).
+  var PW_WEEKS = { P8: { 'pw-DL': 4 }, P9: { 'pw-CO': 6 }, M13: { 'pw-TC': 5 }, M15: { 'pw-CD': 4 }, P11: { 'pw-OS': 5 }, P12: { 'pw-DB': 4, 'pw-CN': 5 } };
   ['M12', 'M12', 'M14', 'M14'].forEach(function (b, i) { TRACK_BLOCK['quantpz-' + (i + 1)] = b; });
   ['P6', 'P6', 'M10', 'M11', 'M13', 'M15', 'P8', 'P9', 'P11', 'P12', 'P12', 'M16'].forEach(function (b, i) { TRACK_BLOCK['gateoverflow-' + (i + 1)] = b; });
   var POST = {};
@@ -162,6 +160,7 @@
   // Human-readable name for an item id, e.g. 'Ross Ch 9 Additional Topics in Probability'. Unknown ids come back as-is.
   function itemLabel(id) {
     var it = itemById()[id];
+    if (it && it.book === 'pw') return 'PW lectures: ' + it.title;
     return it ? BOOK_LABEL[it.book] + ' ' + it.title.replace(/\s*\(.*$/, '') : String(id);
   }
   // Up to `max` labels (default 5), then '+N more'.
@@ -527,7 +526,16 @@
 
   function blockHours(b, ctx) {
     var ids = BLOCK_ITEMS[b.id];
-    if (!ids) return b.weeks * D.planHoursPerWeek * LANE_SHARE[b.lane];
+    if (!ids) {
+      var h0 = b.weeks * D.planHoursPerWeek * LANE_SHARE[b.lane], pw = PW_WEEKS[b.id] || {};
+      // Once you enter a lecture count for a PW subject, its share of the planned weeks shrinks with your progress.
+      // Until then (the default) the block keeps its planned weeks, exactly as for every other tracked row.
+      Object.keys(pw).forEach(function (id) {
+        var it = ctx.byId[id];
+        if (it && it.total !== null) h0 -= pw[id] * D.planHoursPerWeek * LANE_SHARE[b.lane] * it.frac;
+      });
+      return Math.max(0, h0);
+    }
     var h = K.exitHours;
     ids.forEach(function (id) { var it = ctx.byId[id]; if (it && it.included) h += it.effortHours; });
     return h;
@@ -1128,7 +1136,7 @@
   var PRIORITY_NAME = { essential: 'Essential', stretch: 'Stretch', optional: 'Optional' };
   // Order of the book rows: your main books first, then GATE subject books, then the later resources.
   var BOOK_ORDER = ['rosen', 'ads', 'ross', 'strang', 'o1801', 'o1806', 'o1802', 'cph', 'cses', 'learncpp', 'stat110', 'mit6006', 'leetcode', 'codeforces',
-    'clrs', 'mano', 'coa', 'ostep', 'korth', 'kurose', 'sipser', 'aho', 'gateoverflow', 'quantpz', 'o18650', 'islp', 'harris', 'd2l', 'bh'];
+    'pw', 'gateoverflow', 'quantpz', 'o18650', 'wasser', 'bh'];
   var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   // '2027-02-14' -> 'Feb 2027'.
   function monthYear(iso) {
@@ -1361,7 +1369,7 @@
   }
 
   var pace = {
-    K: K, RATES: RATES, BLOCK_ITEMS: BLOCK_ITEMS, LANE_OF: LANE_OF, LANE_SHARE: LANE_SHARE,
+    K: K, RATES: RATES, BLOCK_ITEMS: BLOCK_ITEMS, PW_WEEKS: PW_WEEKS, LANE_OF: LANE_OF, LANE_SHARE: LANE_SHARE,
     mondayOf: mondayOf, addExamWeek: addExamWeek, removeExamWeek: removeExamWeek, examBusy: examBusy, allBusy: allBusy,
     statusFor: statusFor, checkpointDate: checkpointDate, itemList: itemList, rateFor: rateFor, weeklyHoursBand: weeklyHoursBand, weeklyBase: weeklyBase, hoursSetting: hoursSetting, planStartOf: planStartOf,
     project: project, typicalExamDays: typicalExamDays, examAllowanceText: examAllowanceText, gate2030Checkpoint: gate2030Checkpoint, hoursNeeded: hoursNeeded, dropToFit: dropToFit, fitReport: fitReport,

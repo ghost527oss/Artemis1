@@ -495,7 +495,7 @@
     var marks = gateMarks(today);
     var w = chartW(1);
     out.push(rows.length ? el('div', { className: 'chartwrap' }, CH.gantt(rows, { from: from, to: to, width: w, flags: flags, marks: marks, rowH: 18, label: 'Projected block dates' })) : empty('All blocks are done.'));
-    out.push(el('p', { className: 'legend' }, [el('span', { className: 'sw' }), 'Maths ', el('span', { className: 'sw p' }), 'Programming. ', 'Red bars end after GATE 2029. Dashed bars run only if needed. Blocks after GATE 2029 are the rest of the degree: statistics, ML, microstructure, a second project and interview prep. Hover a name for the full title. Flags are deadlines, which never move.']));
+    out.push(el('p', { className: 'legend' }, [el('span', { className: 'sw' }), 'Maths ', el('span', { className: 'sw p' }), 'Programming. ', 'Red bars end after GATE 2029. Dashed bars run only if needed. Blocks after GATE 2029 are the rest of the degree: statistics, a second project and interview prep. Hover a name for the full title. Flags are deadlines, which never move.']));
     out.push(el('div', { className: 'alert' + (cpt.tripped ? ' bad' : '') }, [chipc(cpt.tripped ? 'Missed' : 'Clear', cpt.tripped ? 'high' : 'ok'), ' Checkpoint on ' + cpt.date + ': ' +
       (cpt.marginDays === null ? 'no data yet' : marginLabel(cpt.marginDays) + ' for ' + PC.blockName('M15') + ' and ' + PC.blockName('P12')) + '. ',
       why('GATE 2030 is the second try. If ' + PC.blockName('M15') + ' or ' + PC.blockName('P12') + ' would end after the checkpoint date, the plan says to plan for 2030 instead. Planned dates assume no exam periods and ' + D.planHoursPerWeek + ' h weeks; projected dates use your exam weeks, your logged pace and done ticks.')]));
@@ -664,6 +664,15 @@
     var pr = state.progress[r.id] || {}, meta = itemMeta[r.id], isPages = r.unit === 'pages', isCh = r.unit === 'chapters';
     var fields = [];
     var ppc = it.pagesPerChapter || 1;
+    if (r.book === 'pw') {
+      // PW lectures: topics are the official GATE topics. The number of lectures is yours to enter; no count is assumed.
+      fields.push(field('Number of lectures', numIn(r.id, 'total', 'Number of lectures', pr.total !== undefined ? pr.total : '', { placeholder: 'enter yours', step: 1 })));
+      fields.push(field('Lectures done', el('input', { type: 'number', min: 0, step: 'any', value: round1(it.entered + it.logged), 'aria-label': 'Done ' + r.id, onchange: function (ev) {
+        var v = Number(ev.target.value);
+        if (ev.target.value === '' || !isFinite(v) || v < 0) { showMsg('Enter a number of 0 or more.'); render(); return; }
+        setProg(r.id, { unitsDone: Math.max(0, round1(v - it.logged)) }); commit();
+      } })));
+    }
     if (!r.track && it.total !== null) {
       // One number per field: what you entered plus what your logged sessions added. Editing it changes the entered part only.
       var workShown = isPages ? it.entered + it.logged : (isCh ? (it.entered + it.logged) * ppc : it.entered + it.logged);
@@ -706,7 +715,10 @@
   function progressLine(r, it) {
     var bits = [];
     if (it.topicsNeeded) bits.push(it.topicsDone + ' of ' + it.topicsNeeded + ' topics ticked');
-    if (!r.track && it.total !== null) {
+    if (r.book === 'pw') {
+      if (it.total !== null) bits.push(round1(it.entered + it.logged) + ' of ' + it.total + ' lectures done');
+      else bits.push('number of lectures not entered, so the plan uses the block\'s planned weeks');
+    } else if (!r.track && it.total !== null) {
       if (r.unit === 'pages') bits.push(round1(it.entered + it.logged) + ' of ' + it.total + ' pages read');
       else if (r.unit === 'chapters') bits.push(round1((it.entered + it.logged) * (it.pagesPerChapter || 1)) + ' of about ' + it.pagesPerChapter + ' pages read');
       else bits.push(round1(it.entered + it.logged) + ' of ' + it.total + ' ' + r.unit + ' done');
@@ -1302,6 +1314,7 @@
       busyForm,
       el('h3', { text: 'Backup' }),
       el('p', { className: 'muted', text: 'Data lives only in this browser (localStorage). Export a backup every week.' }),
+      state.archived && state.archived.entries.length ? el('p', { className: 'muted', text: state.archived.entries.length + ' entries from removed books archived' }) : '',
       el('div', { className: 'row' }, [
         el('button', { type: 'button', text: 'Export JSON', onclick: function () { store.exportFile(state, today); } }),
         field('Import JSON', file),

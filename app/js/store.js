@@ -5,7 +5,12 @@
  * State is one JSON object under KEY. load() never throws: missing or corrupt
  * data falls back to defaults (and reports it via lastError).
  *
- * State shape (version 5; version 1 to 4 files and the artemis1.v1 key migrate on load, keeping blocksDone, ticks, progress and logs)
+ * State shape (version 6; version 1 to 5 files and the artemis1.v1 key migrate on load, keeping blocksDone, ticks, progress and logs)
+ *   Version 6 removed GATE subject books (CLRS, Mano, COA, OSTEP, Korth, Kurose, Sipser, Aho), ISLP, d2l.ai and Harris, and blocks M18-M20.
+ *   GATE subjects are studied from PW lectures (books.js 'pw'). Saved data of removed books is never deleted: ticks that map cleanly move onto the
+ *   official GATE topic under PW lectures, logs keep their hours and move to the PW row (or lose only their item link), and everything else is
+ *   kept in `archived` (included in the export). See archiveRemoved.
+ *   archived: {entries: [{kind, id, ...}], moved: [{kind, from, to}]}   entries = kept as they were, moved = remapped to the PW rows
  *   Version 5 moved Rosen to the 8th edition: Rosen rows count printed pages (progress and logs in chapters become pages), the
  *   7th Global chapter 12 moves to Applied Discrete Structures, and settings.rosenEdition becomes '8'.
  *   Version 4 moved the Syllabus from grouped rows to one row per real chapter (books.js legacyIds) and added topics.
@@ -42,7 +47,7 @@
   var S = A1.schedule;
   var KEY = 'artemis1.v2';
   var LEGACY_KEY = 'artemis1.v1';
-  var VERSION = 5;
+  var VERSION = 6;
   var OLD_DEFAULT_START = '2026-12-21';
   var UNIT_FIELDS = ['pages', 'exercises', 'problems', 'lectures', 'chapters'];
   var ARRAYS = ['logs', 'problems', 'customDeadlines', 'metrics', 'reviews'];
@@ -86,14 +91,15 @@
       progress: {},
       ticks: {},
       topics: {},
-      customTopics: {}
+      customTopics: {},
+      archived: { entries: [], moved: [] }
     };
   }
 
   // Coerce any parsed object into a safe state. Throws on wrong top-level shape.
   function normalize(raw) {
     if (!isObj(raw)) throw new Error('File is not a JSON object.');
-    if (raw.version !== VERSION && raw.version !== 4 && raw.version !== 3 && raw.version !== 2 && raw.version !== 1) throw new Error('Unsupported version: ' + raw.version + ' (expected ' + VERSION + ').');
+    if (raw.version !== VERSION && raw.version !== 5 && raw.version !== 4 && raw.version !== 3 && raw.version !== 2 && raw.version !== 1) throw new Error('Unsupported version: ' + raw.version + ' (expected ' + VERSION + ').');
     var st = defaults();
     var rs = isObj(raw.settings) ? raw.settings : {};
     // '' = automatic. Earlier versions stored the hard-coded default 2026-12-21; it was never a user choice, so it becomes automatic.
@@ -195,7 +201,106 @@
     if (raw.version < 4) moveToChapters(st);
     if (raw.version < 5) { st.settings.rosenEdition = '8'; moveRosenTo8(st); }
     dropEmptyProgress(st);
+    if (isObj(raw.archived)) {
+      ['entries', 'moved'].forEach(function (k) {
+        if (Array.isArray(raw.archived[k])) st.archived[k] = raw.archived[k].filter(function (e) { return isObj(e) && typeof e.kind === 'string'; });
+      });
+    }
+    if (raw.version < 6) archiveRemoved(st);
     return st;
+  }
+
+  // Version 6: GATE subjects are studied from PW lectures, and the books and blocks listed in books.removed are gone. Nothing is deleted.
+  //  - A removed chapter or section that was finished or ticked moves to the official GATE topic it was mapped to (gate.retired), as a tick of
+  //    the same-numbered topic of the PW row ('pw-AL:2'), when every removed-book entry of that topic is finished. Part-done topics are archived.
+  //  - A log keeps its hours. Its item link moves to the PW row of its subject when that is clear (the chapter maps to one subject, else the
+  //    book has one subject), otherwise only the link is cleared. fromItem keeps the old id either way.
+  //  - Your own topics of a removed chapter move to the same PW row when the subject is clear.
+  //  - Progress records, other topic ticks and skips, custom topics without a clear subject, ticks and marks of the removed blocks, and
+  //    old syllabus statuses of those blocks go to st.archived.entries as they were. Settings shows how many.
+  function archiveRemoved(st) {
+    var B = A1.books, G = A1.gate;
+    if (!B || !B.removed || !G || !G.retired) return;
+    var RB = {}, RBL = B.removed.blocks, entries = st.archived.entries, moved = st.archived.moved;
+    B.removed.books.forEach(function (b) { RB[b] = true; });
+    function bookOf(id) { return String(id).split('-')[0]; }
+    function isRemoved(id) { return typeof id === 'string' && !!RB[bookOf(id)]; }
+    function pwRow(topicId) { return 'pw-' + topicId.split('-')[0]; }
+    function pwTopic(topicId) { return pwRow(topicId) + ':' + topicId.split('-')[1]; }
+    function copy(o) { return JSON.parse(JSON.stringify(o)); }
+    // The PW row a removed chapter belongs to, or null when it is not clear.
+    function target(itemId) {
+      var rows = {}, ref = String(itemId), n = 0;
+      (G.retired[ref] || []).forEach(function (tid) { if (!rows[pwRow(tid)]) { rows[pwRow(tid)] = true; n++; } });
+      if (n === 1) return Object.keys(rows)[0];
+      return (B.removed.pwSubject && B.removed.pwSubject[bookOf(itemId)]) || null;
+    }
+    // 1. Finished chapters and ticked sections of removed books.
+    var done = {};
+    Object.keys(st.progress).forEach(function (id) { if (isRemoved(id) && st.progress[id].doneDate) done[id] = st.progress[id].doneDate; });
+    Object.keys(st.topics).forEach(function (id) { if (isRemoved(id) && st.topics[id].done && st.topics[id].skip !== true) done[id] = st.topics[id].done; });
+    var refsOf = {}, used = {};
+    Object.keys(G.retired).forEach(function (ref) { G.retired[ref].forEach(function (tid) { (refsOf[tid] = refsOf[tid] || []).push(ref); }); });
+    Object.keys(refsOf).sort().forEach(function (tid) {
+      var refs = refsOf[tid];
+      if (!refs.every(function (r) { return !!done[r]; })) return;
+      var date = refs.reduce(function (m, r) { return done[r] > m ? done[r] : m; }, '');
+      var to = pwTopic(tid), cur = st.topics[to];
+      if (!cur || !cur.done) st.topics[to] = Object.assign({}, cur, { done: date });
+      moved.push({ kind: 'topic', from: refs.join(' '), to: to, date: date });
+      refs.forEach(function (r) { used[r] = true; });
+    });
+    // 2. Logs keep their hours.
+    st.logs.forEach(function (l) {
+      if (!isRemoved(l.itemId)) return;
+      var old = l.itemId, to = target(old);
+      l.fromItem = l.fromItem || old;
+      if (to) { l.itemId = to; moved.push({ kind: 'log', id: String(l.id || ''), from: old, to: to }); }
+      else { delete l.itemId; entries.push({ kind: 'log', id: String(l.id || ''), itemId: old, date: l.date, hours: l.hours }); }
+    });
+    // 3. Your own topics of removed chapters.
+    Object.keys(st.customTopics).forEach(function (iid) {
+      if (!isRemoved(iid)) return;
+      var to = target(iid);
+      st.customTopics[iid].forEach(function (c) {
+        if (to) {
+          var list = st.customTopics[to] = st.customTopics[to] || [];
+          if (!list.some(function (x) { return x.id === c.id; })) list.push({ id: c.id, title: c.title });
+          moved.push({ kind: 'customTopic', from: iid, to: to, id: c.id });
+        } else {
+          entries.push({ kind: 'customTopic', id: c.id, itemId: iid, title: c.title, data: st.topics[c.id] ? copy(st.topics[c.id]) : null });
+          delete st.topics[c.id];
+        }
+      });
+      if (to) { /* the chapter's own list is gone; the topics (and their ticks, same ids) now belong to the PW row */ }
+      delete st.customTopics[iid];
+    });
+    // 4. Progress records and the remaining topic ticks, skips.
+    Object.keys(st.progress).forEach(function (id) {
+      if (!isRemoved(id)) return;
+      var p = st.progress[id], onlyDate = !p.pagesRead && !p.exercisesDone && !p.unitsDone && p.mastery === '' && !p.notes && !p.startDate &&
+        p.total === undefined && p.pageStart === undefined && p.pageEnd === undefined;
+      if (!(onlyDate && p.doneDate && used[id])) entries.push({ kind: 'progress', id: id, data: copy(p) });
+      delete st.progress[id];
+    });
+    Object.keys(st.topics).forEach(function (id) {
+      if (!isRemoved(id)) return;
+      var t = st.topics[id];
+      if (!(used[id] && t.skip === undefined)) entries.push({ kind: 'topic', id: id, data: copy(t) });
+      delete st.topics[id];
+    });
+    // 5. Removed blocks: done marks, exit-test ticks and old syllabus statuses.
+    RBL.forEach(function (b) {
+      ['blocksDone', 'blocksAuto', 'blocksOpen'].forEach(function (k) {
+        if (st[k][b] !== undefined) { entries.push({ kind: k, id: b, data: st[k][b] }); delete st[k][b]; }
+      });
+      Object.keys(st.ticks).forEach(function (k) {
+        if (k.slice(-(b.length + 1)) === ':' + b) { entries.push({ kind: 'tick', id: k, data: true }); delete st.ticks[k]; }
+      });
+      Object.keys(st.syllabus).forEach(function (k) {
+        if (k.indexOf(b + '-') === 0) { entries.push({ kind: 'syllabus', id: k, data: copy(st.syllabus[k]) }); delete st.syllabus[k]; }
+      });
+    });
   }
 
   // A progress record the user never filled in (all zero or blank) carries no information. Versions before 4 could leave

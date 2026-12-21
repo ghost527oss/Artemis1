@@ -9,7 +9,7 @@ As of 19 Dec 2026. Links checked that day; "unverified" means the page blocked t
 | Calculus | High-school only | From scratch: M2, M3, M6 (single variable), M11 (multivariable) |
 | Linear algebra | High-school only | From scratch: M7, M8 |
 | Discrete maths | Rosen 1.1-1.5 read, no proofs | M1 (proofs), M4, M10 |
-| Probability, statistics | School only | M5, M6, M9 (Stat 110), M12, 18.650 in year 3 |
+| Probability, statistics | School only | M5, M6, M9 (Stat 110), M12; statistics after GATE in M17 (18.650 with Wasserman, All of Statistics) |
 | Python | Fundamentals, OOP, NumPy, MIT 6.0001 to about PS4 | Enough for IMC Prosperity 2027 as practice |
 | C | Pointers, structs, dynamic memory | Fast start on C++ (P1) |
 | DSA / CP | Arrays only, no rating | P1-P6 |
@@ -69,4 +69,5 @@ Run A as the base plan. B and D are parallel bets that reuse the same work.
 - Maths taught from scratch, in the order interviews and GATE need it: proofs, calculus, counting, probability, linear algebra.
 - Progress measured by exercises solved and timed tests, not pages read.
 - GATE is the controllable route; quant applications run on top and never replace it.
-- Cost: free resources plus books already owned; one paid GATE mock series in 2028-29 ([03-resources.md](03-resources.md)).
+- GATE subjects are studied from PW lectures (one source per subject), with GATE Overflow past questions as the exit test. No subject textbooks are planned for them.
+- Cost: free resources plus books already owned; PW lectures; one paid GATE mock series in 2028-29; Wasserman is the one statistics book to buy or borrow ([03-resources.md](03-resources.md)).

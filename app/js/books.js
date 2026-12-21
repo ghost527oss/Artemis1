@@ -17,6 +17,7 @@
  *     when it could not be verified; pageStart/pageEnd are null unless printed page numbers were read from a source.
  *     topics are the sections of the chapter. topicsVerified:false means the section list was not read from a source:
  *     topics is empty and the app asks the user to add topics from their own copy.
+ *   removed: {books, blocks, pwSubject}   version 6 removals, used by store.js to archive saved data
  *   mappings, editions, legacyIds (old item id -> [new item ids], used by store.js to migrate saved data),
  *   legacyTopics (old topic id -> {to: new topic id | null, title}) and legacyItems (old item id -> new item id) for Rosen 7th Global ch 12
  *
@@ -28,8 +29,8 @@
 (function (root) {
   'use strict';
 
-  var TOC;
-  if (typeof require === 'function' && typeof module !== 'undefined') TOC = require('./toc.js'); else TOC = root.A1.toc;
+  var TOC, GATE;
+  if (typeof require === 'function' && typeof module !== 'undefined') { TOC = require('./toc.js'); GATE = require('./gate.js'); } else { TOC = root.A1.toc; GATE = root.A1.gate; }
 
   var URL = {
     cph: 'https://cses.fi/book/book.pdf',
@@ -44,26 +45,14 @@
     ross: 'https://www.pearsonhighered.com/assets/preface/0/1/3/4/0134753119.pdf',
     o1802: 'https://ocw.mit.edu/courses/18-02sc-multivariable-calculus-fall-2010/',
     o18650: 'https://ocw.mit.edu/courses/18-650-statistics-for-applications-fall-2016/pages/lecture-slides/',
-    islp: 'https://www.statlearning.com/',
-    islpPdf: 'https://hastie.su.domains/ISLP/ISLP_website.pdf.download.html',
-    d2l: 'https://d2l.ai/',
-    harris: 'https://global.oup.com/academic/product/trading-and-exchanges-9780195144703',
     stat110: 'https://www.youtube.com/playlist?list=PL2SOU6wwxB0uwwH80KTQ6ht66KWxbzTIo',
     o6006: 'https://ocw.mit.edu/courses/6-006-introduction-to-algorithms-spring-2020/pages/assignments/',
     neetcode: 'https://neetcode.io/practice',
     neetcodeData: 'https://github.com/neetcode-gh/leetcode/blob/main/.problemSiteData.json',
     cf: 'https://codeforces.com/',
-    clrs: 'https://mitpress.mit.edu/9780262046305/introduction-to-algorithms/',
-    clrsToc: 'https://github.com/whikwon/CLRS-1/blob/master/SUMMARY.md',
-    clrsMan: 'https://cs.ucf.edu/~sharma/Algorithms_notes.pdf',
-    mano: 'https://www.pearson.de/media/muster/toc/toc_9780273775461.pdf',
-    hamacher: 'https://www.mheducation.com/highered/product/computer-organization-and-embedded-systems-hamacher.toc.html',
-    ostep: 'https://pages.cs.wisc.edu/~remzi/OSTEP/',
-    korth: 'https://www.db-book.com/toc-dir/toc.pdf',
-    kurose: 'https://gaia.cs.umass.edu/kurose_ross/Kurose_Ross_TOC_8E.pdf',
-    sipser: 'https://www.gbv.de/dms/ilmenau/toc/726897930.PDF',
-    aho: 'https://www.pearson.de/media/muster/toc/toc_9781292037233.pdf',
     gateoverflow: 'https://gateoverflow.in/',
+    gateSyllabus: 'https://gate2027.iitm.ac.in/exam_papers_and_syllabus',
+    wasser: 'https://link.springer.com/book/10.1007/978-0-387-21736-9',
     brainstellar: 'https://brainstellar.com/'
   };
 
@@ -272,57 +261,9 @@
     ['mle', 'essential', 'The standard way to fit a model; ML losses come from it.'], ['mom', 'stretch', 'A second estimation method; one lecture, useful but secondary to MLE.'],
     ['ht', 'essential', 'Tests and p-values come up in quant interviews and in judging backtests.'], ['gof', 'stretch', 'Useful for checking a model fits data; less common in interviews.'],
     ['reg', 'essential', 'Linear regression is the base of quant research and of ML.'], ['bayes', 'stretch', 'Bayesian thinking helps in quant and ML; not needed for GATE.'],
-    ['pca', 'essential', 'PCA is a core ML and quant tool and uses your linear algebra.'], ['glm', 'stretch', 'Logistic and Poisson regression; the ML depth block covers the basics.']
+    ['pca', 'essential', 'PCA is a core ML and quant tool and uses your linear algebra.'], ['glm', 'stretch', 'Logistic and Poisson regression; Wasserman ch 13 covers the logistic part.']
   ].forEach(function (u) {
     chapter('o18650', u[0], { title: TOC.o18650[u[0]].t, unit: 'lectures', total: TOC.o18650[u[0]].s.length, tag: u[1], why: u[2], source: URL.o18650, note: 'Sessions 1-24 from the OCW lecture-slide page, grouped by its topics. The page gives no title per session.' });
-  });
-
-  /* ---- ISLP: 13 chapters with printed pages and sections from the free PDF ---- */
-  var ISLP_NOTE = 'Chapter titles, sections and start pages read from the contents of the free PDF (Python edition, 2023). A chapter runs to the page before the next; chapter 13 ends at p 596, before the Index (p 597). Exercises are not listed as topics.';
-  [
-    ['essential', 'Short; sets the vocabulary.'], ['essential', 'Bias-variance and the train/test idea.'], ['essential', 'The base model for quant research and ML.'],
-    ['essential', 'Logistic regression, LDA and Naive Bayes.'], ['essential', 'Cross-validation and the bootstrap decide whether a model is real.'],
-    ['essential', 'Ridge and lasso: standard for noisy financial data and ML.'], ['stretch', 'Splines and GAMs; useful, not needed first.'], ['essential', 'Random forests and boosting win on tabular data.'],
-    ['stretch', 'Less used now; read after trees.'], ['stretch', 'A short first look at neural networks; d2l.ai goes deeper.'], ['optional', 'Not needed for your goals.'],
-    ['essential', 'PCA and clustering.'], ['optional', 'Useful when you try many strategies; read if time allows.']
-  ].forEach(function (c, i) {
-    chapter('islp', String(i + 1), { title: 'Ch ' + (i + 1) + ' ' + TOC.islp[String(i + 1)].t, tag: c[0], why: c[1], skip: i === 10, source: URL.islp, topicsSource: URL.islpPdf, note: ISLP_NOTE });
-  });
-
-  /* ---- Harris: 29 chapters with printed pages (Oxford ebook preview); sections not read ---- */
-  var HARRIS_NOTE = 'Chapter titles and start pages read from the contents of the Oxford University Press ebook preview. A chapter runs to the page before the next; chapter 29 ends at p 600, before the Bibliography (p 601). Sections were not listed there.';
-  var HARRIS = [
-    ['Introduction', 3, 'stretch', 'Short framing of what markets do.'], ['Trading Stories', 11, 'stretch', 'Readable cases that show the vocabulary in use.'],
-    ['The Trading Industry', 32, 'stretch', 'Who trades and who sells what: needed context for HFT interviews.'],
-    ['Orders and Order Properties', 68, 'essential', 'Limit and market orders: the exact things your Project 1 order book handles.'],
-    ['Market Structures', 89, 'essential', 'Order-driven versus quote-driven markets; quant developers are asked about this.'],
-    ['Order-driven Markets', 112, 'essential', 'Matching rules and priority: the core of the matching engine.'],
-    ['Brokers', 139, 'optional', 'Not needed for a developer role.', true], ['Why People Trade', 176, 'optional', 'Background economics; skip.', true],
-    ['Good Markets', 202, 'optional', 'Background economics; skip.', true], ['Informed Traders and Market Efficiency', 222, 'stretch', 'Adverse selection is the key idea behind spreads.'],
-    ['Order Anticipators', 245, 'stretch', 'Front-running and queue priority, close to HFT work.'], ['Bluffers and Market Manipulation', 259, 'optional', 'Not needed for a developer role.', true],
-    ['Dealers', 278, 'stretch', 'Market makers: the business of the firms you apply to.'], ['Bid/Ask Spreads', 297, 'essential', 'Spread components are standard market-making interview material.'],
-    ['Block Traders', 322, 'optional', 'Institutional detail; skip.', true], ['Value Traders', 338, 'optional', 'Long-horizon investing; skip.', true],
-    ['Arbitrageurs', 347, 'optional', 'Useful if you like it; not needed first.'], ['Buy-Side Traders', 380, 'optional', 'Asset-manager detail; skip.', true],
-    ['Liquidity', 394, 'stretch', 'Defines the quantity market makers sell.'], ['Volatility', 410, 'optional', 'Covered better in your statistics block.'],
-    ['Liquidity and Transaction Cost Measurement', 420, 'stretch', 'How execution cost is measured: relevant to backtests.'],
-    ['Performance Evaluation and Prediction', 442, 'optional', 'Asset-manager detail; skip.', true], ['Index and Portfolio Markets', 484, 'optional', 'Index detail; skip for your goals.', true],
-    ['Specialists', 494, 'optional', 'Mostly historical exchange detail; skip.', true], ['Internalization, Preferencing, and Crossing', 514, 'optional', 'Broker routing detail; skip.', true],
-    ['Competition Within and Among Markets', 524, 'optional', 'Index detail; skip for your goals.', true], ['Floor Versus Automated Trading Systems', 543, 'optional', 'Historical; skip.', true],
-    ['Bubbles, Crashes, and Circuit Breakers', 555, 'optional', 'Interesting, not needed.'], ['Insider Trading', 584, 'optional', 'Legal topic; skip.', true]
-  ];
-  HARRIS.forEach(function (c, i) {
-    var e = i + 1 < HARRIS.length ? HARRIS[i + 1][1] - 1 : 600;
-    chapter('harris', String(i + 1), { title: 'Ch ' + (i + 1) + ' ' + c[0], pages: [c[1], e], tag: c[2], why: c[3], skip: !!c[4], source: URL.harris, topicsVerified: false, note: HARRIS_NOTE });
-  });
-
-  /* ---- d2l.ai: Basics chapters 1-8 with sections ---- */
-  [
-    ['optional', 'Tensors, calculus and probability recap; your maths blocks already cover it.'], ['stretch', 'Training loop from scratch; overlaps ISLP ch 3 but in code.'],
-    ['stretch', 'Softmax and cross-entropy: the last layer of most networks.'], ['stretch', 'Your first deep network and backpropagation.'],
-    ['optional', 'Framework internals; skip unless you build models.'], ['stretch', 'Images; the standard first architecture.'],
-    ['optional', 'Architecture history; skip unless you work on vision.'], ['optional', 'Language-model basics; read if you aim at ML roles.']
-  ].forEach(function (c, i) {
-    chapter('d2l', String(i + 1), { title: 'Ch ' + (i + 1) + ' ' + TOC.d2l[String(i + 1)].t, tag: c[0], why: c[1], source: URL.d2l, note: 'Chapter titles and sections read from the d2l.ai sidebar (checked 20 Dec 2026; the site renumbers between versions). Pages do not apply to a web book, so the app assumes a size per chapter.' });
   });
 
   /* ---- Quant puzzle sets: the plan's four sets; no source lists their contents ---- */
@@ -333,96 +274,56 @@
     chapter('quantpz', String(i + 1), { title: t[0], tag: 'essential', why: 'Quant interview practice.', track: true, verified: false, topicsVerified: false, source: URL.brainstellar, note: 'The set comes from your plan (docs/02). The problem lists were not read from a source.' });
   });
 
-  /* ---- GATE books: only the chapters the plan needs. Chapter titles read from a contents page where noted ---- */
-  var GATE_ESS = 'Core GATE topic.';
-  var CLRS_ROWS = [
-    ['2', 'essential', 'Insertion sort and analysis: the first algorithm-analysis steps for GATE Algorithms.'], ['3', 'essential', 'Asymptotic notation is tested in every GATE paper.'],
-    ['4', 'essential', 'Divide and conquer and the master theorem are tested directly.'], ['6', 'essential', 'Heaps and heapsort: GATE Algorithms and Programming and DS.'],
-    ['7', 'essential', 'Quicksort analysis is a GATE staple.'], ['8', 'essential', 'Lower bound for comparison sorting, counting and radix sort.'],
-    ['10', 'essential', 'Stacks, queues and linked lists: GATE Programming and DS.'], ['11', 'essential', 'Hashing is named in the GATE syllabus.'],
-    ['12', 'essential', 'Binary search trees are named in the GATE syllabus.'], ['13', 'stretch', 'Red-black trees are rarely asked; read the idea, skip the proofs.'],
-    ['15', 'essential', 'Dynamic programming is named in the GATE syllabus.'], ['16', 'essential', 'Greedy algorithms are named in the GATE syllabus.'],
-    ['17', 'stretch', 'Amortized analysis: occasional GATE questions.'], ['21', 'stretch', 'Union-find supports Kruskal.'],
-    ['22', 'essential', 'Graph traversals are named in the GATE syllabus.'], ['23', 'essential', 'Minimum spanning trees are named in the GATE syllabus.'],
-    ['24', 'essential', 'Shortest paths are named in the GATE syllabus.'], ['25', 'stretch', 'All-pairs shortest paths: Floyd-Warshall and matrix methods.'],
-    ['34', 'optional', 'NP-completeness is not in the GATE 2027 syllabus; useful background for interviews.']
+  /* ---- PW lectures (Physics Wallah GATE CS): one row per GATE subject. The topics are the official GATE 2027 topics (gate.js), not a PW list ---- */
+  // PW content is paid and its playlist was never checked, so the rows are unverified and no lecture count is assumed: you enter it.
+  // Engineering Mathematics has no PW row: every one of its official topics is already studied in Rosen, Applied Discrete Structures, Ross, Strang or 18.01SC.
+  TOC.pw = {};
+  var PW_SUBJECTS = GATE.sections.filter(function (s) { return s.id !== 'EM'; });
+  PW_SUBJECTS.forEach(function (sec) {
+    TOC.pw[sec.id] = { t: sec.title, s: sec.topics.map(function (t, i) { return [String(i + 1), t.title]; }) };
+  });
+  PW_SUBJECTS.forEach(function (sec) {
+    chapter('pw', sec.id, { title: sec.title, unit: 'lectures', total: null, tag: 'essential', why: 'Your PW lectures for this subject. The topics are the official GATE 2027 topics, so ticking them fills the GATE syllabus view.',
+      track: true, verified: false, source: URL.gateSyllabus, topicsSource: URL.gateSyllabus,
+      note: 'The topic list is the official GATE 2027 syllabus for this subject. PW lecture titles and counts were not checked: enter your own number of lectures.' });
+  });
+
+
+  /* ---- Wasserman, All of Statistics (Springer Texts in Statistics, 2004): 24 chapters, titles and printed pages from the Springer chapter records ---- */
+  // The statistics book. The plan pairs it with 18.650: the 18.650 sessions are the lectures and are counted by the pace engine (4 h per
+  // session including the problem sets); the Wasserman chapters are reading and exercises inside those hours, so they are track rows and the work is counted once.
+  var WASSER_NOTE = 'Chapter titles and printed page ranges read from the Springer records of the 24 chapter DOIs (10.1007/978-0-387-21736-9_1 to _24). Section titles were not read. A gap between two ranges is a part title page or a blank page.';
+  var WASSER = [
+    ['optional', 'Not needed (covered by Ross). Probability basics are Ross ch 1-3.', true],
+    ['optional', 'Not needed (covered by Ross). Random variables and distributions are Ross ch 4-6.', true],
+    ['optional', 'Not needed (covered by Ross). Expectation and variance are Ross ch 4 and 7.', true],
+    ['optional', 'Not needed (covered by Ross). Markov and Chebyshev inequalities are in Ross ch 8.', true],
+    ['stretch', 'Convergence in probability and in distribution is the language 18.650 uses for estimators and the CLT. Ross ch 8 covers only the law of large numbers and the CLT. Pairs with 18.650 introduction and parametric inference.', false],
+    ['essential', 'Introduction and inference basics: models, estimators, bias and variance. Pairs with 18.650 introduction and parametric inference.', false],
+    ['stretch', 'The empirical CDF supports the goodness-of-fit lectures of 18.650. Pairs with 18.650 goodness of fit.', false],
+    ['optional', 'Not one of the ten 18.650 topics. Useful for standard errors on real data.', false],
+    ['essential', 'Parametric inference: estimation by maximum likelihood and method of moments. Pairs with 18.650 maximum likelihood and method of moments.', false],
+    ['essential', 'Hypothesis tests and p-values. Pairs with 18.650 hypothesis testing and goodness of fit.', false],
+    ['stretch', 'Bayesian inference. Pairs with 18.650 Bayesian statistics.', false],
+    ['optional', 'Risk and decision rules go beyond 18.650. Read it after the Bayesian chapter if you want the theory.', false],
+    ['essential', 'Linear and logistic regression. Pairs with 18.650 regression and the logistic part of generalized linear models.', false],
+    ['optional', 'Not one of the ten 18.650 topics. Read it only if the regression lectures need more multivariate background.', false],
+    ['optional', 'Not needed. Tests of independence are beyond the ten 18.650 topics.', true],
+    ['optional', 'Not needed. Causal inference is not in 18.650 or in your goals.', true],
+    ['optional', 'Not needed. Graphical models are not in 18.650 or in your goals.', true],
+    ['optional', 'Not needed. Graphical models are not in 18.650 or in your goals.', true],
+    ['optional', 'Log-linear models for counts are close to the Poisson regression in the 18.650 GLM lecture, but the plan does not need them.', false],
+    ['optional', 'Not needed. Nonparametric curve estimation is beyond 18.650.', true],
+    ['optional', 'Not needed. Smoothing with orthogonal functions is beyond 18.650.', true],
+    ['optional', 'A short introduction to classifiers for ML context. Not in 18.650.', false],
+    ['optional', 'Not needed. Markov chains and the Poisson process are in Ross ch 9 if you want them.', true],
+    ['optional', 'Not needed. Simulation and MCMC are not in 18.650 or in your goals.', true]
   ];
-  CLRS_ROWS.forEach(function (c) {
-    chapter('clrs', c[0], { title: 'Ch ' + c[0] + ' ' + TOC.clrs[c[0]].t, tag: c[1], why: c[2], skip: c[1] === 'optional', track: true, source: URL.clrs, topicsSource: URL.clrsToc, note: 'Chapter numbers are those of the 3rd edition (titles checked against the MIT Press instructor\'s manual contents; sections from a GitHub mirror of the 3rd edition contents). The 4th edition renumbers and adds chapters: match them to your copy.' });
+  WASSER.forEach(function (r, i) {
+    var k = String(i + 1);
+    chapter('wasser', k, { title: 'Ch ' + k + ' ' + TOC.wasser[k].t, tag: r[0], why: r[1], skip: r[2], track: true, source: 'https://link.springer.com/chapter/10.1007/978-0-387-21736-9_' + k, topicsVerified: false, topicsSource: URL.wasser, note: WASSER_NOTE });
   });
-  var MANO_ROWS = [
-    ['1', 'essential', 'Number systems, complements and codes (1.2-1.7) are tested; the rest is intro.', { '1.1': 'stretch', '1.8': 'stretch', '1.9': 'stretch' }],
-    ['2', 'essential', 'Boolean algebra is tested directly.', { '2.9': 'optional' }], ['3', 'essential', 'K-maps and minimization are tested directly.', { '3.9': 'optional' }],
-    ['4', 'essential', 'Adders, decoders and multiplexers are tested every year.', { '4.12': 'optional' }], ['5', 'essential', 'Flip-flops and sequential circuit analysis are tested directly.', { '5.6': 'optional' }],
-    ['6', 'essential', 'Counters and registers are tested directly.', { '6.5': 'optional' }], ['7', 'stretch', 'Memory and programmable logic: needed for memory interfacing questions.', {}]
-  ];
-  MANO_ROWS.forEach(function (c) {
-    var skip = {};
-    Object.keys(c[3]).forEach(function (k) { if (c[3][k] === 'optional') skip[k] = 'HDL modelling is not in the GATE syllabus.'; });
-    chapter('mano', c[0], { title: 'Ch ' + c[0] + ' ' + TOC.mano[c[0]].t, tag: c[1], why: c[2], topicTags: c[3], topicSkip: skip, track: true, source: URL.mano, note: 'Chapters and sections read from the Pearson contents of the 5th edition (International Edition). Other editions number chapters differently.' });
-  });
-  [
-    ['1', 'Basic Structure of Computers', 'stretch', 'Background: functional units and performance.'], ['2', 'Instruction Set Architecture', 'essential', 'Instruction sets and addressing modes are named in the GATE syllabus.'],
-    ['5', 'Basic Processing Unit', 'essential', 'ALU, datapath and control unit (hardwired and microprogrammed) are named in the GATE syllabus.'],
-    ['6', 'Pipelining', 'essential', 'Pipelining and hazards are named in the GATE syllabus.'], ['7', 'Input/output Organization', 'essential', 'Interrupts and DMA are named in the GATE syllabus.'],
-    ['8', 'The Memory System', 'essential', 'Memory hierarchy and cache mapping are tested every year.'], ['9', 'Arithmetic', 'essential', 'ALU design and floating point are named in the GATE syllabus.']
-  ].forEach(function (c) {
-    chapter('coa', c[0], { title: 'Ch ' + c[0] + ' ' + c[1], tag: c[2], why: c[3], track: true, topicsVerified: false, source: URL.hamacher, note: 'Chapter titles read from the McGraw-Hill contents of Hamacher, Computer Organization and Embedded Systems, 6th edition. Sections were not listed. If you use Patterson and Hennessy instead, add its chapters as topics.' });
-  });
-  var OSTEP_ROWS = {
-    '2': ['stretch', 'The big picture of the book.'], '4': ['essential', 'Processes and states are named in the GATE syllabus.'], '5': ['essential', 'fork, wait and exec are tested in C-code questions.'],
-    '6': ['essential', 'System calls and context switches are named in the GATE syllabus.'], '7': ['essential', 'CPU scheduling is named in the GATE syllabus.'], '8': ['essential', 'Priority scheduling is tested.'],
-    '10': ['stretch', 'Multiprocessor scheduling is rarely asked.'], '13': ['essential', 'Address spaces are the base of virtual memory.'], '14': ['stretch', 'malloc and free are C background.'],
-    '15': ['essential', 'Base and bounds translation.'], '16': ['essential', 'Segmentation is tested.'], '17': ['stretch', 'Allocation strategies; occasionally asked.'],
-    '18': ['essential', 'Paging is tested every year.'], '19': ['essential', 'TLB access time is a standard numerical question.'], '20': ['essential', 'Multi-level page tables are tested.'],
-    '21': ['essential', 'Page faults and swapping.'], '22': ['essential', 'Page replacement policies are tested every year.'],
-    '26': ['essential', 'Concurrency is named in the GATE syllabus.'], '27': ['stretch', 'pthread API; background for the lock chapters.'], '28': ['essential', 'Locks and atomic primitives are tested.'],
-    '29': ['stretch', 'Concurrent data structures; rarely asked.'], '30': ['essential', 'Condition variables and producer/consumer.'], '31': ['essential', 'Semaphores are tested every year.'],
-    '32': ['essential', 'Deadlock is named in the GATE syllabus.'], '36': ['essential', 'I/O devices, polling, interrupts and DMA.'], '37': ['essential', 'Disk scheduling and seek time are tested.'],
-    '38': ['stretch', 'RAID levels are occasionally asked.'], '39': ['stretch', 'File system interface; C-code background.'], '40': ['essential', 'Inodes and file allocation are tested.'],
-    '41': ['stretch', 'FFS; occasionally asked.'], '42': ['essential', 'Journaling and crash consistency are tested.'], '45': ['optional', 'Checksums and data integrity are not in the GATE syllabus.']
-  };
-  Object.keys(OSTEP_ROWS).sort(function (a, b) { return a - b; }).forEach(function (k) {
-    var r = OSTEP_ROWS[k];
-    chapter('ostep', k, { title: 'Ch ' + k + ' ' + TOC.ostep[k].t, tag: r[0], why: r[1], skip: r[0] === 'optional', track: true, source: URL.ostep, note: 'Chapters read from the OSTEP table of contents (free online, version 1.10). Sections are the numbered headings read from each chapter PDF.' });
-  });
-  var KORTH_ROWS = [
-    ['2', 'essential', 'Relational model and relational algebra are named in the GATE syllabus.'], ['3', 'essential', 'SQL is named in the GATE syllabus.'],
-    ['4', 'essential', 'Joins, views and integrity constraints are named in the GATE syllabus.'], ['5', 'optional', 'Triggers, recursion and OLAP are not in the GATE syllabus.'],
-    ['6', 'essential', 'The E-R model is named in the GATE syllabus.'], ['7', 'essential', 'Normal forms and functional dependencies are tested every year.'],
-    ['13', 'essential', 'File organization is named in the GATE syllabus.'], ['14', 'essential', 'B and B+ trees are named in the GATE syllabus.'],
-    ['17', 'essential', 'Transactions and schedules are named in the GATE syllabus.'], ['18', 'essential', 'Concurrency control is named in the GATE syllabus.'],
-    ['19', 'stretch', 'Recovery is occasionally asked.'], ['27', 'essential', 'Tuple calculus is named in the GATE syllabus.']
-  ];
-  KORTH_ROWS.forEach(function (c) {
-    chapter('korth', c[0], { title: 'Ch ' + c[0] + ' ' + TOC.korth[c[0]].t, tag: c[1], why: c[2], skip: c[1] === 'optional', track: true, source: URL.korth, note: c[0] === '27' ? 'Online chapter of the 7th edition; its sections were not listed in the printed contents.' : 'Chapters and sections read from the 7th edition contents on db-book.com.' });
-  });
-  [
-    ['1', 'essential', 'Layering, switching and delay are named in the GATE syllabus.', { '1.1': 'stretch', '1.2': 'stretch', '1.6': 'optional', '1.7': 'optional' }],
-    ['2', 'essential', 'DNS, HTTP and the socket API are named in the GATE syllabus.', { '2.3': 'stretch', '2.5': 'stretch', '2.6': 'optional' }],
-    ['3', 'essential', 'TCP flow and congestion control are named in the GATE syllabus.', {}],
-    ['4', 'essential', 'IPv4, fragmentation, CIDR and NAT are named in the GATE syllabus.', { '4.1': 'stretch', '4.2': 'stretch', '4.6': 'optional' }],
-    ['5', 'essential', 'Distance vector and link state routing are named in the GATE syllabus.', { '5.1': 'stretch', '5.3': 'stretch', '5.4': 'optional', '5.5': 'optional', '5.6': 'optional', '5.7': 'optional' }],
-    ['6', 'essential', 'Error detection, MAC and Ethernet are named in the GATE syllabus.', { '6.5': 'stretch', '6.6': 'stretch', '6.7': 'optional' }]
-  ].forEach(function (c) {
-    var skip = {};
-    Object.keys(c[3]).forEach(function (k) { if (c[3][k] === 'optional') skip[k] = 'Not in the GATE syllabus.'; });
-    chapter('kurose', c[0], { title: 'Ch ' + c[0] + ' ' + TOC.kurose[c[0]].t, tag: c[1], why: c[2], topicTags: c[3], topicSkip: skip, track: true, source: URL.kurose, note: 'Chapters and sections read from the official 8th edition contents on the authors\' site. The 9th edition adds HTTP/3 and QUIC; titles are close.' });
-  });
-  [
-    ['0', 'stretch', 'Maths notation and proof types; a recap of Rosen ch 1-5.'], ['1', 'essential', 'Finite automata, regular expressions and the pumping lemma are named in the GATE syllabus.'],
-    ['2', 'essential', 'Context-free grammars and pushdown automata are named in the GATE syllabus.'], ['3', 'essential', 'Turing machines are named in the GATE syllabus.'],
-    ['4', 'essential', 'Decidability is named in the GATE syllabus.'], ['5', 'essential', 'Reductions show undecidability; tested directly.']
-  ].forEach(function (c) {
-    chapter('sipser', c[0], { title: 'Ch ' + c[0] + ' ' + TOC.sipser[c[0]].t, tag: c[1], why: c[2], topicTags: c[0] === '2' ? { '2.4': 'optional' } : {}, topicSkip: c[0] === '2' ? { '2.4': 'Deterministic CFLs are not in the GATE syllabus.' } : {}, track: true, source: URL.sipser, note: 'Chapters, sections and printed pages read from the 3rd edition contents (library record). Chapters 6-10 (advanced computability and complexity) are not in the plan. If you use Linz instead, map its chapters to these topics.' });
-  });
-  [
-    ['3', 'essential', 'Lexical analysis is named in the GATE syllabus.'], ['4', 'essential', 'Parsing (LL and LR) is named in the GATE syllabus.'], ['5', 'essential', 'Syntax-directed translation is named in the GATE syllabus.'],
-    ['6', 'essential', 'Intermediate code is named in the GATE syllabus.'], ['7', 'essential', 'Run-time environments are named in the GATE syllabus.'],
-    ['9', 'essential', 'Local optimisation and data flow analysis are named in the GATE syllabus.']
-  ].forEach(function (c) {
-    chapter('aho', c[0], { title: 'Ch ' + c[0] + ' ' + TOC.aho[c[0]].t, tag: c[1], why: c[2], track: true, topicsVerified: false, source: URL.aho, note: 'Chapter titles read from the Pearson contents of the 2nd edition. Sections were not listed there. Chapters 1, 2, 8, 10 and 11 are not in the plan.' });
-  });
+
   // GATE Overflow past-question sets: one timed set per subject, no fixed total.
   ['Programming and data structures', 'Algorithms', 'Discrete mathematics', 'Engineering mathematics', 'Theory of computation', 'Compilers', 'Digital logic', 'Computer organization', 'Operating systems', 'DBMS', 'Computer networks', 'General Aptitude'].forEach(function (t, i) {
     chapter('gateoverflow', String(i + 1), { title: t + ' past questions', unit: 'chapters', total: null, tag: 'essential', why: 'The timed past-question set is the exit test for the subject.', track: true, verified: false, topicsVerified: false, source: URL.gateoverflow, note: 'Past-question sets by subject; no fixed total, tick when your timed set passes.' });
@@ -436,9 +337,8 @@
     rosen: ['gate'], ads: ['gate'], ross: ['gate', 'quant', 'aiml'], strang: ['gate', 'aiml', 'quant'], o1801: ['gate', 'aiml', 'quant'], o1806: ['gate', 'aiml', 'quant'],
     cph: ['swe'], cses: ['swe', 'quant'], learncpp: ['swe', 'quant'], stat110: ['quant', 'aiml'], bh: ['quant'],
     mit6006: ['gate', 'swe'], leetcode: ['swe'], codeforces: ['swe', 'quant'],
-    o18650: ['quant', 'aiml'], islp: ['aiml', 'quant'], d2l: ['aiml'], harris: ['quant'],
-    o1802: ['gate', 'aiml'], clrs: ['gate', 'swe'], mano: ['gate'], coa: ['gate'], ostep: ['gate', 'swe'], korth: ['gate', 'swe'], kurose: ['gate', 'swe'],
-    sipser: ['gate'], aho: ['gate'], gateoverflow: ['gate'], quantpz: ['quant']
+    o18650: ['quant', 'aiml'], wasser: ['quant', 'aiml'],
+    o1802: ['gate', 'aiml'], pw: ['gate'], gateoverflow: ['gate'], quantpz: ['quant']
   };
   var GOAL_OVERRIDE = {
     'rosen-1': ['gate', 'quant'], 'rosen-2': ['gate', 'quant'], 'rosen-4': ['gate', 'quant'], 'rosen-5': ['gate', 'swe'], 'rosen-6': ['gate', 'quant'], 'rosen-7': ['gate', 'quant'], 'rosen-8': ['gate', 'quant'],
@@ -446,6 +346,7 @@
     'ross-9': ['quant'], 'ross-4': ['gate', 'quant', 'aiml'], 'strang-4': ['gate'], 'strang-7': ['aiml'], 'strang-8': ['quant'],
     'o1801-u4': ['gate', 'quant'], 'o1801-u5': ['quant', 'aiml'], 'o1806-u3': ['aiml', 'quant'],
     'o18650-pca': ['aiml', 'quant'], 'o18650-glm': ['aiml'], 'o1802-u3': ['quant', 'aiml'],
+    'pw-PD': ['gate', 'swe'], 'pw-AL': ['gate', 'swe'], 'pw-OS': ['gate', 'swe'], 'pw-DB': ['gate', 'swe'], 'pw-CN': ['gate', 'swe'],
     'gateoverflow-1': ['gate', 'swe'], 'gateoverflow-2': ['gate', 'swe']
   };
   var CPH_GATE = [2, 3, 4, 5, 6, 7, 11, 12, 13, 14, 15, 16, 17, 20], CPH_QUANT = [2, 7, 21, 22, 23, 24];
@@ -474,33 +375,20 @@
     { id: 'leetcode', title: 'LeetCode interview problems (NeetCode 150)', author: 'LeetCode, NeetCode', edition: 'NeetCode 150', unit: 'problems', pageStart: null, pageEnd: null, role: 'practice', verified: true, source: URL.neetcode, topicsSource: URL.neetcodeData, topicsVerified: true },
     { id: 'codeforces', title: 'Codeforces', author: 'Codeforces', edition: 'ongoing', unit: 'problems', pageStart: null, pageEnd: null, role: 'practice', verified: false, source: URL.cf, topicsSource: URL.cf, topicsVerified: false },
     { id: 'o1802', title: 'MIT OCW 18.02SC Multivariable Calculus', author: 'MIT', edition: 'Fall 2010', unit: 'chapters', pageStart: null, pageEnd: null, role: 'companion', verified: true, source: URL.o1802, topicsSource: URL.o1802, topicsVerified: true, note: 'Four units and their parts verified on the OCW course page. The plan uses Unit 2 and the double-integral part of Unit 3.' },
-    { id: 'clrs', title: 'CLRS, Introduction to Algorithms (selected)', author: 'Cormen et al.', edition: '3rd', unit: 'chapters', pageStart: null, pageEnd: null, role: 'primary', verified: true, source: URL.clrs, topicsSource: URL.clrsToc, topicsVerified: true },
-    { id: 'mano', title: 'Morris Mano, Digital Design', author: 'M. Morris Mano, Michael D. Ciletti', edition: '5th', unit: 'chapters', pageStart: null, pageEnd: null, role: 'primary', verified: true, source: URL.mano, topicsSource: URL.mano, topicsVerified: true },
-    { id: 'coa', title: 'Hamacher, Computer Organization and Embedded Systems', author: 'Hamacher, Vranesic, Zaky, Manjikian', edition: '6th (or Patterson and Hennessy)', unit: 'chapters', pageStart: null, pageEnd: null, role: 'primary', verified: true, source: URL.hamacher, topicsSource: URL.hamacher, topicsVerified: false },
-    { id: 'ostep', title: 'OSTEP, Operating Systems: Three Easy Pieces', author: 'Arpaci-Dusseau', edition: 'free online, v1.10', unit: 'chapters', pageStart: null, pageEnd: null, role: 'primary', verified: true, source: URL.ostep, topicsSource: URL.ostep, topicsVerified: true },
-    { id: 'korth', title: 'Korth, Database System Concepts', author: 'Silberschatz, Korth, Sudarshan', edition: '7th', unit: 'chapters', pageStart: null, pageEnd: null, role: 'primary', verified: true, source: URL.korth, topicsSource: URL.korth, topicsVerified: true },
-    { id: 'kurose', title: 'Kurose and Ross, Computer Networking', author: 'Kurose and Ross', edition: '8th', unit: 'chapters', pageStart: null, pageEnd: null, role: 'primary', verified: true, source: URL.kurose, topicsSource: URL.kurose, topicsVerified: true },
-    { id: 'sipser', title: 'Sipser, Introduction to the Theory of Computation', author: 'Michael Sipser', edition: '3rd (or Linz)', unit: 'chapters', pageStart: null, pageEnd: null, role: 'primary', verified: true, source: URL.sipser, topicsSource: URL.sipser, topicsVerified: true },
-    { id: 'aho', title: 'Aho et al., Compilers (the Dragon Book)', author: 'Aho, Lam, Sethi, Ullman', edition: '2nd', unit: 'chapters', pageStart: null, pageEnd: null, role: 'primary', verified: true, source: URL.aho, topicsSource: URL.aho, topicsVerified: false },
+    { id: 'pw', title: 'PW lectures (Physics Wallah GATE CS)', author: 'Physics Wallah', edition: 'your lectures; topics from the official GATE 2027 syllabus', unit: 'lectures', pageStart: null, pageEnd: null, role: 'primary', verified: false, source: URL.gateSyllabus, topicsSource: URL.gateSyllabus, topicsVerified: true, note: 'One row per GATE subject. PW content is paid and its lecture list was not checked, so the rows are unverified. The topics are the official GATE 2027 topics.' },
     { id: 'gateoverflow', title: 'GATE Overflow past questions', author: 'GATE Overflow', edition: 'ongoing', unit: 'chapters', pageStart: null, pageEnd: null, role: 'practice', verified: false, source: URL.gateoverflow, topicsSource: URL.gateoverflow, topicsVerified: false },
     { id: 'quantpz', title: 'Quant interview puzzles (Brainstellar, Mosteller, Zhou)', author: 'various', edition: 'your copies', unit: 'chapters', pageStart: null, pageEnd: null, role: 'practice', verified: false, source: URL.brainstellar, topicsSource: URL.brainstellar, topicsVerified: false },
+    { id: 'wasser', title: 'All of Statistics: A Concise Course in Statistical Inference', author: 'Larry Wasserman', edition: 'Statistics book, paired with 18.650. Springer Texts in Statistics, 2004 (eBook ISBN 978-0-387-21736-9, DOI 10.1007/978-0-387-21736-9)', unit: 'pages', pageStart: null, pageEnd: null, role: 'companion', verified: true, source: URL.wasser, topicsSource: URL.wasser, topicsVerified: false, note: 'The statistics book next to 18.650: 24 chapters with printed pages. Chapter titles and pages were read from the Springer chapter records; section titles were not.' },
     { id: 'o18650', title: 'MIT OCW 18.650 Statistics for Applications', author: 'MIT', edition: 'Fall 2016', unit: 'lectures', pageStart: null, pageEnd: null, role: 'primary', verified: true, source: URL.o18650, topicsSource: URL.o18650, topicsVerified: true, note: '24 sessions in 10 topics, verified on the OCW lecture-slide page.' },
-    { id: 'islp', title: 'ISLP, An Introduction to Statistical Learning with Python', author: 'James, Witten, Hastie, Tibshirani, Taylor', edition: 'Python edition, 2023 (free PDF)', unit: 'pages', pageStart: 1, pageEnd: 596, role: 'primary', verified: true, source: URL.islp, topicsSource: URL.islpPdf, topicsVerified: true, note: '13 chapters and 69 sections with printed pages, read from the free PDF.' },
-    { id: 'harris', title: 'Harris, Trading and Exchanges', author: 'Larry Harris', edition: 'Oxford University Press, 2003', unit: 'pages', pageStart: 3, pageEnd: 600, role: 'primary', verified: true, source: URL.harris, topicsSource: URL.harris, topicsVerified: false, note: '29 chapters, printed pp 3-600, read from the contents of the Oxford ebook preview.' },
-    { id: 'd2l', title: 'Dive into Deep Learning (Basics, chapters 1-8)', author: 'Zhang, Lipton, Li, Smola', edition: 'free online, checked 2026-12-20', unit: 'chapters', pageStart: null, pageEnd: null, role: 'companion', verified: true, source: URL.d2l, topicsSource: URL.d2l, topicsVerified: true, note: 'Eight Basics chapters and their sections read from d2l.ai.' }
   ];
 
   // Word for one row in "X of Y ___ done", and a note shown inside the expanded book where it matters.
-  var ROW_WORD = { cses: 'sections', o1801: 'units', o1806: 'units', o1802: 'units', stat110: 'lectures', mit6006: 'problem sets', leetcode: 'patterns', codeforces: 'goals', gateoverflow: 'subjects', quantpz: 'sets', o18650: 'topics' };
-  var PAGES_NOTE = 'Chapter pages not checked for your edition: enter yours. The app assumes a size per chapter until you do, so dates for this book are a guess.';
+  var ROW_WORD = { cses: 'sections', o1801: 'units', o1806: 'units', o1802: 'units', stat110: 'lectures', mit6006: 'problem sets', leetcode: 'patterns', codeforces: 'goals', gateoverflow: 'subjects', pw: 'subjects', quantpz: 'sets', o18650: 'topics' };
   var CAUTION = {
     ads: 'Added because Rosen 8th has no monoids or groups. Chapters and sections are verified; the hours per chapter are an estimate until you log sessions.',
-    d2l: PAGES_NOTE,
-    clrs: 'Only the chapters your plan needs are listed. Chapter numbers are those of the 3rd edition; the 4th edition renumbers them.',
-    mano: 'Only the chapters your plan needs are listed (5th edition numbering).', ostep: 'Only the chapters your plan needs are listed.', korth: 'Only the chapters your plan needs are listed (7th edition numbering).',
-    kurose: 'Only the chapters your plan needs are listed (8th edition numbering).', sipser: 'Only the chapters your plan needs are listed (3rd edition numbering).',
-    coa: 'Chapter titles come from Hamacher 6th edition; sections were not checked. Add topics from your copy.', aho: 'Chapter titles come from the 2nd edition contents; sections were not checked. Add topics from your copy.',
-    harris: 'Sections were not checked. Add topics from your copy if you want them.',
+    pw: 'PW lecture lists were not checked, and no lecture count is assumed. Enter your own number of lectures for each subject; until you do, the plan uses the block\'s planned weeks. The topics are the official GATE 2027 topics.',
+    wasser: 'Not free legally: buy or borrow from a library. 18.650 problem sets are free.',
+    o18650: 'The OCW course lists 11 problem sets, with no solutions, and no exams. The plan counts the problem sets inside the assumed 4 h per session, so there is no exam to sit.',
     quantpz: 'These sets come from your plan; no source lists their contents. Add the puzzles you solve as topics.',
     gateoverflow: 'One timed past-question set per subject. There is no fixed total, so tick a subject when its set passes.',
     bh: 'The chapter titles come from your plan and were not checked: the book is a Google Drive PDF the checker could not read. It is only an optional alternative to Ross.',
@@ -521,6 +409,7 @@
     { from: 'Stat 110 lectures', to: 'Ross ch 1-9', note: 'Stat 110 runs about ch 1-8 of Ross in a different order (story proofs, Bayes and LOTUS early, Markov chains last). Ross ch 9 (Poisson process) is only partly covered and ch 10 (Simulation) not at all. Use Stat 110 per topic, not per lecture number.', verified: false },
     { from: '18.06SC units', to: 'Strang LAIA ch 1-6', note: 'OCW readings follow the author\'s Introduction to Linear Algebra, whose chapter order differs from LAIA. Unit I is about LAIA ch 1-2, Unit II about ch 3-5, Unit III about ch 5-6 plus FFT and Jordan form in the appendix. LAIA ch 7-8 have no lectures.', verified: false },
     { from: 'Blitzstein and Hwang', to: 'Ross', note: 'Kept as an optional alternative. Its chapters 1-10 cover similar ground in a different order; the plan tracks Ross.', verified: false },
+    { from: 'Wasserman chapters', to: '18.650 sessions', note: '18.650 sessions are the lectures and are counted by the pace engine (4 h per session, problem sets included). Wasserman chapters are reading and exercises inside those hours, so they are tracked but not counted twice. Pairs: ch 5 and 6 with introduction and parametric inference; ch 7 and 10 with goodness of fit and hypothesis testing; ch 9 with maximum likelihood and method of moments; ch 11 with Bayesian statistics; ch 13 with regression and the logistic part of GLMs. Wasserman has no chapter for PCA or Poisson regression.', verified: false },
     { from: 'Rosen ch 6-8', to: 'Ross ch 1-3', note: 'Counting and discrete probability overlap. Do Ross; use Rosen for counting exercises.', verified: false }
   ];
 
@@ -562,12 +451,20 @@
   // These old ids stay valid (same meaning, same chapter): they are not remapped.
   var SAME = { 'sipser-1': 1, 'sipser-2': 1 };
   Object.keys(SAME).forEach(function (k) { delete legacyIds[k]; });
-  // gateoverflow-N, quantpz-N, o1802-*, ross, strang, cph, cses, learncpp, o1801, o1806, o18650, islp, harris, d2l keep their ids.
+  // gateoverflow-N, quantpz-N, o1802-*, ross, strang, cph, cses, learncpp, o1801, o1806, o18650 keep their ids.
   // Old sipser-3 (Turing machines and undecidability) becomes Ch 3, 4 and 5.
+
+  // Version 6 removed these (docs/09). store.js archives saved data that belongs to them.
+  var removed = {
+    books: ['clrs', 'mano', 'coa', 'ostep', 'korth', 'kurose', 'sipser', 'aho', 'islp', 'harris', 'd2l'],
+    blocks: ['M18', 'M19', 'M20'],
+    // GATE books whose subject is one PW row: a saved log of such a book moves to that row.
+    pwSubject: { mano: 'pw-DL', coa: 'pw-CO', ostep: 'pw-OS', korth: 'pw-DB', kurose: 'pw-CN', sipser: 'pw-TC', aho: 'pw-CD' }
+  };
 
   function topicsOf(itemId) { return byId[itemId] ? byId[itemId].topics : []; }
 
-  var books_ = { checkedOn: '2026-12-20', books: books, items: items, mappings: mappings, editions: editions, legacyIds: legacyIds, legacyTopics: legacyTopics, legacyItems: legacyItems, byId: byId, topicsOf: topicsOf };
+  var books_ = { checkedOn: '2026-12-20', books: books, items: items, mappings: mappings, editions: editions, legacyIds: legacyIds, legacyTopics: legacyTopics, legacyItems: legacyItems, removed: removed, byId: byId, topicsOf: topicsOf };
   root.A1 = root.A1 || {};
   root.A1.books = books_;
   if (typeof module !== 'undefined' && module.exports) module.exports = books_;
