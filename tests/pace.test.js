@@ -47,9 +47,15 @@ test('exam weeks snap to Monday-Sunday, de-duplicate, buffer adds 7 days, estima
 test('unknown chapter totals: equal share of the book total, flagged; user edit wins; open-ended items excluded', () => {
   const st = mk();
   const items = P.itemList(st, TODAY, { scope: 'all' });
-  const ross = items.filter((i) => i.book === 'ross');
-  assert.ok(ross.every((i) => i.assumedTotal && !i.verified));
-  assert.ok(Math.abs(ross.reduce((a, i) => a + i.total, 0) - 467) < 1);
+  // Ross and Strang pages are verified now, so blank a chapter total temporarily to test the equal-share path.
+  const spare = B.items.find((i) => i.id === 'ross-9'), spareTotal = spare.total, sp = [spare.pageStart, spare.pageEnd];
+  assert.ok(items.filter((i) => i.book === 'ross').every((i) => !i.assumedTotal && i.verified));
+  spare.total = null; spare.pageStart = null; spare.pageEnd = null;
+  try {
+  const ross0 = P.itemList(st, TODAY, { scope: 'all' }).filter((i) => i.book === 'ross');
+  assert.equal(ross0.filter((i) => i.assumedTotal).length, 1);
+  assert.ok(Math.abs(ross0.reduce((a, i) => a + i.total, 0) - 467) < 1);
+  assert.ok(P.risks(st, TODAY).some((r) => r.id === 'assumed-pages'));
   const cf = items.find((i) => i.id === 'codeforces');
   assert.equal(cf.total, null);
   assert.equal(cf.included, false);
@@ -57,10 +63,11 @@ test('unknown chapter totals: equal share of the book total, flagged; user edit 
   const ed = P.itemList(st, TODAY, { scope: 'all' });
   assert.equal(ed.find((i) => i.id === 'ross-1').total, 30);
   assert.equal(ed.find((i) => i.id === 'ross-1').assumedTotal, false);
-  assert.ok(Math.abs(ed.filter((i) => i.book === 'ross').reduce((a, i) => a + i.total, 0) - 467) < 1);
+  assert.equal(ed.find((i) => i.id === 'ross-9').assumedTotal, true);
   st.progress['ross-2'] = { pageStart: 31, pageEnd: 60 };
   assert.equal(P.itemList(st, TODAY, { scope: 'all' }).find((i) => i.id === 'ross-2').total, 30);
   assert.ok(P.project(mk(), TODAY).notices.some((n) => /assumed/.test(n) && /codeforces|No known total/.test(n) + n));
+  } finally { spare.total = spareTotal; spare.pageStart = sp[0]; spare.pageEnd = sp[1]; }
 });
 
 test('rate blending: default fades into the logged rate with weight min(1, sessions/6)', () => {
@@ -84,9 +91,10 @@ test('rate blending: default fades into the logged rate with weight min(1, sessi
   assert.equal(P.rateFor(st, 'ross', '2027-02-01').sessions, 0);
 });
 
-test('user pace data: Rosen default is about 2.75 pages/hour (60 pages per chapter assumed)', () => {
+test('user pace data: Rosen default is about 2.75 pages/hour (Rosen rows count real printed pages)', () => {
   const r = P.rateFor(mk(), 'rosen', TODAY);
-  assert.ok(Math.abs(r.perHour * 60 - 2.75) < 1e-9);
+  assert.ok(Math.abs(r.perHour - 2.75) < 1e-9);
+  assert.equal(P.RATES.rosen.pagesPerUnit, undefined, 'no assumed pages per chapter for Rosen');
   assert.ok(P.RATES.rosen.perHour >= 2.5 && P.RATES.rosen.perHour <= 3);
 });
 
@@ -151,7 +159,7 @@ test('weekly hours band blends the plan with your last completed non-exam weeks'
   st.settings.examWeeks = [{ start: '2027-01-25', buffer: false, label: '' }];
   assert.equal(P.weeklyHoursBand(st, '2027-02-01').weeksLogged, 3);
   // Less logged time pushes dates out.
-  const slow = mk({ logs: [{ id: 'a', date: '2027-01-04', hours: 6, itemId: 'rosen-logic', pages: 10 }] });
+  const slow = mk({ logs: [{ id: 'a', date: '2027-01-04', hours: 6, itemId: 'rosen-1', pages: 10 }] });
   slow.logs.push({ id: 'b', date: '2027-01-11', hours: 6 }, { id: 'c', date: '2027-01-18', hours: 6 }, { id: 'd', date: '2027-01-25', hours: 6 });
   const fast = mk();
   const pf = P.project(fast, '2027-02-01'), ps = P.project(slow, '2027-02-01');
@@ -210,7 +218,7 @@ test('risks: no log, deadline margin with fix, no exam weeks, severity order', (
   assert.notEqual((P.risks(ess, TODAY).find((r) => r.id === 'gate2030-checkpoint') || {}).severity, 'high');
   assert.ok(r0.find((r) => r.id === 'gate2030-checkpoint'));
   assert.ok(r0.find((r) => r.id === 'unknown-totals'));
-  assert.ok(r0.find((r) => r.id === 'assumed-pages'));
+  assert.equal(r0.find((r) => r.id === 'assumed-pages'), undefined); // Ross and Strang pages are verified
 });
 
 test('risks: stale log, falling pace, and sleep/fatigue cause analysis', () => {
@@ -242,17 +250,17 @@ test('weekly targets are concrete units, fixed during the week, and recompute fr
   const t = P.weeklyTargets(st, '2026-12-21', '2026-12-22');
   assert.ok(t.targets.length >= 2);
   assert.ok(t.targets.every((x) => /\d/.test(x.text) && x.units > 0));
-  assert.match(t.targets.find((x) => x.itemId === 'rosen-logic').text, /pages .*and \d+ exercises/);
+  assert.match(t.targets.find((x) => x.itemId === 'rosen-1').text, /pp\. 1-\d+ and \d+ exercises/);
   const m = P.weeklyTargets(st, '2026-12-21', '2026-12-28');
   assert.equal(m.status, 'behind');
   // Logging units marks the target done (auto-tick) without changing the goal.
-  const t0 = t.targets.find((x) => x.itemId === 'rosen-logic');
-  st.logs.push({ id: 'a', date: '2026-12-22', hours: 3, itemId: 'rosen-logic', pages: t0.amount });
-  const t1 = P.weeklyTargets(st, '2026-12-21', '2026-12-23').targets.find((x) => x.itemId === 'rosen-logic');
+  const t0 = t.targets.find((x) => x.itemId === 'rosen-1');
+  st.logs.push({ id: 'a', date: '2026-12-22', hours: 3, itemId: 'rosen-1', pages: t0.amount });
+  const t1 = P.weeklyTargets(st, '2026-12-21', '2026-12-23').targets.find((x) => x.itemId === 'rosen-1');
   assert.equal(t1.amount, t0.amount);
   assert.equal(t1.status, 'done');
   // Next week starts after what you finished.
-  const next = P.weeklyTargets(st, '2026-12-28', '2026-12-28').targets.find((x) => x.itemId === 'rosen-logic');
+  const next = P.weeklyTargets(st, '2026-12-28', '2026-12-28').targets.find((x) => x.itemId === 'rosen-1');
   assert.ok(next);
   // Exam week: no hours, no targets.
   st.settings.examWeeks = [{ start: '2026-12-28', buffer: false, label: '' }];
@@ -268,8 +276,8 @@ test('weekly targets: pages use printed page numbers when known, chapter-relativ
   assert.ok(sched.targets.some((x) => /CPH Ch 1 Introduction: pp\. 3-/.test(x.text)) || sched.targets.some((x) => /pp\./.test(x.text)));
   const rel = P.weeklyTargets(mk({ blocksDone: Object.fromEntries(['M1', 'M2', 'M3', 'M4']
     .map((b) => [b, '2027-01-01'])) }), '2027-01-18', '2027-01-18').targets.find((x) => x.itemId === 'ross-1');
-  assert.match(rel.text, /chapter-relative/);
-  const long = mk(); long.progress['rosen-logic'] = { unitsDone: 0.99 };
+  assert.match(rel.text, /pp\. 1-21/); // Ross pages are verified, so printed page numbers are used
+  const long = mk(); long.progress['rosen-1'] = { pagesRead: 119 };
   const t = P.weeklyTargets(long, '2026-12-21', '2026-12-21');
   assert.ok(t.tests.length >= 1 && t.tests[0].manual && t.tests[0].done === false);
   long.ticks[t.tests[0].key] = true;
@@ -360,32 +368,77 @@ test('monthly milestones are pro-rated inside the current month', () => {
   assert.equal(late.status, 'behind');
 });
 
-test('risk counts: one definition for badge, card and link; info notes are not open risks', () => {
+test('risk counts: one definition for badge, card and link; they equal the merged rows shown', () => {
   const st = mk({ settings: Object.assign(mk().settings, { scope: 'all' }) });
-  for (let w = 0; w < 4; w++) st.logs.push({ id: 'c' + w, date: S.addDays('2027-01-04', 7 * w), hours: 8.8, hHours: 3, itemId: 'rosen-logic', pages: 20 });
-  const rs = P.risks(st, '2027-02-10');
-  const c = P.riskCounts(rs);
+  for (let w = 0; w < 4; w++) st.logs.push({ id: 'c' + w, date: S.addDays('2027-01-04', 7 * w), hours: 8.8, hHours: 3, itemId: 'rosen-1', pages: 20 });
+  const raw = P.risks(st, '2027-02-10');
+  const rs = P.mergeRisks(raw);
+  const c = P.riskCounts(raw);
+  assert.deepEqual(P.riskCounts(rs), c, 'merging twice changes nothing');
   assert.equal(c.open, rs.filter((r) => r.severity !== 'info').length);
   assert.equal(c.high, rs.filter((r) => r.severity === 'high').length);
   assert.equal(c.info, rs.filter((r) => r.severity === 'info').length);
   assert.equal(c.open + c.info, rs.length);
   assert.ok(c.high > 0 && c.high <= c.open, 'high ' + c.high + ' open ' + c.open);
   assert.ok(c.info > 0, 'sample has info notes that must not inflate the open count');
+  assert.ok(rs.length < raw.length, 'per-block GATE rows are merged');
+});
+
+test('mergeRisks: one GATE 2029 row with the worst severity, tightest margin and one fix', () => {
+  const raw = P.risks(mk(), TODAY);
+  const gate = raw.filter((r) => r.deadlineId === 'GATE29');
+  assert.ok(gate.length > 1, 'several per-block GATE rows before merging');
+  const rs = P.mergeRisks(raw);
+  const m = rs.filter((r) => r.deadlineId === 'GATE29');
+  assert.equal(m.length, 1);
+  assert.equal(m[0].id, 'deadline-GATE29');
+  assert.equal(m[0].severity, 'high');
+  assert.equal(m[0].marginDays, Math.min(...gate.map((r) => r.marginDays)));
+  assert.equal(m[0].count, gate.length);
+  assert.match(m[0].fix, /^Need \d+(\.5)? h\/week or drop \d+ chapters?\.$/);
+  assert.equal(rs.filter((r) => /GATE 2029/.test(r.title)).length, 1);
+  assert.equal(raw.length - rs.length, gate.length - 1);
+  // other rows are untouched and severity order is kept
+  assert.ok(rs.every((r, i) => i === 0 || ['high', 'medium', 'low', 'info'].indexOf(rs[i - 1].severity) <= ['high', 'medium', 'low', 'info'].indexOf(r.severity)));
+  assert.ok(rs.find((r) => r.id === 'deadline-QF27:M5'));
+});
+
+test('mergeRisks keeps a thin-margin fix when nothing is late, and passes single rows through', () => {
+  const rows = [
+    { id: 'a', severity: 'medium', title: 't', evidence: 'e', marginDays: 10, fix: 'keep going', deadlineId: 'X', blockId: 'M1', deadlineTitle: 'X day' },
+    { id: 'b', severity: 'low', title: 't', evidence: 'e', marginDays: 4, fix: 'other', deadlineId: 'X', blockId: 'M2', deadlineTitle: 'X day' },
+    { id: 'c', severity: 'low', title: 'solo', evidence: 'e', marginDays: 3, fix: 'f', deadlineId: 'Y', blockId: 'P1' },
+    { id: 'd', severity: 'info', title: 'note', evidence: '', marginDays: null, fix: '' }
+  ];
+  const out = P.mergeRisks(rows);
+  assert.equal(out.length, 3);
+  assert.equal(out[0].id, 'deadline-X');
+  assert.equal(out[0].severity, 'medium');
+  assert.equal(out[0].marginDays, 4);
+  assert.equal(out[0].fix, 'keep going');
+  assert.match(out[0].evidence, /Calculus I, 4 days to spare/);
+  assert.equal(out[1].id, 'c');
+  assert.deepEqual(P.mergeRisks([]), []);
+  const unreachable = [
+    { id: 'a', severity: 'high', title: 't', evidence: '', marginDays: -5, fix: '', deadlineId: 'Z', blockId: 'M1', hoursNeeded: null, dropCount: 2, deadlineTitle: 'Z' },
+    { id: 'b', severity: 'high', title: 't', evidence: '', marginDays: -9, fix: '', deadlineId: 'Z', blockId: 'M2', hoursNeeded: 30, dropCount: 0, deadlineTitle: 'Z' }
+  ];
+  assert.equal(P.mergeRisks(unreachable)[0].fix, 'More hours alone cannot close it; drop 2 chapters.');
 });
 
 test('risk text names chapters, not item ids, and caps the list', () => {
   assert.equal(P.itemLabel('ross-9'), 'Ross Ch 9 Additional Topics in Probability');
-  assert.equal(P.itemLabel('rosen-boolean'), 'Rosen Boolean algebra and modeling computation');
+  assert.equal(P.itemLabel('rosen-12'), 'Rosen Ch 12 Boolean Algebra');
   assert.equal(P.itemLabel('nope'), 'nope');
-  const ids = ['rosen-boolean', 'ross-9', 'strang-7', 'o1801-u4', 'o1806-u3', 'cph-17', 'cph-18'];
+  const ids = ['rosen-12', 'ross-9', 'strang-7', 'o1801-u4', 'o1806-u3', 'cph-17', 'cph-18'];
   const txt = P.itemLabels(ids);
   assert.match(txt, /\+2 more$/);
   assert.equal(txt.split(',').length, 5);
   assert.equal(P.itemLabels(ids.slice(0, 2)).includes('more'), false);
   const st = mk({ settings: Object.assign(mk().settings, { scope: 'all' }) });
-  for (let w = 0; w < 4; w++) st.logs.push({ id: 'c' + w, date: S.addDays('2027-01-04', 7 * w), hours: 8.8, hHours: 3, itemId: 'rosen-logic', pages: 20 });
+  for (let w = 0; w < 4; w++) st.logs.push({ id: 'c' + w, date: S.addDays('2027-01-04', 7 * w), hours: 8.8, hHours: 3, itemId: 'rosen-1', pages: 20 });
   const all = P.risks(st, '2027-02-10').map((r) => r.fix + ' ' + r.evidence).join(' ');
-  for (const id of ['rosen-boolean', 'ross-9', 'strang-7', 'o1801-u4', 'o1806-u3', 'cph-17']) assert.equal(all.includes(id), false, id);
+  for (const id of ['rosen-12', 'ross-9', 'strang-7', 'o1801-u4', 'o1806-u3', 'cph-17']) assert.equal(all.includes(id), false, id);
 });
 
 test('fewer than 2 completed logged weeks: the plan default is used and labelled', () => {
@@ -448,7 +501,7 @@ test('optional ramp-up starts below the weekly hours and is labelled, never abov
 });
 
 test('weeks before the plan start are never graded and carry no target', () => {
-  const st = mkAuto(15, { logs: [{ id: 'a', date: '2027-01-11', hours: 2, itemId: 'rosen-logic', pages: 5 }] }); // start 11 Jan
+  const st = mkAuto(15, { logs: [{ id: 'a', date: '2027-01-11', hours: 2, itemId: 'rosen-1', pages: 5 }] }); // start 11 Jan
   const before = P.weeklyTargets(st, '2027-01-04', '2027-01-20');
   assert.equal(before.beforeStart, true);
   assert.equal(before.status, 'before plan start');
@@ -476,7 +529,7 @@ test('the week in progress is not "behind" in its first days; nothing logged at 
   // With a log elsewhere (so the user has started): day 1 and 2 with 0 done are in progress, day 5 is behind.
   const logs = [{ id: 'z', date: '2026-12-21', hours: 0.5, itemId: 'cses-intro', problems: 1 }];
   const st = mkAuto(15, { logs });
-  const day = (d) => P.weeklyTargets(st, '2026-12-21', d).targets.find((t) => t.itemId === 'rosen-logic').status;
+  const day = (d) => P.weeklyTargets(st, '2026-12-21', d).targets.find((t) => t.itemId === 'rosen-1').status;
   assert.equal(day('2026-12-21'), 'in progress');
   assert.equal(day('2026-12-22'), 'in progress');
   assert.equal(day('2026-12-25'), 'behind');
@@ -504,4 +557,182 @@ test('risks: no deadline or overdue noise before the plan starts; auto start nev
   const st = mkAuto(15);
   const rs = P.risks(st, '2026-12-23');
   assert.equal(rs.some((r) => /overdue-/.test(r.id)), false);
+});
+
+test('plain names: blocks, lanes, plan size, margin text', () => {
+  assert.equal(P.blockName('M5'), 'Probability I');
+  assert.equal(P.blockName('P13'), 'GATE mocks and revision');
+  assert.equal(P.blockName('M-extra'), 'Maths extras');
+  assert.equal(P.blockName('zzz'), 'zzz');
+  assert.equal(P.laneName('M'), 'Maths');
+  assert.equal(P.laneName('P'), 'Programming');
+  assert.deepEqual(['all', 'core', 'essential'].map(P.scopeName), ['All', 'Standard', 'Essential']);
+  assert.equal(P.marginText(12), '12 days to spare');
+  assert.equal(P.marginText(1), '1 day to spare');
+  assert.equal(P.marginText(-1), '1 day late');
+  assert.equal(P.marginText(-42), '42 days late');
+  assert.equal(P.marginText(0), 'on the day');
+  assert.equal(P.marginText(null), '');
+});
+
+test('logSession: one entry feeds targets, chapter progress and block progress', () => {
+  const st = mk();
+  const before = P.itemList(st, '2027-01-05', {}).find((i) => i.id === 'rosen-1');
+  const r = P.logSession(st, { date: '2027-01-05', itemId: 'rosen-1', pages: 12, exercises: 5, hours: 3, hHours: 1, fatigue: 2, sleep: 7.5, notes: ' ok ' }, '2027-01-05');
+  assert.equal(r.ok, true);
+  assert.equal(st.logs.length, 0, 'input state untouched');
+  assert.equal(r.state.logs.length, 1);
+  assert.equal(r.entry.lane, 'M');
+  assert.equal(r.entry.notes, 'ok');
+  assert.ok(r.entry.topic.startsWith('Rosen'));
+  const after = P.itemList(r.state, '2027-01-05', {}).find((i) => i.id === 'rosen-1');
+  assert.ok(Math.abs(after.done - before.done - 12) < 1e-9, 'Rosen counts printed pages');
+  const wk = P.weeklyTargets(r.state, '2027-01-04', '2027-01-05');
+  const t = wk.targets.find((x) => x.itemId === 'rosen-1');
+  assert.ok(t && t.done === 12, JSON.stringify(t));
+  assert.ok(P.weeklyReport(r.state, '2027-01-04', '2027-01-05').hours >= 3);
+});
+
+test('logSession rejects bad input and keeps ids unique', () => {
+  const st = mk();
+  const ok = { date: '2027-01-05', hours: 1, itemId: 'rosen-1', pages: 1 };
+  assert.match(P.logSession(st, Object.assign({}, ok, { date: 'x' }), TODAY).error, /date/);
+  assert.match(P.logSession(st, Object.assign({}, ok, { itemId: 'nope' }), TODAY).error, /Unknown item/);
+  assert.match(P.logSession(st, Object.assign({}, ok, { hours: '' }), TODAY).error, /Hours/);
+  assert.match(P.logSession(st, Object.assign({}, ok, { hours: 25 }), TODAY).error, /Hours/);
+  assert.match(P.logSession(st, Object.assign({}, ok, { hHours: 2 }), TODAY).error, /H-hours/);
+  assert.match(P.logSession(st, Object.assign({}, ok, { fatigue: 9 }), TODAY).error, /Fatigue/);
+  assert.match(P.logSession(st, Object.assign({}, ok, { sleep: -1 }), TODAY).error, /Sleep/);
+  assert.match(P.logSession(st, Object.assign({}, ok, { pages: -3 }), TODAY).error, /pages/);
+  const a = P.logSession(st, ok, TODAY), b = P.logSession(a.state, ok, TODAY);
+  assert.notEqual(a.entry.id, b.entry.id);
+  const free = P.logSession(st, { date: '2027-01-05', hours: 1, topic: 'Reading', lane: 'P' }, TODAY);
+  assert.equal(free.ok, true);
+  assert.equal(free.entry.lane, 'P');
+  assert.equal(free.entry.itemId, undefined);
+});
+
+test('blocks are auto-done when every essential item in scope is done, and can be overridden', () => {
+  const st = mk();
+  assert.equal(P.blockAutoDone(st, TODAY, 'M1'), false);
+  assert.equal(P.blockAutoDone(st, TODAY, 'nope'), false);
+  const it = P.itemList(st, TODAY, {}).find((i) => i.id === 'rosen-1');
+  assert.equal(it.tag, 'essential');
+  const r = P.logSession(st, { date: '2027-01-05', hours: 5, itemId: 'rosen-1', pages: 120 }, '2027-01-05');
+  assert.equal(r.ok, true);
+  // the whole chapter (pp 1-120) logged finishes the item
+  const left = P.itemList(r.state, '2027-01-05', {}).find((i) => i.id === 'rosen-1').remaining;
+  if (left > 0) r.state.logs.push({ id: 'x', date: '2027-01-05', hours: 1, itemId: 'rosen-1', pages: left });
+  assert.equal(P.blockAutoDone(r.state, '2027-01-05', 'M1'), true);
+  const sync = P.syncBlocks(r.state, '2027-01-05', '2027-01-05');
+  assert.ok(sync.blocksDone.M1 === '2027-01-05' && sync.blocksAuto.M1 === '2027-01-05');
+  // manual untick wins over auto
+  const manualOpen = P.setBlockDone(Object.assign({}, r.state, sync), 'M1', false, '2027-01-06');
+  assert.equal(manualOpen.blocksDone.M1, undefined);
+  assert.equal(manualOpen.blocksOpen.M1, true);
+  const again = P.syncBlocks(Object.assign({}, r.state, manualOpen), '2027-01-06');
+  assert.equal(again.blocksDone.M1, undefined);
+  // manual tick is kept even when the items are not finished, and is never removed by sync
+  const manualDone = P.setBlockDone(st, 'M2', true, '2027-01-07');
+  assert.equal(manualDone.blocksDone.M2, '2027-01-07');
+  const s2 = P.syncBlocks(Object.assign({}, st, manualDone), '2027-01-08');
+  assert.equal(s2.blocksDone.M2, '2027-01-07');
+  assert.equal(s2.blocksAuto.M2, undefined);
+  // auto entries reopen if the items stop being finished (e.g. the logs are removed)
+  const grown = Object.assign({}, r.state, sync, { logs: [] });
+  assert.equal(P.syncBlocks(grown, '2027-01-08').blocksDone.M1, undefined);
+});
+
+test('milestoneLevels: min, ambitious, exceptional against the current value', () => {
+  const row = D.milestones.find((m) => m.metric === 'CSES solved' && /Y1/.test(m.period));
+  const none = P.milestoneLevels(row, null);
+  assert.equal(none.numeric, true);
+  assert.equal(none.reachedName, null);
+  assert.equal(none.next, 'min');
+  assert.equal(none.frac, 0);
+  const mid = P.milestoneLevels(row, 75);
+  assert.equal(mid.reachedName, 'min');
+  assert.equal(mid.next, 'ambitious');
+  assert.equal(mid.toNext, 25);
+  assert.equal(mid.frac, 0.5);
+  const top = P.milestoneLevels(row, 200);
+  assert.equal(top.reachedName, 'exceptional');
+  assert.equal(top.next, null);
+  assert.equal(top.frac, 1);
+  const pct = P.milestoneLevels(D.milestones.find((m) => m.metric === '18.01SC final exam'), 85);
+  assert.equal(pct.reachedName, 'ambitious');
+  const text = P.milestoneLevels(D.milestones.find((m) => m.metric === 'GATE 2029'), null);
+  assert.equal(text.numeric, false);
+  assert.equal(P.milestoneLevels(D.milestones.find((m) => /Rosen ch/.test(m.metric)), 9).numeric, false);
+  const single = P.milestoneLevels(D.milestones.find((m) => m.metric === 'Competitions'), null);
+  assert.equal(single.numeric, false);
+  assert.equal(P.milestoneNumber('>=70%'), 70);
+  assert.equal(P.milestoneNumber('Valid score'), null);
+});
+
+test('milestoneCurrent reads rating, Zetamac median and CSES from your data', () => {
+  const st = mk({ metrics: [
+    { id: '1', kind: 'cf', date: '2027-01-01', value: 1000 }, { id: '2', kind: 'cf', date: '2027-02-01', value: 1200 },
+    { id: '3', kind: 'zetamac', date: '2027-01-01', value: 20 }, { id: '4', kind: 'zetamac', date: '2027-01-05', value: 30 }, { id: '5', kind: 'zetamac', date: '2027-01-09', value: 40 },
+    { id: '6', kind: 'cf', date: '2099-01-01', value: 9999 }
+  ] });
+  assert.equal(P.milestoneCurrent(st, '2027-03-01', 'Codeforces rating'), 1100);
+  assert.equal(P.milestoneCurrent(st, '2027-03-01', 'Zetamac score (community benchmarks, not official)'), 30);
+  assert.equal(P.milestoneCurrent(st, '2027-03-01', 'CSES solved'), 0);
+  assert.equal(P.milestoneCurrent(st, '2027-03-01', 'GATE 2029'), null);
+  assert.equal(P.milestoneCurrent(mk(), '2027-03-01', 'Codeforces rating'), null);
+});
+
+test('blocks already complete from baseline progress get no done date; logged ones use the last contributing log date', () => {
+  const base = mk({ progress: { 'rosen-1': { pagesRead: 120 } } });
+  assert.equal(P.blockAutoDone(base, '2027-02-01', 'M1'), true);
+  const before = P.project(base, '2027-02-01');
+  const sync = P.syncBlocks(base, '2027-02-01');
+  assert.equal(sync.blocksDone.M1, undefined, 'no date stamped from today');
+  assert.deepEqual(sync.changed, []);
+  const after = P.project(Object.assign({}, base, { blocksDone: sync.blocksDone }), '2027-02-01');
+  assert.equal(blk(after, 'M5').likely.end, blk(before, 'M5').likely.end);
+  // a later log on the item gives the block that log's date, not today
+  const logged = mk({ logs: [{ id: 'a', date: '2027-01-10', hours: 2, itemId: 'rosen-1', pages: 120 }, { id: 'b', date: '2027-01-12', hours: 1, itemId: 'rosen-1', pages: 0 }] });
+  const s2 = P.syncBlocks(logged, '2027-02-01');
+  assert.equal(s2.blocksDone.M1, '2027-01-12');
+  assert.equal(s2.blocksAuto.M1, '2027-01-12');
+});
+
+test('typical exam allowance: one shared helper, about 19% of the remaining span, never above it', () => {
+  const p = P.project(mk(), TODAY), end = p.lanes.M.end.likely, span = S.diffDays(end, TODAY);
+  assert.equal(p.exam.typicalAddedDays, P.typicalExamDays(end, TODAY, null));
+  assert.ok(Math.abs(p.exam.typicalAddedDays - 0.186 * span) <= 1);
+  assert.ok(p.exam.typicalAddedDays > 0 && p.exam.typicalAddedDays < span);
+  assert.match(P.examAllowanceText(p.exam), new RegExp('about ' + p.exam.typicalAddedDays + ' days'));
+  assert.ok(p.notices.some((n) => n.includes(P.examAllowanceText(p.exam))), 'Risks notice uses the same sentence');
+  // slower pace gives a longer span and a proportionally larger figure, still the same share
+  const slow = P.project(mk(), TODAY, { hours: 9 });
+  assert.ok(slow.exam.typicalAddedDays > p.exam.typicalAddedDays);
+  assert.ok(slow.exam.typicalAddedDays < S.diffDays(slow.lanes.M.end.likely, TODAY));
+  // after the last entered exam week only the later span counts
+  assert.equal(P.typicalExamDays('2028-01-01', '2027-01-01', '2027-07-01'), Math.round(0.186 * S.diffDays('2028-01-01', '2027-07-01')));
+});
+
+test('block names come from titles: short, unique, no leftover codes; risk titles use them', () => {
+  const names = D.blocks.map((b) => P.blockName(b.id));
+  assert.equal(new Set(names).size, names.length, 'names are unique');
+  names.forEach((n) => { assert.ok(n.length <= 30 && !/^[MP]\d+$/.test(n), n); });
+  D.blocks.forEach((b) => assert.ok(b.short && b.short.length <= 30, b.id + ' has a short name of at most 30 characters'));
+  assert.equal(P.blockName('M6'), 'Calculus III + Probability II');
+  assert.equal(P.blockName('M1'), 'Proofs (Rosen ch 1)');
+  assert.equal(P.shortBlockTitle('Complete search, greedy, binary search, two pointers, prefix sums'), 'Complete search, greedy');
+  const r = P.risks(mk(), TODAY).filter((x) => /^deadline-/.test(x.id));
+  assert.ok(r.length > 0);
+  r.forEach((x) => assert.ok(!/\b[MP]\d+ vs\b/.test(x.title), x.title));
+  assert.ok(r.some((x) => /^Probability I vs /.test(x.title)));
+});
+
+test('plainNames converts whole block ids only and leaves the CSES counts string alone', () => {
+  const cses = D.targets.find((t) => /cumulative/.test(t.item)).min;
+  assert.equal(cses, 'P1 10, P2 34, P3 44, P4 52, P5 68');
+  assert.equal(P.plainNames(cses), cses);
+  assert.equal(P.plainNames('M5 and P13 slip'), 'Probability I and GATE mocks and revision slip');
+  assert.equal(P.plainNames('M-extra, M99, scope core'), 'Maths extras, M99, plan size Standard');
+  assert.equal(P.plainNames('see docs/06'), 'see the plan notes');
 });

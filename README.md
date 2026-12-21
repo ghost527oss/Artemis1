@@ -2,7 +2,7 @@
 
 A study plan from high-school maths to quant trading / quant developer internship applications, written for a tier-4 B.Tech student with a 4 GB laptop and a phone.
 Possible but hard: the plan is built around fixed application deadlines and gives fallback routes at every stage.
-The `docs/` folder is the plan. The `app/` folder is an offline planner that reads the same plan and predicts your dates from what you actually log: pace, risks, weekly and monthly targets, exam weeks and a chapter tracker.
+The `docs/` folder is the plan. The `app/` folder is an offline planner that reads the same plan and predicts your dates from what you actually log: pace, risks, weekly and monthly targets, exam weeks and a book-first syllabus.
 
 ## Docs
 
@@ -33,21 +33,37 @@ Open [app/index.html](app/index.html). No install, no internet, no account, no n
 - **Your hours, your start.** Enter the hours you can study per week (dashboard prompt on first run, or Settings). Every projection, weekly target and the GATE 2029 check comes from that number, blended with your logged hours after about 2 completed weeks. The plan starts on your first logged session (or today until you log one); you can set a date in Settings.
 - **Targets.** Weekly targets (hours, units per item, exit tests) and monthly milestones. The weekly hours are the ones you set; an optional ramp-up starts lower and rises 10% after two good weeks. Weeks before the plan start are not graded, the current week is "in progress" in its first days, and only finished weeks can be "behind". Unit targets tick themselves from the study log; tests you tick by hand.
 - **Exam weeks.** Settings has one-click "Add this week as exam week" (Monday to Sunday, optional 7 buffer days). Exam weeks have zero target hours and push projected dates out. Until you add them, the app says dates are optimistic and shows the typical added days.
-- **Chapter tracker.** Syllabus lists every chapter or section per book or course with editable totals, page ranges and done counts. Items whose total is unknown are left out of the projection and flagged "total needed".
-- **Book verification.** Each source shows `verified` or `unverified`. See [docs/09](docs/09-book-verification.md).
+- **Book, chapter, topic syllabus.** Everything starts at zero. One row per book (chapters done, a progress bar, how many are essential); open it for one row per real chapter (number, name, priority, goals, scheduled month, status, progress bar); open a chapter for its topics with a tick each, a small "Skip" button (an optional reason; the row then reads "Skipped" with an "Undo" button), your own topics, and the pages and notes editor. A chapter's progress is its topics ticked or its pages read, whichever is higher. A GATE CS 2027 section lists the official subjects and topics and where each is studied, with no second tracking. Old saved data (grouped rows) moves onto the real chapters when you open the app.
+- **Not needed.** Optional chapters the plan skips sit under "Not needed" with a one-line reason; skipped topics stay in their chapter marked "Skipped". The plan runs past GATE 2029 to mid 2030: statistics, ML, market microstructure, a second project and interview prep.
+- **Book verification.** A note appears inside a book only where it matters (for example pages not checked for your edition). Rosen 8th, Ross 10th and Strang 4th are verified, with printed pages. Rosen 8th has no groups or monoids, so that GATE topic uses the free Applied Discrete Structures (ch 11, 15). See [docs/09](docs/09-book-verification.md).
 - **Reports.** Weekly and monthly reports, and a fit table for GATE 2029 at essential, core and all scope.
+
+Every main page puts visuals on top (rings, bars, level bars) and a short "About this goal" block at the bottom.
 
 | | |
 |---|---|
-| ![Targets](docs/screenshots/desktop-targets.jpg) | ![Risks](docs/screenshots/desktop-risks.jpg) |
-| ![Timeline](docs/screenshots/desktop-timeline.jpg) | ![Syllabus](docs/screenshots/desktop-syllabus.jpg) |
+| ![Targets: rings and hours bars on top, unit targets below](docs/screenshots/desktop-targets.jpg) | ![Risks: one line per risk, tap for numbers](docs/screenshots/desktop-risks.jpg) |
+| ![Timeline: one chart of projected block dates](docs/screenshots/desktop-timeline.jpg) | ![Syllabus: one row per book with chapters done, a progress bar and essential count](docs/screenshots/desktop-syllabus.jpg) |
 | ![Study log](docs/screenshots/desktop-study-log.jpg) | ![Mobile dashboard](docs/screenshots/mobile-dashboard.jpg) |
+| ![Mobile targets](docs/screenshots/mobile-targets.jpg) | ![Syllabus on a phone: Rosen expanded](docs/screenshots/mobile-syllabus.jpg) |
+| ![Syllabus with Rosen open and chapter 1 expanded to its topics 1.1 to 1.8](docs/screenshots/desktop-syllabus-expanded.jpg) | ![GATE CS 2027 syllabus: official topics and where each is studied](docs/screenshots/desktop-syllabus-gate.jpg) |
 
-Screenshots show a fresh install on 20 Dec 2026 with no logs and no weekly hours set, so pace figures use a reference 22 h per week and the dashboard asks for your real hours. The GATE 2029 card says so until you set them and log about 2 weeks.
+Milestones: this month's rings and year-end level bars on top, month and year goals below, goal description at the bottom.
+
+![Milestones](docs/screenshots/desktop-milestones.jpg)
+
+Screenshots show 13 sample study sessions logged between 21 Dec 2026 and 18 Jan 2027, viewed on 20 Jan 2027 with 20 h per week set. The dashboard fits one screen at 1440x900 (about 800 px tall, down from about 2750 px).
 
 ![Dashboard in dark mode](docs/screenshots/desktop-dashboard-dark.jpg)
 
 The app follows your system light or dark setting.
+
+### How to mark progress
+
+- Log session (sidebar button, or the middle tab on a phone) updates this week's targets, chapter progress and block status in one step.
+- Weekly tests and non-count milestones are ticked by hand, next to the target on Targets.
+- Month goals with a count (CSES, contests) fill from your logs. Tick the others on Milestones.
+- Year goals: set minimum, ambitious or exceptional in the status box on Milestones.
 
 ### Reading the GATE 2029 line
 
@@ -74,8 +90,8 @@ If you set an optional ramp-up start below your weekly hours, targets rise 10% o
 ### First steps in the app
 
 1. Settings: check the plan start date and add your exam weeks (or use the dashboard button for the current week). Projected block dates move; deadlines do not.
-2. Study log: pick the item you studied and enter pages, exercises, problems or lectures. Pace and projections need about 2 to 4 logged weeks to settle.
-3. Syllabus: edit chapter totals and page ranges to match your copy of each book.
+2. Log session (button in the sidebar, or the middle tab on a phone): pick the item you studied and enter pages, exercises, problems or lectures. It updates this week's targets, chapter progress and block status. Pace and projections need about 2 to 4 logged weeks to settle.
+3. Syllabus: open a book, then a chapter. Tick topics as you finish them, and enter the first and last page of the chapter in your copy. The GATE CS 2027 section shows your coverage per official topic.
 4. Timeline: tick a block as done when its exit test is passed. An unticked block past its end is extended to today, so the Conflicts table shows when you are late for a deadline.
 5. Log every problem (Mistakes). M results get re-solve dates at +3 and +14 days.
 
@@ -92,7 +108,7 @@ Dates and resources marked `verify` or `[VERIFY]` come from past cycles or estim
 
 ## What is unverified
 
-- Page counts for several books are estimates (60 pages per chapter is assumed for Rosen). See [docs/09](docs/09-book-verification.md) for each source.
+- Page counts for d2l.ai are an estimate (36 pages per chapter assumed); Rosen 8th, Ross, Strang, CPH, ISLP and Harris pages are read from contents pages. Rosen pages are for the US print (ISBN 978-1-259-67651-2); a reprint may differ. GATE subject rows are topics from the plan, not chapter lists. See [docs/09](docs/09-book-verification.md) for each source.
 - Reading and solving rates for items you have not logged yet are assumptions, shown with an `ESTIMATE` chip.
 - The checkpoint date for GATE 2030 is assumed (27 Nov 2028) until you add your exam weeks.
 - Tested in headless Chromium on a laptop only. Not tested on a real Android browser or on GitHub Pages.

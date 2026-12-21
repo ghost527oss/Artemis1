@@ -45,7 +45,7 @@ The slack before the end-sems absorbs slips in content blocks. It cannot absorb 
 | M7 | Linear algebra I | 6 | 2027-08-09 | 2027-09-19 | | Strang ch 1-4, 18.06SC Unit I + start of Unit II | 18.06SC Unit I exam timed, >=70% |
 | M8 | Linear algebra II | 6 | 2027-09-20 | 2027-10-31 | | Strang ch 5-7, 18.06SC Units II-III | Unit II and Unit III exams timed, >=70% |
 | M9 | Probability III | 5 | 2027-11-01 | 2027-12-05 | | B&H ch 8-10, Stat 110 | Stat 110 final-exam questions timed, >=65% |
-| M10 | GATE discrete maths completion | 6 | 2027-12-06 | 2028-01-16 | | Rosen 8, 9, 10, 11.1; GATE Overflow PYQs | GATE DM PYQ set timed, >=70% |
+| M10 | GATE discrete maths completion | 6 | 2027-12-06 | 2028-01-16 | | Rosen 8, 9, 10, 11.1; Applied Discrete Structures ch 11, 15; GATE Overflow PYQs | GATE DM PYQ set timed, >=70% |
 | M11 | Multivariable, selective (2 wk), then GATE engineering maths PYQs (2 wk) | 4 | 2028-01-17 | 2028-02-13 | | 18.02SC Unit 2, Unit 3 Part A; GATE Overflow | GATE engineering-maths PYQ set timed, >=70% |
 | M12 | Quant probability I (entry: M9 done, Stat 110 topics >=9/12) | 6 | 2028-02-14 | 2028-03-26 | | Brainstellar, Mosteller | 20 unseen Brainstellar medium in 3 h, >=60% |
 | M13 | TOC for GATE | 5 | 2028-03-27 | 2028-04-30 | | Sipser or Linz; GATE Overflow | GATE TOC PYQ set timed, >=70% |
@@ -53,6 +53,11 @@ The slack before the end-sems absorbs slips in content blocks. It cannot absorb 
 | M15 | Compilers for GATE | 4 | 2028-06-05 | 2028-07-02 | | Aho et al.; GATE Overflow | GATE compilers PYQ set timed, >=70% |
 | slack | First GATE revision pass (mixed PYQ sets), retests, end-sems | ~8 | 2028-10-23 | 2028-12-20 | | | |
 | M16 | GATE revision: maths, DM, TOC, compilers (3 wk), then GA and weak topics (1 wk) | 4 | 2028-12-21 | 2029-01-17 | 2028-12-21 | GATE Overflow; own error log | Mixed timed PYQ sets >=75% |
+| M17 | Statistics: MIT 18.650 Statistics for Applications | 10 | 2029-02-05 | 2029-04-15 | 2029-02-05 | 18.650 lecture slides and problem sets | Problem sets done; regression and hypothesis-testing questions timed, >=70% |
+| M18 | ML depth: ISLP (An Introduction to Statistical Learning with Python), chapters and Python labs | 12 | 2029-04-16 | 2029-07-08 |  | ISLP (free PDF, statlearning.com) | Every lab run; one small project on public data with a held-out test set |
+| M19 | Market microstructure basics: Harris, Trading and Exchanges (selected chapters) | 5 | 2029-07-09 | 2029-08-12 |  | Harris | Explain order types, matching priority and bid-ask spread components aloud in 10 min |
+| M20 | Deep learning basics (optional): d2l.ai Basics, selected chapters | 4 | 2029-08-13 | 2029-09-09 |  | d2l.ai (free) | Train a small network on public data from scratch |
+| M21 | GATE 2030 attempt 2 preparation (only if attempt 1 is weak) | 18 | 2029-09-10 | 2030-01-13 | 2029-09-03 | GATE Overflow; own error log from GATE 2029 | Mixed timed PYQ sets >=75% |
 
 ## Lane P: programming, CS, CP (8-10 h per college week, incl. 1-2 contests)
 
@@ -72,6 +77,8 @@ The slack before the end-sems absorbs slips in content blocks. It cannot absorb 
 | P12 | GATE DBMS (4 wk), then Computer Networks (5 wk) | 9 | 2028-05-08 | 2028-07-09 | | Korth; Kurose and Ross; GATE Overflow | DBMS and CN PYQ sets timed >=70% |
 | slack | First GATE revision pass (mixed PYQ sets), retests, end-sems | ~7 | 2028-10-30 | 2028-12-20 | | | |
 | P13 | GATE full mocks and CS revision | 4 | 2028-12-21 | 2029-01-17 | 2028-12-21 | Paid mock series (only spend); own error log | 8 full mocks; last 3 in the target rank band |
+| P14 | Project 2 or open-source contributions | 10 | 2029-02-05 | 2029-04-15 | 2029-02-05 | Own project; cppreference or the project's own docs | Public repo or merged pull requests, with a README that says what you measured |
+| P15 | Interview prep for full-time recruiting | 10 | 2029-08-01 | 2029-10-09 | 2029-08-01 | CF virtual contests; NeetCode 150 (missed patterns only); Brainstellar; Zetamac | 8 timed OA-style sets; 6 mock interviews logged |
 
 One main subject per lane at a time. Blocks with two parts run them in the order and weeks given in the title. Daily drills (both lanes): Zetamac 10 min + Anki 15 min. Sunday: review + opportunity check, 1 h; from Sep 2028 also one GATE General Aptitude set. Templates: [07-weekly-structure.md](07-weekly-structure.md).
 
@@ -89,10 +96,17 @@ One main subject per lane at a time. Blocks with two parts run them in the order
 
 The app warns when a block's projected end passes the deadline it feeds.
 
-## After the scheduled blocks (outline, no block ids)
+## After GATE 2029 (blocks M17-M21 and P14-P15)
+
+These blocks use the same engine as the rest: hours come from the content units (lectures, chapters, pages) at your pace, or from the planned weeks where there are no units. They never count toward the GATE 2029 checks or the checkpoint. Dates in the tables above are the no-exam-weeks example; the app shows your own projection.
 
 | Period | Lane M | Lane P | Notes |
 |---|---|---|---|
-| Feb 2029 | GATE 2029 (attempt 1) | | |
-| Mar-Jul 2029 | Statistics (18.650), ML depth (ISLP), market microstructure basics | Project 2 or open-source work | Summer 2029 internship if obtained |
-| Aug 2029-Jun 2030 | Full-time recruiting | | GATE 2030 (attempt 2) only if attempt 1 is weak; M.Tech counselling ~Mar-Jun 2030 |
+| Feb 2029 | GATE 2029 (attempt 1) | | Blocks below start after the exam |
+| Feb-Sep 2029 | M17 Statistics, M18 ML depth (ISLP), M19 Market microstructure, M20 Deep learning basics (optional, dropped first) | P14 Project 2 or open source | Summer 2029 internship if obtained |
+| Aug-Oct 2029 | M21 GATE 2030 prep, only if attempt 1 is weak (decide by Aug 2029) | P15 Interview prep for full-time recruiting | Full-time recruiting runs Aug 2029-Jun 2030 |
+| Jan-Jun 2030 | GATE 2030 (attempt 2) only if needed, Feb 2030 | | M.Tech counselling ~Mar-Jun 2030 |
+
+Priority order across the whole degree: GATE essentials and core maths, probability and DSA first; quant interview probability and C++ systems next; statistics and ML after GATE; optional extras (deep learning basics, optional chapters) last. Which chapters of which book are needed, and when each is scheduled, is in [02-syllabus.md](02-syllabus.md).
+
+The app starts with no progress: every chapter, topic, block and target reads zero until you log a session or tick a topic. Block items in the app are real chapters (for example M4 covers Rosen ch 2 to 8, one row each), so the timeline's per-block progress follows the chapter and topic ticks.

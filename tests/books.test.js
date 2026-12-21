@@ -57,33 +57,55 @@ test('item totals add up to the book total where both are known', () => {
   }
 });
 
-test('known counts: CSES 10 sections, learncpp, 18.01SC, 18.06SC, CPH, tracker books', () => {
+test('known counts: one row per real chapter, section counts from the contents pages', () => {
   assert.equal(byBook('cses').length, 10);
   assert.equal(byBook('o1801').reduce((a, i) => a + i.total, 0), 13);
   assert.equal(byBook('o1806').reduce((a, i) => a + i.total, 0), 32);
   assert.equal(byBook('cph').length, 30);
   assert.equal(byBook('ross').length, 10);
   assert.equal(byBook('strang').length, 8);
-  assert.equal(byBook('rosen').length, 6);
+  assert.equal(byBook('rosen').length, 13, '13 chapters of the 8th edition');
+  assert.equal(byBook('rosen').reduce((a, i) => a + i.topics.length, 0), 72, '72 sections');
+  assert.equal(byBook('ads').length, 2);
   const get = (id) => B.books.find((b) => b.id === id);
   assert.equal(get('ross').total, 467);
-  assert.equal(get('strang').total, 459);
+  assert.equal(get('rosen').total, 942);
+  assert.equal(get('strang').total, 458); // Appendix A starts on p 459 (your tracker said 459)
   assert.equal(get('cph').pageStart, 3);
+  assert.equal(byBook('islp').length, 13);
+  assert.equal(get('islp').total, 596);
+  assert.equal(byBook('harris').length, 29);
+  assert.equal(byBook('d2l').length, 8);
+  assert.equal(byBook('o18650').reduce((a, i) => a + i.total, 0), 24);
+  assert.equal(byBook('leetcode').reduce((a, i) => a + i.total, 0), 150);
+  assert.equal(byBook('leetcode').length, 18);
+  assert.equal(byBook('mit6006').length, 9);
+  assert.equal(byBook('stat110').length, 34);
+  assert.equal(byBook('codeforces').length, 1);
+  assert.equal(byBook('cses').reduce((a, i) => a + i.topics.length, 0), 258);
+  assert.equal(byBook('rosen').find((i) => i.id === 'rosen-1').topics.length, 8);
+  assert.equal(byBook('rosen').find((i) => i.id === 'rosen-1').topics[0].title, 'Propositional Logic');
+  assert.equal(byBook('rosen').find((i) => i.id === 'rosen-1').topics[1].title, 'Applications of Propositional Logic');
 });
 
 test('unverified chapter pages are flagged, mappings and editions are present', () => {
-  assert.ok(byBook('ross').every((i) => i.verified === false && i.pageStart === null));
-  assert.ok(byBook('strang').every((i) => i.verified === false && i.pageStart === null));
+  const ranges = (id) => byBook(id).map((i) => i.pageStart + '-' + i.pageEnd).join(' ');
+  assert.equal(ranges('ross'), '1-21 22-57 58-118 119-188 189-236 237-302 303-393 394-429 430-449 450-467');
+  assert.equal(ranges('strang'), '1-76 77-158 159-224 225-259 260-344 345-389 390-416 417-458');
+  assert.equal(ranges('islp'), '1-14 15-68 69-134 135-200 201-228 229-288 289-330 331-366 367-398 399-468 469-502 503-556 557-596');
+  assert.ok(byBook('ross').concat(byBook('strang')).every((i) => i.verified === true && i.topicsVerified === true));
+  assert.ok(byBook('codeforces').concat(byBook('quantpz'), byBook('gateoverflow'), byBook('bh')).every((i) => i.verified === false));
   assert.ok(B.mappings.length >= 3);
-  assert.deepEqual(B.editions.map((e) => e.edition), ['7th', '8th']);
-  assert.ok(B.items.some((i) => i.book === 'bh' && i.tag === 'optional'));
-  assert.ok(B.items.some((i) => i.book === 'stat110' && i.tag === 'optional'));
+  assert.deepEqual(B.editions.map((e) => e.edition), ['8th', '7th']);
+  assert.ok(byBook('bh').every((i) => i.tag === 'optional'));
+  assert.ok(byBook('stat110').every((i) => i.tag === 'optional'));
 });
 
-test('docs/09 lists every unverified item id', () => {
+test('docs/09 lists every row and book whose chapters or sections are unverified', () => {
   const doc = fs.readFileSync(path.join(__dirname, '..', 'docs', '09-book-verification.md'), 'utf8');
-  for (const i of B.items.filter((x) => !x.verified)) assert.ok(doc.includes('`' + i.id + '`'), i.id);
-  for (const b of B.books.filter((x) => !x.verified)) assert.ok(doc.includes('`' + b.id + '`'), b.id);
+  for (const i of B.items.filter((x) => !x.verified || !x.topicsVerified)) assert.ok(doc.includes('`' + i.id + '`'), i.id);
+  for (const b of B.books.filter((x) => !x.verified || !x.topicsVerified)) assert.ok(doc.includes('`' + b.id + '`'), b.id);
+  for (const b of B.books) assert.ok(doc.includes(b.source) || doc.includes(b.source.replace(/\/$/, '')), b.id + ' source in docs/09');
 });
 
 test('no em dashes in book data', () => {
@@ -92,4 +114,22 @@ test('no em dashes in book data', () => {
 
 test('browser global', () => {
   assert.equal(globalThis.A1.books, B);
+});
+
+test('every item has goals; skipped items are optional; every book with unverified rows or assumed pages has a note', () => {
+  const GOALS = ['gate', 'quant', 'aiml', 'swe'];
+  for (const i of B.items) {
+    assert.ok(Array.isArray(i.goals) && i.goals.length >= 1, i.id + ' goals');
+    for (const g of i.goals) assert.ok(GOALS.includes(g), i.id + ' ' + g);
+    assert.equal(typeof i.skip, 'boolean', i.id);
+    if (i.skip) assert.equal(i.tag, 'optional', i.id + ' skipped items are optional');
+    assert.equal(typeof i.track, 'boolean', i.id);
+  }
+  for (const b of B.books) {
+    assert.ok(b.rowWord, b.id + ' rowWord');
+    const its = byBook(b.id);
+    const needsNote = !b.verified || its.some((i) => i.unit === 'chapters' && !i.track);
+    if (needsNote) assert.ok(b.caution.length > 20, b.id + ' needs a note');
+  }
+  assert.ok(B.books.every((b) => byBook(b.id).length > 0), 'every book has rows');
 });

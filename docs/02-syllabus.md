@@ -1,6 +1,6 @@
 # 02 Syllabus
 
-Subject -> block -> sections. Block dates and exit tests: [01-roadmap-timeline.md](01-roadmap-timeline.md). Section titles for books are from recent editions; where marked, verify in your edition.
+Subject -> block -> sections. Block dates and exit tests: [01-roadmap-timeline.md](01-roadmap-timeline.md). Section titles for books are from recent editions; where marked, verify in your edition. Rosen numbers are for the 8th edition (McGraw-Hill, ISBN 978-1-259-67651-2), verified against its contents pages: [09-book-verification.md](09-book-verification.md).
 
 ## Exercise selection rules
 
@@ -12,15 +12,31 @@ Subject -> block -> sections. Block dates and exit tests: [01-roadmap-timeline.m
 | CPH + CSES | Read the chapter, then the matching CSES problems in list order. Stuck rule from [05-study-method.md](05-study-method.md). |
 | GATE subjects | Book chapters for concepts, then GATE Overflow PYQs topic-wise, then a timed subject set. |
 
-## Discrete maths (Rosen)
+## Discrete maths (Rosen, 8th edition)
 
 | Block | Sections | Focus families |
 |---|---|---|
 | M1 | Week 1: 1.1-1.5 recap, cold pre-test only. Then 1.6 Rules of inference, 1.7 Introduction to proofs, 1.8 Proof methods and strategy | Direct proof, contraposition, contradiction, cases, existence/uniqueness |
 | M4 | 2.1 Sets, 2.2 Set operations, 2.3 Functions, 2.4 Sequences and summations; 5.1 Mathematical induction, 5.2 Strong induction and well-ordering, 5.3 Recursive definitions and structural induction; 6.1 Basics of counting, 6.2 Pigeonhole principle, 6.3 Permutations and combinations, 6.4 Binomial coefficients and identities, 6.5 Generalized permutations and combinations | Induction proofs, sum formulas, counting with and without repetition, pigeonhole |
-| M10 | 8.1 Applications of recurrence relations, 8.2 Solving linear recurrence relations, generating functions (8.4 in 7th and 8th ed; verify in your edition); 9.1 Relations and their properties, 9.5 Equivalence relations, 9.6 Partial orderings (incl. lattices); 10.1-10.8 Graphs (connectivity, Euler and Hamilton paths, planarity, colouring); 11.1 Introduction to trees; groups, monoids, semigroups from GATE Overflow material | GATE PYQ topics |
+| M10 | 8.1 Applications of recurrence relations, 8.2 Solving linear recurrence relations, 8.4 Generating functions, 8.5 Inclusion-exclusion; 9.1 Relations and their properties, 9.5 Equivalence relations, 9.6 Partial orderings (incl. lattices); 10.1-10.8 Graphs (connectivity, Euler and Hamilton paths, planarity, colouring); 11.1 Introduction to trees; groups, monoids, semigroups from Applied Discrete Structures (below) | GATE PYQ topics |
 
 M4 is 12 sections in 6 weeks: about 2 per week.
+
+Rosen 8th is 942 printed pages in 13 chapters (ch 1 pp 1-120, ch 2 pp 121-200, ch 3 pp 201-250, ch 4 pp 251-330, ch 5 pp 331-404, ch 6 pp 405-468, ch 7 pp 469-526, ch 8 pp 527-598, ch 9 pp 599-672, ch 10 pp 673-780, ch 11 pp 781-846, ch 12 pp 847-884, ch 13 pp 885-942). The section numbers and titles are the same as in the 7th edition (US).
+
+### Groups and monoids (not in Rosen 8th)
+
+The GATE topic "Monoids, Groups" is not in the printed 8th edition of Rosen. Use the free Applied Discrete Structures (Doerr and Levasseur, [discretemath.org](https://discretemath.org/)), in M10:
+
+| Chapter | Sections | Tag |
+|---|---|---|
+| 11 Algebraic Structures | 11.1 Operations, 11.2 Algebraic Systems (monoids, groups), 11.3 Some General Properties of Groups, 11.5 Subsystems (subgroups) | Essential |
+| 11 Algebraic Structures | 11.4 GCD and the integers modulo n, 11.6 Direct products, 11.7 Isomorphisms | Stretch |
+| 15 Group Theory and Applications | 15.1 Cyclic Groups, 15.2 Cosets and Factor Groups (Lagrange) | Essential |
+| 15 Group Theory and Applications | 15.3 Permutation Groups | Stretch |
+| 15 Group Theory and Applications | 15.4 Normal subgroups and homomorphisms, 15.5 Coding theory | Optional, skipped |
+
+Then GATE Overflow group-theory past questions topic-wise. A semigroup is a monoid without the identity: the book has no section on it.
 
 ## Calculus (from scratch)
 
@@ -114,3 +130,52 @@ Other milestone numbers: [06-milestones-reviews-decisions.md](06-milestones-revi
 | GATE revision (M16) | Mixed PYQ sets, timed | >=75% |
 
 Fail: follow the mastery rule in [05-study-method.md](05-study-method.md).
+
+## Chapters you need, book by book (whole degree)
+
+The Syllabus view has three levels for every subject: book, then one row per real chapter (its own number and name, never a range like "ch 2-4"), then the chapter's topics (sections). Each chapter shows priority, goals and the month it is scheduled at your pace. Topics come from the contents pages listed in [09](09-book-verification.md); a section list that could not be read is flagged unverified and left for you to fill in. A chapter's progress is its topics ticked or its pages read, whichever is higher, and everything starts at zero. GATE CS has its own section in the Syllabus: the official GATE 2027 subjects and topics, each showing the chapters where you study it (ticking a topic in a book counts for GATE too). Counts are the chapters the plan needs; "not needed" are optional chapters it skips (reason in the app). Priority: Essential, Stretch, Optional. Goals: GATE, Quant, AI/ML, SWE.
+
+| Book | Chapters needed | Essential | Stretch | Optional | Not needed | Topics (sections) | Scheduled in |
+|---|---|---|---|---|---|---|---|
+| Discrete Mathematics and Its Applications | 14 chapters | 10 | 4 | 0 | 0 | 79 | M1, M4, M10, M-extra |
+| A First Course in Probability | 9 chapters | 8 | 1 | 0 | 1 | 63 | M5, M6, M9 |
+| Linear Algebra and Its Applications | 8 chapters | 6 | 1 | 1 | 0 | 42 | M7, M8, M-extra |
+| MIT OCW 18.01SC Single Variable Calculus | 5 units | 4 | 1 | 0 | 0 | 17 | M2, M3, M6 |
+| MIT OCW 18.06SC Linear Algebra | 3 units | 2 | 1 | 0 | 0 | 38 | M7, M8 |
+| MIT OCW 18.02SC Multivariable Calculus | 2 units | 1 | 1 | 0 | 2 | 8 | M11 |
+| Competitive Programmer's Handbook | 27 chapters | 20 | 7 | 0 | 3 | 108 | P2, P3, P4, P6, P5, P-extra |
+| CSES Problem Set (first 10 sections) | 9 sections | 7 | 2 | 0 | 1 | 242 | P1, P2, P4, P5, P6, P-extra |
+| learncpp.com | 20 chapters | 11 | 9 | 0 | 11 | 238 | P1, P7 |
+| Harvard Stat 110 | 34 lectures | 0 | 0 | 34 | 0 | 0 | M5 |
+| MIT 6.006 Introduction to Algorithms | 8 problem sets | 8 | 0 | 0 | 1 | 0 | P6 |
+| LeetCode interview problems (NeetCode 150) | 18 patterns | 0 | 18 | 0 | 0 | 150 | P10 |
+| Codeforces | 1 goals | 1 | 0 | 0 | 0 | 0 | P10 |
+| CLRS, Introduction to Algorithms (selected) | 18 chapters | 14 | 4 | 0 | 1 | 74 | P6 |
+| Morris Mano, Digital Design | 7 chapters | 6 | 1 | 0 | 0 | 61 | P8 |
+| Hamacher, Computer Organization and Embedded Systems | 7 chapters | 6 | 1 | 0 | 0 | unverified | P9 |
+| OSTEP, Operating Systems: Three Easy Pieces | 31 chapters | 22 | 9 | 0 | 1 | 204 | P11 |
+| Korth, Database System Concepts | 11 chapters | 10 | 1 | 0 | 1 | 90 (some unverified) | P12 |
+| Kurose and Ross, Computer Networking | 6 chapters | 6 | 0 | 0 | 0 | 41 | P12 |
+| Sipser, Introduction to the Theory of Computation | 6 chapters | 5 | 1 | 0 | 0 | 20 | M13 |
+| Aho et al., Compilers (the Dragon Book) | 6 chapters | 6 | 0 | 0 | 0 | unverified | M15 |
+| GATE Overflow past questions | 12 subjects | 12 | 0 | 0 | 0 | unverified | P6, M10, M11, M13, M15, P8, P9, P11, P12, M16 |
+| Quant interview puzzles (Brainstellar, Mosteller, Zhou) | 4 sets | 4 | 0 | 0 | 0 | unverified | M12, M14 |
+| MIT OCW 18.650 Statistics for Applications | 10 topics | 6 | 4 | 0 | 0 | 24 | M17 |
+| ISLP, An Introduction to Statistical Learning with Python | 12 chapters | 8 | 3 | 1 | 1 | 61 (some unverified) | M18 |
+| Harris, Trading and Exchanges | 15 chapters | 4 | 8 | 3 | 14 | unverified | M19 |
+| Dive into Deep Learning (Basics, chapters 1-8) | 8 chapters | 0 | 4 | 4 | 0 | 54 | M20 |
+| Introduction to Probability | 0 chapters | 0 | 0 | 0 | 10 | 0 |  |
+
+Total: 311 chapter rows the plan needs across 28 books and sets, with 1614 topics. Rows with block id `M-extra` or `P-extra` run in the extras slot before the GATE revision blocks.
+
+## After GATE 2029
+
+| Block | Sections | Notes |
+|---|---|---|
+| M17 | MIT 18.650: introduction, parametric inference, maximum likelihood, method of moments, hypothesis testing, goodness of fit, regression, Bayesian statistics, PCA, generalized linear models (24 sessions in 10 topics) | Essential: introduction, inference, MLE, testing, regression, PCA. Goals: Quant, AI/ML |
+| M18 | ISLP ch 1-13 (Python edition). Essential: 1-6, 8, 12. Stretch: 7, 9, 10. Optional: 13. Skipped: 11 Survival Analysis | Run every Python lab. Goals: AI/ML, Quant |
+| M19 | Harris, Trading and Exchanges. Essential: ch 4, 5, 6, 14. Stretch: 1, 2, 3, 10, 11, 13, 19, 21 | Ties to your Project 1 order book. Goal: Quant |
+| M20 | d2l.ai Basics ch 2, 3, 4, 6 (stretch); ch 1, 5, 7, 8 optional | Optional block: dropped first when time is short. ISLP ch 10 already gives a first look at deep learning. Goal: AI/ML |
+| M21 | GATE 2030 attempt 2 prep (conditional) | Decide by Aug 2029. Skip if the GATE 2029 result is good enough |
+| P14 | Project 2 or open-source contributions | Public repo or merged pull requests |
+| P15 | Interview prep for full-time recruiting (Aug-Oct 2029) | Timed OA sets, mock interviews |

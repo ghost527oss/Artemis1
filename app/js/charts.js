@@ -11,6 +11,10 @@
  *   sparkline(values, opts) values: [number]                  rate trend
  *   bands(rows, opts)       rows: [{label, optimistic, likely, pessimistic}] iso dates;
  *                           opts: {from, to, marks: [{date, label, cls}]}  projection bands
+ *   ring(frac, opts)        opts: {center, label, size}       progress ring, frac 0..1
+ *   levelBar(info, opts)    info: A1.pace.milestoneLevels()   min / ambitious / exceptional bar with a current fill
+ *   gantt(rows, opts)       rows: [{label, group, start, end, cls}]  one bar per row on a date axis;
+ *                           opts: {from, to, width, rowH, marks: [{date, label}], flags: [{date, label}]}
  */
 (function (root) {
   'use strict';
@@ -50,6 +54,7 @@
     check: 'M4 12l5 5L20 6',
     alert: 'M12 8v5M12 16.5v.5M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z',
     empty: 'M4 7l2-3h12l2 3v13H4zM4 7h5l1 2h4l1-2h5',
+    milestones: 'M5 21V3M5 4h11l-2 4 2 4H5M9 21h10',
     close: 'M6 6l12 12M18 6 6 18'
   };
 
@@ -57,6 +62,37 @@
     var s = svg('svg', { viewBox: '0 0 24 24', 'class': 'icon', 'aria-hidden': 'true', focusable: 'false' });
     s.appendChild(svg('path', { d: PATHS[name] || PATHS.dashboard }));
     return s;
+  }
+
+  // ---- pure helpers (no DOM; unit tested) ----
+  // Ring fraction clamped to 0..1, whole percent, and the dash length of the filled arc.
+  function ringFrac(frac) { return isFinite(frac) ? Math.max(0, Math.min(1, frac)) : 0; }
+  function ringPercent(frac) { return Math.round(ringFrac(frac) * 100); }
+  function ringDash(frac, size) {
+    var sw = Math.max(6, size / 10), r = size / 2 - sw / 2 - 1, C = 2 * Math.PI * r;
+    return { circumference: C, filled: C * ringFrac(frac) };
+  }
+  // x position of a date on an axis from `from` to `to` mapped to [left, right]; dates outside are clamped.
+  function dateX(date, from, to, left, right) {
+    var span = Math.max(1, S.diffDays(to, from));
+    return left + (right - left) * Math.max(0, Math.min(1, S.diffDays(date, from) / span));
+  }
+  // Text anchors for labels along an axis so neighbours do not overlap. items: [{x, text}] left to right,
+  // width: axis width. Works right to left: each label tries middle, then end (grows leftwards), then start;
+  // the last one is end-anchored. Returns an array of 'start' | 'middle' | 'end' (same order).
+  var CHAR_W = 6.4;
+  function labelAnchors(items, width) {
+    var out = [], nextLeft = Infinity;
+    for (var i = items.length - 1; i >= 0; i--) {
+      var x = items[i].x, w = String(items[i].text).length * CHAR_W, opts = i === items.length - 1 ? ['end', 'middle', 'start'] : ['middle', 'end', 'start'], pick = null;
+      for (var k = 0; k < opts.length && !pick; k++) {
+        var a = opts[k], l = a === 'middle' ? x - w / 2 : a === 'end' ? x - w : x, r = l + w;
+        if (r + 3 <= nextLeft && l >= 0 && r <= width) pick = { a: a, l: l };
+      }
+      if (!pick) pick = { a: 'middle', l: x - w / 2 };
+      out[i] = pick.a; nextLeft = pick.l;
+    }
+    return out;
   }
 
   function nice(max) {
@@ -158,5 +194,142 @@
     return s;
   }
 
-  A1.charts = { icon: icon, bars: bars, sparkline: sparkline, bands: bands, svg: svg };
-})(window);
+
+  // Progress ring. frac 0..1 (clamped). The centre shows opts.center (default the percentage).
+  function ring(frac, opts) {
+    var o = opts || {}, size = o.size || 72, c = size / 2, sw = Math.max(6, size / 10), r = c - sw / 2 - 1, C = 2 * Math.PI * r;
+    var f = ringFrac(frac);
+    var s = svg('svg', { viewBox: '0 0 ' + size + ' ' + size, 'class': 'ring', role: 'img', 'aria-label': o.label || (Math.round(f * 100) + ' percent'), focusable: 'false' });
+    s.appendChild(svg('circle', { cx: c, cy: c, r: r, 'class': 'ring-track', 'stroke-width': sw }));
+    if (f > 0) s.appendChild(svg('circle', { cx: c, cy: c, r: r, 'class': 'ring-fill' + (f >= 1 ? ' ok' : ''), 'stroke-width': sw, 'stroke-dasharray': (C * f).toFixed(2) + ' ' + C.toFixed(2), transform: 'rotate(-90 ' + c + ' ' + c + ')' }));
+    s.appendChild(svg('text', { x: c, y: c + 4, 'text-anchor': 'middle', 'class': 'ring-text' }, o.center !== undefined ? o.center : Math.round(f * 100) + '%'));
+    return s;
+  }
+
+  // Min / ambitious / exceptional bar. The full width is the exceptional target. Numbers above the
+  // ticks, level names below, a filled bar for the current value.
+  var LV = { min: 'min', ambitious: 'ambitious', exceptional: 'exceptional' };
+  function levelBar(info, opts) {
+    var o = opts || {}, W = o.width || 320, H = 52, L = 6, R = 6, y = 18, bh = 10, w = W - L - R;
+    var label = (info.metric || 'Milestone') + ': ' + (info.current === null ? 'no value yet' : 'now ' + info.current) + '; ' +
+      info.levels.map(function (l) { return LV[l.name] + ' ' + l.text; }).join(', ');
+    var s = svg('svg', { viewBox: '0 0 ' + W + ' ' + H, 'class': 'chart levelbar', role: 'img', 'aria-label': label, focusable: 'false' });
+    s.appendChild(svg('rect', { x: L, y: y, width: w, height: bh, rx: 2, 'class': 'lv-track' }));
+    if (info.frac > 0) s.appendChild(svg('rect', { x: L, y: y, width: Math.max(2, w * info.frac), height: bh, rx: 2, 'class': 'lv-fill' + (info.reachedName ? ' ok' : '') }));
+    var top = info.levels[info.levels.length - 1].target;
+    var xs = info.levels.map(function (l) { return L + w * (top > 0 ? l.target / top : 1); });
+    var nums = info.levels.map(function (l, i) { return { x: xs[i], text: String(l.text).replace(/^>=\s*/, '') }; });
+    var names = info.levels.map(function (l, i) { return { x: xs[i], text: l.name === 'ambitious' ? 'amb.' : l.name === 'exceptional' ? 'exc.' : 'min' }; });
+    var numAnchor = labelAnchors(nums, W), nameAnchor = labelAnchors(names, W);
+    info.levels.forEach(function (l, i) {
+      var x = xs[i];
+      s.appendChild(svg('line', { x1: x, x2: x, y1: y - 4, y2: y + bh + 4, 'class': 'lv-tick' + (l.reached ? ' ok' : '') }));
+      s.appendChild(svg('text', { x: x, y: y - 7, 'text-anchor': numAnchor[i], 'class': 'axis' }, nums[i].text));
+      s.appendChild(svg('text', { x: x, y: H - 4, 'text-anchor': nameAnchor[i], 'class': 'axis' }, names[i].text));
+    });
+    return s;
+  }
+
+  // Greedy word wrap: lines of at most maxChars characters, never cut. A single word longer than a line
+  // keeps its own line (it overflows rather than losing letters). Joining the lines with spaces gives the text back.
+  function wrapLabel(text, maxChars) {
+    var words = String(text).split(/\s+/).filter(Boolean), lines = [], cur = '';
+    var n = Math.max(4, Math.floor(maxChars));
+    words.forEach(function (w) {
+      if (!cur) cur = w;
+      else if ((cur + ' ' + w).length <= n) cur += ' ' + w;
+      else { lines.push(cur); cur = w; }
+    });
+    if (cur) lines.push(cur);
+    return lines.length ? lines : [''];
+  }
+  var CHAR_PX = 6.4; // average width of the 11-12 px axis font
+  // Width of the label column and how many characters fit on a line, for a chart width.
+  function labelColumn(W) { return W < 520 ? 124 : W >= 900 ? 232 : 176; }
+  function charsPerLine(LW) { return Math.floor((LW - 8) / CHAR_PX); }
+
+  // One bar per row on a date axis, rows grouped under small headings (grouping is visual only).
+  // Flags at the top for deadlines, dashed vertical lines with labels at the bottom for marks.
+  function gantt(rows, opts) {
+    var o = opts || {}, W = o.width || 720, narrow = W < 520, LW = o.labelW !== undefined ? o.labelW : labelColumn(W), R = 10;
+    var RH = o.rowH || 18, GH = o.groupH !== undefined ? o.groupH : 16, from = o.from, to = o.to;
+    var flags = (o.flags || []).filter(function (f) { return S.isISO(f.date) && f.date >= from && f.date <= to; });
+    var marks = (o.marks || []).filter(function (m) { return S.isISO(m.date) && m.date >= from && m.date <= to; });
+    function x(d) { return dateX(d, from, to, LW, W - R); }
+    function fit(text, px) { var n = Math.max(3, Math.floor(px / 6.4)); return text.length > n ? text.slice(0, n - 1) + '.' : text; }
+    // Flag rows: stagger labels so they do not overlap; unlabeled flags keep their line.
+    var fEnd = [], fMax = o.flagRows || 3, flagPos = [];
+    flags.slice().sort(function (a, b) { return a.date < b.date ? -1 : 1; }).forEach(function (f) {
+      var xx = x(f.date), lab = fit(f.label, 150), wpx = lab.length * 6.4 + 18, right = xx + wpx > W - 4, x0 = right ? xx - wpx : xx, row = 0;
+      while (row < fMax && fEnd[row] !== undefined && fEnd[row] > x0) row++;
+      if (row >= fMax) { flagPos.push({ f: f, x: xx, row: -1 }); return; }
+      fEnd[row] = right ? xx + 2 : x0 + wpx;
+      flagPos.push({ f: f, x: xx, row: row, lab: lab, right: right });
+    });
+    var T = flags.length ? 8 + Math.max(1, Math.min(fMax, fEnd.length)) * 13 + 4 : 16;
+    var rowCount = 0, lastGroup = null, plan = [], perLine = charsPerLine(LW), LINE = 11;
+    rows.forEach(function (r) {
+      if (r.group && r.group !== lastGroup) { plan.push({ head: r.group }); lastGroup = r.group; }
+      var lines = wrapLabel(r.label, perLine);
+      plan.push({ row: r, lines: lines, h: lines.length > 1 ? Math.max(RH, LINE * lines.length + 5) : RH });
+    });
+    var body = plan.reduce(function (a, p) { return a + (p.head ? GH : p.h); }, 0);
+    var mEnd = [], mPos = [];
+    marks.slice().sort(function (a, b) { return a.date < b.date ? -1 : 1; }).forEach(function (m) {
+      var xx = x(m.date), wpx = m.label.length * 6.4 + 6, right = xx + wpx > W - 4, x0 = right ? xx - wpx : xx, row = 0;
+      while (mEnd[row] !== undefined && mEnd[row] > x0) row++;
+      mEnd[row] = right ? xx : x0 + wpx;
+      mPos.push({ m: m, x: xx, row: row, right: right });
+    });
+    var H = T + body + 8 + Math.max(1, mEnd.length) * 13 + 6;
+    var s = svg('svg', { viewBox: '0 0 ' + W + ' ' + H, 'class': 'chart gantt', role: 'img', focusable: 'false',
+      'aria-label': (o.label || 'Timeline') + ': ' + rows.length + ' bars from ' + from + ' to ' + to });
+    s.style.minWidth = '0';
+    // Year and half-year gridlines.
+    for (var y = Number(from.slice(0, 4)); y <= Number(to.slice(0, 4)); y++) {
+      ['01-01', '07-01'].forEach(function (md) {
+        var d = y + '-' + md;
+        if (d < from || d > to) return;
+        var xx = x(d);
+        s.appendChild(svg('line', { x1: xx, x2: xx, y1: T - 2, y2: T + body, 'class': 'grid' }));
+        s.appendChild(svg('text', { x: xx + 2, y: T + body + 9, 'class': 'axis' }, md === '01-01' ? String(y) : (narrow ? 'Jul' : 'Jul ' + y)));
+      });
+    }
+    var yy = T;
+    plan.forEach(function (p) {
+      if (p.head) { s.appendChild(svg('text', { x: 2, y: yy + 12, 'class': 'grouplabel' }, p.head)); yy += GH; return; }
+      var r = p.row, cy = yy + p.h / 2;
+      var lab = svg('text', { x: 4, y: cy + 4 - (p.lines.length - 1) * LINE / 2, 'class': 'rowlabel' });
+      p.lines.forEach(function (ln, k) { lab.appendChild(svg('tspan', { x: 4, dy: k === 0 ? 0 : LINE }, ln)); });
+      lab.appendChild(svg('title', {}, r.full || r.label));
+      s.appendChild(lab);
+      if (r.start && r.end) {
+        var cut = r.end > to, x1 = x(r.start < from ? from : r.start), x2 = x(r.end > to ? to : r.end);
+        if (r.start > to) { x1 = W - R - 3; x2 = W - R; }
+        var b = svg('rect', { x: x1, y: cy - 5, width: Math.max(3, x2 - x1), height: 10, rx: 2, 'class': 'gbar ' + (r.cls || '') });
+        b.appendChild(svg('title', {}, (r.full || r.label) + ': ' + r.start + ' to ' + r.end));
+        s.appendChild(b);
+        if (cut) s.appendChild(svg('path', { d: 'M' + (W - R - 1) + ' ' + (cy - 5) + 'l5 5l-5 5', 'class': 'gcut' }));
+      }
+      yy += p.h;
+    });
+    flagPos.forEach(function (p) {
+      var f = p.f;
+      s.appendChild(svg('line', { x1: p.x, x2: p.x, y1: p.row < 0 ? T - 6 : 6 + p.row * 13 + 9, y2: T + body, 'class': 'flagline' }));
+      if (p.row < 0) { s.appendChild(svg('path', { d: 'M' + p.x + ' ' + (T - 8) + 'l3 4h-6z', 'class': 'flagpole' })); return; }
+      var ty = 6 + p.row * 13 + 9;
+      var t = svg('text', { x: p.x + (p.right ? -8 : 8), y: ty, 'text-anchor': p.right ? 'end' : 'start', 'class': 'flaglabel' }, p.lab);
+      t.appendChild(svg('title', {}, f.label + ' ' + f.date));
+      s.appendChild(svg('path', { d: 'M' + p.x + ' ' + (ty - 9) + 'v10M' + p.x + ' ' + (ty - 9) + 'h' + (p.right ? -5 : 5) + 'l' + (p.right ? 2 : -2) + ' 3l' + (p.right ? -2 : 2) + ' 3h' + (p.right ? 5 : -5), 'class': 'flagpole' }));
+      s.appendChild(t);
+    });
+    mPos.forEach(function (p) {
+      var ty = T + body + 22 + p.row * 13;
+      s.appendChild(svg('line', { x1: p.x, x2: p.x, y1: T - 2, y2: ty - 10, 'class': 'mark' }));
+      s.appendChild(svg('text', { x: p.x + (p.right ? -3 : 3), y: ty, 'text-anchor': p.right ? 'end' : 'start', 'class': 'marklabel' }, p.m.label));
+    });
+    return s;
+  }
+
+  A1.charts = { icon: icon, bars: bars, sparkline: sparkline, bands: bands, ring: ring, levelBar: levelBar, gantt: gantt, svg: svg, ringFrac: ringFrac, ringPercent: ringPercent, ringDash: ringDash, dateX: dateX, labelAnchors: labelAnchors, niceMax: nice, wrapLabel: wrapLabel, labelColumn: labelColumn, charsPerLine: charsPerLine };
+})(typeof window !== 'undefined' ? window : globalThis);
