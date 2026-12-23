@@ -13,6 +13,8 @@ const mk = (over) => {
   };
   return Object.assign(st, over || {});
 };
+// GATE 2030 is the default main attempt; mk29() is the same state with GATE 2029 chosen (the layout of the earlier app).
+const mk29 = (over) => { const st = mk(over); st.settings.gateTarget = 2029; return st; };
 const TODAY = '2026-12-21';
 const blk = (p, id) => p.blocks.find((b) => b.id === id);
 const days = (b) => S.diffDays(b.likely.end, b.likely.start) + 1;
@@ -111,7 +113,7 @@ test('block length depends on remaining units and on weekly hours, never a fixed
   // Content-driven blocks differ from plan weeks; blocks without content items keep plan hours.
   assert.notEqual(days(blk(base, 'M1')), D.blocks.find((b) => b.id === 'M1').weeks * 7);
   const m11 = D.blocks.find((b) => b.id === 'M11');
-  assert.equal(blk(base, 'M11').hours, Math.round(m11.weeks * D.planHoursPerWeek * P.LANE_SHARE.M * 10) / 10);
+  assert.equal(blk(base, 'M11').hours, Math.round(m11.weeks * P.contentHours(D.planHoursPerWeek) * P.LANE_SHARE.M * 10) / 10);   // planned weeks are lane (content) hours
   // Done block drops out of the chain.
   const done = mk({ blocksDone: { M1: '2026-12-30' } });
   const p3 = P.project(done, TODAY);
@@ -166,13 +168,25 @@ test('weekly hours band blends the plan with your last completed non-exam weeks'
   assert.ok(ps.lanes.M.end.likely > pf.lanes.M.end.likely);
 });
 
-test('GATE 2029 fit: essential scope fits the default 22 h plan, all scope does not', () => {
-  const r = P.fitReport(mk(), TODAY);
-  const by = Object.fromEntries(r.map((x) => [x.scope, x]));
-  assert.equal(by.essential.fits, true);
-  assert.equal(by.all.fits, false);
-  assert.ok(by.essential.marginDays >= by.core.marginDays);
-  assert.ok(by.core.marginDays >= by.all.marginDays);
+test('GATE fit per year: 2030 (main) fits at 22 h for essential and core, all scope does not; 2029 does not fit at 22 h', () => {
+  const by = (r) => Object.fromEntries(r.map((x) => [x.scope, x]));
+  const r30 = by(P.fitReport(mk(), TODAY));
+  assert.equal(r30.essential.year, 2030);
+  assert.equal(r30.essential.fits, true);
+  assert.equal(r30.core.fits, true);
+  assert.equal(r30.all.fits, false);
+  assert.ok(r30.essential.marginDays >= r30.core.marginDays);
+  assert.ok(r30.core.marginDays >= r30.all.marginDays);
+  const r29 = by(P.fitReport(mk(), TODAY, { gateTarget: 2029 }));
+  assert.equal(r29.core.year, 2029);
+  assert.equal(r29.core.fits, false);
+  assert.ok(r29.essential.marginDays >= r29.core.marginDays && r29.core.marginDays >= r29.all.marginDays);
+  // Both years from the one engine; choosing 2029 swaps the main and the practice year.
+  const both = P.fitBoth(mk(), TODAY), swapped = P.fitBoth(mk29(), TODAY);
+  assert.deepEqual([both.mainYear, both.practiceYear], [2030, 2029]);
+  assert.deepEqual([swapped.mainYear, swapped.practiceYear], [2029, 2030]);
+  assert.deepEqual(both.main.map((r) => r.marginDays), swapped.practice.map((r) => r.marginDays));
+  assert.deepEqual(both.practice.map((r) => r.marginDays), swapped.main.map((r) => r.marginDays));
 });
 
 test('GATE 2030 checkpoint date is computed: entered, from exam weeks, or an assumed estimate', () => {
@@ -181,32 +195,34 @@ test('GATE 2030 checkpoint date is computed: entered, from exam weeks, or an ass
   assert.equal(c.date, '2028-11-20');
   assert.equal(c.assumed, false);
   assert.equal(P.checkpointDate({ sem5EndSems: '2028-12-04', examWeeks: [{ start: '2028-11-20' }] }).date, '2028-12-04');
-  const t = P.gate2030Checkpoint(mk(), TODAY);
+  // The old sem 5 checkpoint rule applies only while GATE 2029 is the main attempt.
+  assert.equal(P.gate2030Checkpoint(mk(), TODAY).applies, false);
+  assert.equal(P.gate2030Checkpoint(mk(), TODAY).tripped, false);
+  const t = P.gate2030Checkpoint(mk29(), TODAY);
+  assert.equal(t.applies, true);
   assert.equal(t.review, '2028-09-01');
   assert.equal(typeof t.tripped, 'boolean');
   // Tripped when content ends after the checkpoint.
-  const slow = mk(); slow.settings.capacity.college = 12;
+  const slow = mk29(); slow.settings.capacity.college = 12;
   assert.equal(P.gate2030Checkpoint(slow, TODAY).tripped, true);
-  const fast = mk(); fast.settings.scope = 'essential';
+  const fast = mk29(); fast.settings.scope = 'essential'; fast.settings.capacity.college = 30;
   assert.equal(P.gate2030Checkpoint(fast, TODAY).tripped, false);
 });
 
-test('docs/01 slip table: scheduler trips the checkpoint at +5 days per window, not +4', () => {
+test('wider exam windows only move the GATE 2029 checkpoint margin later (one model, monotone)', () => {
   const { EXAM_WINDOWS } = require('./fixtures.js');
-  const x8 = EXAM_WINDOWS[EXAM_WINDOWS.length - 1];
-  const trips = (n) => {
-    const busy = EXAM_WINDOWS.map((p) => ({ start: S.addDays(p.start, -n), end: p.end }));
-    const m = Object.fromEntries(S.computeSchedule(D.blocks, D.docsExampleStart, busy).map((e) => [e.id, e]));
-    return m.M15.projectedEnd >= x8.start || m.P12.projectedEnd >= x8.start;
+  const margin = (n) => {
+    const st = mk29(); st.settings.capacity.college = 30;
+    st.settings.busyPeriods = EXAM_WINDOWS.map((p) => ({ start: S.addDays(p.start, -n), end: p.end, label: 'x' }));
+    return P.gate2030Checkpoint(st, TODAY).marginDays;
   };
-  assert.equal(trips(4), false);
-  assert.equal(trips(5), true);
-  const doc = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'docs', '01-roadmap-timeline.md'), 'utf8');
-  assert.match(doc, /Each window 5 days longer \(\+40 days in total\)\s*\|[^|]*checkpoint/i);
+  let prev = Infinity;
+  for (const n of [0, 2, 4, 6, 8]) { const m = margin(n); assert.ok(m <= prev, 'n=' + n); prev = m; }
+  assert.ok(margin(8) < margin(0));
 });
 
-test('risks: no log, deadline margin with fix, no exam weeks, severity order', () => {
-  const r0 = P.risks(mk(), TODAY);
+test('risks: no log, deadline margin with fix, no exam weeks, severity order (GATE 2029 as main attempt)', () => {
+  const r0 = P.risks(mk29(), TODAY);
   assert.ok(r0.find((r) => r.id === 'no-log'));
   assert.ok(r0.find((r) => r.id === 'no-exam-weeks'));
   const dl = r0.find((r) => /^deadline-GATE29:/.test(r.id) && r.severity === 'high');
@@ -214,7 +230,7 @@ test('risks: no log, deadline margin with fix, no exam weeks, severity order', (
   assert.match(dl.fix, /h\/week|drop/);
   assert.ok(dl.evidence.includes('2029'));
   for (let i = 1; i < r0.length; i++) assert.ok(['high', 'medium', 'low', 'info'].indexOf(r0[i - 1].severity) <= ['high', 'medium', 'low', 'info'].indexOf(r0[i].severity));
-  const ess = mk(); ess.settings.scope = 'essential';
+  const ess = mk29(); ess.settings.scope = 'essential'; ess.settings.capacity.college = 30;
   assert.notEqual((P.risks(ess, TODAY).find((r) => r.id === 'gate2030-checkpoint') || {}).severity, 'high');
   assert.ok(r0.find((r) => r.id === 'gate2030-checkpoint'));
   assert.ok(r0.find((r) => r.id === 'unknown-totals'));
@@ -385,7 +401,7 @@ test('risk counts: one definition for badge, card and link; they equal the merge
 });
 
 test('mergeRisks: one GATE 2029 row with the worst severity, tightest margin and one fix', () => {
-  const raw = P.risks(mk(), TODAY);
+  const raw = P.risks(mk29(), TODAY);
   const gate = raw.filter((r) => r.deadlineId === 'GATE29');
   assert.ok(gate.length > 1, 'several per-block GATE rows before merging');
   const rs = P.mergeRisks(raw);

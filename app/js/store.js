@@ -5,7 +5,8 @@
  * State is one JSON object under KEY. load() never throws: missing or corrupt
  * data falls back to defaults (and reports it via lastError).
  *
- * State shape (version 7; version 1 to 6 files and the artemis1.v1 key migrate on load, keeping blocksDone, ticks, progress and logs)
+ * State shape (version 8; version 1 to 7 files and the artemis1.v1 key migrate on load, keeping blocksDone, ticks, progress and logs)
+ *   Version 8 added settings.gateTarget (2030 or 2029): the main GATE attempt. Older saves get 2030, the new default. Nothing else changes.
  *   Version 7 moved the order-book project out of the study lanes into the Projects view (blocks P7 and P14 are gone; P11 is GATE OS only).
  *   Nothing is deleted. P7's done mark (blocksDone or a done P7-a) becomes Stage 1 done; a done P11-b becomes extension X1 done; study logs on
  *   the project's learncpp chapters (data.projects.learnItems) become project logs of Stage 1 (their lessons are added to the chapter's progress);
@@ -26,7 +27,8 @@
  *              examsAsked: iso | '',   date the user said no exams are due before X1
  *              examWeeks: [{start: Monday iso, buffer: bool, label}],  exam weeks (pace.examBusy)
  *              rosenEdition: '8' by default | '7' | 'unknown' (the app's data is for the 8th edition), scope: 'essential'|'core'|'all',
- *              startHours: number | '', sem5EndSems: iso | ''}
+ *              startHours: number | '', sem5EndSems: iso | '',
+ *              gateTarget: 2030 (default) | 2029   the main GATE attempt; the other year is a practice attempt}
  *   progress: {itemId: {pagesRead, exercisesDone, unitsDone, mastery 0-12 | '', notes, startDate,
  *              doneDate, total, pageStart, pageEnd}}   what the user entered for a chapter (books.js ids); logged sessions add to it.
  *              Nothing is pre-filled: a fresh state has no progress entries and every chapter reads zero.
@@ -54,7 +56,9 @@
   var S = A1.schedule;
   var KEY = 'artemis1.v2';
   var LEGACY_KEY = 'artemis1.v1';
-  var VERSION = 7;
+  var VERSION = 8;
+  var RECOVERY_KEY = 'artemis1.v2.recovery';   // raw copies of saved data that could not be read (at most RECOVERY_MAX); save() never writes it
+  var RECOVERY_MAX = 2;
   var OLD_DEFAULT_START = '2026-12-21';
   var UNIT_FIELDS = ['pages', 'exercises', 'problems', 'lectures', 'chapters'];
   var ARRAYS = ['logs', 'problems', 'customDeadlines', 'metrics', 'reviews'];
@@ -82,6 +86,7 @@
         scope: 'core',
         startHours: '',
         sem5EndSems: '',
+        gateTarget: 2030,
         projectHours: A1.data.projects.hoursPerWeek
       },
       blocksDone: {},
@@ -108,7 +113,7 @@
   // Coerce any parsed object into a safe state. Throws on wrong top-level shape.
   function normalize(raw) {
     if (!isObj(raw)) throw new Error('File is not a JSON object.');
-    if (raw.version !== VERSION && raw.version !== 6 && raw.version !== 5 && raw.version !== 4 && raw.version !== 3 && raw.version !== 2 && raw.version !== 1) throw new Error('Unsupported version: ' + raw.version + ' (expected ' + VERSION + ').');
+    if (raw.version !== VERSION && raw.version !== 7 && raw.version !== 6 && raw.version !== 5 && raw.version !== 4 && raw.version !== 3 && raw.version !== 2 && raw.version !== 1) throw new Error('Unsupported version: ' + raw.version + ' (expected ' + VERSION + ').');
     var st = defaults();
     var rs = isObj(raw.settings) ? raw.settings : {};
     // '' = automatic. Earlier versions stored the hard-coded default 2026-12-21; it was never a user choice, so it becomes automatic.
@@ -138,6 +143,8 @@
     if (['essential', 'core', 'all'].indexOf(rs.scope) >= 0) st.settings.scope = rs.scope;
     if (rs.startHours !== '' && rs.startHours !== null && isFinite(Number(rs.startHours)) && Number(rs.startHours) > 0) st.settings.startHours = Number(rs.startHours);
     if (S.isISO(rs.sem5EndSems)) st.settings.sem5EndSems = rs.sem5EndSems;
+    // Version 8: the main GATE attempt. Saves from before it, and any value that is not 2029 or 2030, get 2030.
+    st.settings.gateTarget = raw.version >= 8 && Number(rs.gateTarget) === 2029 ? 2029 : 2030;
     if (rs.projectHours !== '' && rs.projectHours !== null && isFinite(Number(rs.projectHours)) && Number(rs.projectHours) > 0 && Number(rs.projectHours) <= 40) st.settings.projectHours = Number(rs.projectHours);
     ARRAYS.forEach(function (k) {
       if (Array.isArray(raw[k])) st[k] = raw[k].filter(isObj);
@@ -556,6 +563,24 @@
     }
   }
 
+  function readRecovery() {
+    try {
+      var list = JSON.parse(root.localStorage.getItem(RECOVERY_KEY) || '[]');
+      return Array.isArray(list) ? list.filter(function (c) { return isObj(c) && typeof c.raw === 'string'; }) : [];
+    } catch (e) { return []; }
+  }
+  // Stores the raw text of saved data that could not be read, newest first, at most RECOVERY_MAX copies.
+  // The same text is not stored twice (a reload before the next save would otherwise push out the older copy).
+  function keepRecovery(raw, error) {
+    try {
+      var list = readRecovery();
+      if (list.length && list[0].raw === raw) return true;
+      list.unshift({ at: new Date().toISOString(), error: String(error || '').slice(0, 200), raw: raw });
+      root.localStorage.setItem(RECOVERY_KEY, JSON.stringify(list.slice(0, RECOVERY_MAX)));
+      return true;
+    } catch (e) { return false; }
+  }
+
   // No v2 data: read the old v1 key (kept until reset), migrate it and save under the v2 key.
   function migrateLegacy() {
     var text = null;
@@ -566,6 +591,7 @@
       store.save(st);
       return st;
     } catch (e) {
+      keepRecovery(text, e.message);
       store.lastError = 'Old saved data was unreadable and was not migrated (' + e.message + ').';
       return defaults();
     }
@@ -573,6 +599,7 @@
 
   var store = {
     KEY: KEY,
+    RECOVERY_KEY: RECOVERY_KEY,
     LEGACY_KEY: LEGACY_KEY,
     VERSION: VERSION,
     lastError: '',
@@ -590,9 +617,33 @@
       try {
         return normalize(JSON.parse(text));
       } catch (e) {
-        store.lastError = 'Saved data was unreadable and has been replaced with defaults (' + e.message + ').';
+        // Keep the unreadable text before the defaults can be saved over it.
+        var kept = keepRecovery(text, e.message);
+        store.lastError = 'Saved data was unreadable and has been replaced with defaults (' + e.message + ').' + (kept ? ' A copy was kept.' : ' The copy could not be kept.');
         return defaults();
       }
+    },
+
+    // Recovery copies: [{at, error, raw}], newest first. Empty when none.
+    recoveryCopies: function () { return readRecovery(); },
+    hasRecovery: function () { return readRecovery().length > 0; },
+    deleteRecovery: function () {
+      try { root.localStorage.removeItem(RECOVERY_KEY); return true; } catch (e) { return false; }
+    },
+    // Downloads the newest recovery copy as a text file.
+    downloadRecovery: function (today) {
+      var c = readRecovery()[0];
+      if (!c) return false;
+      var blob = new Blob([c.raw], { type: 'text/plain' });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = 'artemis1-recovery-' + (today || 'copy') + '.txt';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+      return true;
     },
 
     save: function (state) {

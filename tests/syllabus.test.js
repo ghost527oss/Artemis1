@@ -84,8 +84,10 @@ test('progress: finished, in progress and not started; topic rows use the finish
   assert.equal(rows['pw-CD'].status, 'Not started');
 });
 
-test('post-GATE blocks do not change the pre-GATE lane ends or GATE margins', () => {
-  const p = P.project(mk(), TODAY);
+const with2029 = () => { const st = mk(); st.settings = Object.assign({}, st.settings, { gateTarget: 2029 }); return st; };
+
+test('post-GATE blocks do not change the pre-GATE lane ends or GATE margins (GATE 2029 layout)', () => {
+  const p = P.project(with2029(), TODAY);
   const gate = p.deadlines.filter((d) => d.deadlineId === 'GATE29');
   assert.ok(gate.length >= 8);
   assert.ok(gate.every((d) => !/^M(17|2\d)$|^P15$/.test(d.blockId)));

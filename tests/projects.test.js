@@ -47,11 +47,20 @@ test('lanes contain no project blocks, syllabus rows or project milestones', () 
 });
 
 test('lane P sequence and fixed deadlines (docs/01)', () => {
-  const s = Object.fromEntries(S.computeSchedule(D.blocks, D.docsExampleStart, []).map((e) => [e.id, e]));
-  const want = { P6: ['2027-07-26', '2027-10-31'], P8: ['2027-11-01', '2027-11-28'], P9: ['2027-11-29', '2028-01-09'], P10: ['2028-01-10', '2028-02-06'],
-    P11: ['2028-02-07', '2028-03-12'], P12: ['2028-03-13', '2028-05-14'], P13: ['2028-12-21', '2029-01-17'], P15: ['2029-08-01', '2029-10-09'] };
-  for (const [id, [a, b]] of Object.entries(want)) assert.deepEqual([s[id].projectedStart, s[id].projectedEnd], [a, b], id);
+  const run = (target) => Object.fromEntries(P.project(mk({ settings: Object.assign(mk().settings, { gateTarget: target }) }), TODAY, {}).blocks.map((b) => [b.id, b]));
+  const s29 = run(2029), s30 = run(2030);
+  // Fixed anchors stay fixed in both layouts: the final revision and mocks, and interview prep.
+  assert.ok(s29.P13.likely.start >= '2028-12-21', 'GATE 2029 layout: P13 not before 21 Dec 2028');
+  assert.deepEqual([s30.P13.likely.start, s30.P13.likely.end], ['2029-12-21', '2030-01-17']);
+  assert.equal(s30.P15.likely.start, '2029-08-01');
+  assert.equal(s29.P15.likely.start, '2029-08-01');
+  // Order in lane P: content first, then the post blocks of the layout.
+  const laneOrder = (t) => D.blocksFor(t).filter((b) => b.lane === 'P').map((b) => b.id).join(' ');
+  assert.equal(laneOrder(2029), 'P1 P2 P3 P4 P5 P6 P8 P9 P10 P11 P12 P13 P15');
+  assert.equal(laneOrder(2030), 'P1 P2 P3 P4 P5 P6 P8 P9 P10 P11 P12 P15 P13');
+  for (const id of ['P6', 'P8', 'P9', 'P10', 'P11', 'P12']) assert.ok(s30[id].likely.end < s30.P13.likely.start, id);
   assert.equal(D.deadlines.find((d) => d.id === 'GATE29').date, '2029-02-03');
+  assert.equal(D.deadlines.find((d) => d.id === 'GATE30').date, '2030-02-02');
   assert.equal(D.deadlines.find((d) => d.id === 'HFT28').date, '2028-07-01');
 });
 
@@ -276,7 +285,7 @@ test('migration keeps data: P7 -> Stage 1, P11-b -> X1, project logs -> Stage 1,
     { id: 'L3', date: '2027-11-04', lane: 'P', topic: 'learncpp 13', hours: 1, itemId: 'learncpp-13' }
   ];
   const st = store.normalize(raw);
-  assert.equal(st.version, 7);
+  assert.equal(st.version, 8);
   assert.equal(st.projects.done.S1, '2027-12-01', 'earliest of the P7 marks');
   assert.equal(st.projects.ext.X1, '2028-04-20');
   assert.deepEqual(st.blocksDone, { P11: '2028-04-01', P1: '2027-01-20' }, 'P11 stays: GATE OS is still a block');
@@ -330,7 +339,7 @@ test('older files (v1 to v5) reach version 7 and keep their P7 done mark', () =>
     delete raw.archived;
     raw.blocksDone = { P7: '2027-12-01' };
     const st = store.normalize(raw);
-    assert.equal(st.version, 7, 'v' + v);
+    assert.equal(st.version, 8, 'v' + v);
     assert.equal(st.projects.done.S1, '2027-12-01', 'v' + v);
     assert.equal(st.blocksDone.P7, undefined);
   }

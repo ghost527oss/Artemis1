@@ -47,6 +47,8 @@ main:focus, main:focus-visible { outline: none; }
 .tabbar { display: none; }
 main { padding: 20px 16px 96px; max-width: 1120px; outline: none; }
 .msg { margin: 0; padding: 10px 16px; background: var(--info-bg); color: var(--info); border-bottom: 1px solid var(--rule); font-weight: 600; }
+.recovery { margin: 0; padding: 10px 16px; background: var(--bad-bg); color: var(--bad); border-bottom: 1px solid var(--bad); font-weight: 600; display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+.recovery a { color: inherit; text-decoration: underline; }
 .msg.err { background: var(--bad-bg); color: var(--bad); }
 @media (min-width: 900px) {
   .rail { top: 0; bottom: 0; left: 0; width: var(--rail); border-right: 1px solid var(--rule); overflow-y: auto; }

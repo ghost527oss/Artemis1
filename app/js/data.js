@@ -12,12 +12,16 @@
  *   lanes: [{id: 'M'|'P', title, hoursPerCollegeWeek}]
  *   blocks: [{id, lane, short, title, weeks, notBefore|null, sources, exitTest,
  *             dependsDeadline: [deadlineId], note?, post?, conditional?}]
+ *     `weeks` is NOT a schedule. Dates come from one place, the effort model (pace.js project()). `weeks` is used only as the
+ *     effort fallback of a block with no tracked items: weeks x content hours of a plan week (planHoursPerWeek minus drills and review) x lane share.
+ *     This list is the GATE 2029 layout (GATE29 is the deadline the GATE blocks feed). blocksFor(2030), the default, derives the GATE 2030 layout.
  *     short: display name (at most 30 characters) used in charts and prose; title is the full name.
  *     post: true marks blocks after GATE 2029; they never count toward lane ends or GATE checks.
  *     conditional: true marks a block that runs only if needed (GATE 2030 prep).
- *     In lane order. Default dates come from schedule.computeSchedule(blocks,
- *     settings.planStart, settings.busyPeriods): docs/01-roadmap-timeline.md
- *     lists these projected dates (no exam weeks, the default).
+ *     In lane order. Dates: pace.project(); docs/01-roadmap-timeline.md lists them from `node scripts/gen-doc-tables.js` (no exam weeks, 22 h).
+ *   gateVariants: {2030: {...}}                 how the block list changes when GATE 2030 is the main attempt (see blocksFor)
+ *   blocksFor(target) -> blocks                 the block list for the main attempt (2030 default | 2029)
+ *   outlineFor(target), gaFromFor(target), deadlineTitle(id, target), syllabusBlock(item, target)
  *   outline: [{period, laneM, laneP, notes}]   years 3-4, not scheduled
  *   syllabus: [{id, blockId, title, source, guidance, target}]   docs/02
  *   exerciseRules: [{source, rule}]
@@ -37,11 +41,11 @@
  *   resources: {core: [...], gate: [...], optional: [...]}   docs/03
  *   collegeDays: [{day, M, P}]                 docs/07 example week; planner uses it
  *   gaFrom: iso                                weekly GA set on Sundays until GATE29
- *   planHoursPerWeek: number                   college-week hours the block weeks assume
+ *   planHoursPerWeek: number                   total study hours in a plan week (lanes + drills + review); the reference figure until the user sets hours
  *   projects: {title, hoursPerWeek, learnItems, stages: [{id: 'S0'..'S5', name, short, when, start, end, hoursMin, hoursMax, dependsDeadline?: [deadlineId] (S2: HFT28),
  *             deliverable, items: [{key, text}], learn, interview, measure, mistakes}], extensions: [{id, name, note}],
  *             mistakes: [{tag, stages}], honestNote, sources}   docs/11; tracked in the Projects view, not in the study lanes
- *   settings: {planStart, capacity: {college, holiday, exam},
+ *   settings: {planStart, capacity: {college, holiday, exam}, gateTarget: 2030 | 2029 (main GATE attempt),
  *              busyPeriods: [{start, end, label, estimate}]}
  *     busyPeriods default to an empty list: the user adds real exam weeks.
  */
@@ -107,11 +111,19 @@
       { id: 'P15', lane: 'P', short: 'Full-time interview prep', title: 'Interview prep for full-time recruiting', weeks: 10, notBefore: '2029-08-01', sources: 'CF virtual contests; NeetCode 150 (missed patterns only); Brainstellar; Zetamac', exitTest: '8 timed OA-style sets; 6 mock interviews logged', dependsDeadline: [], post: true }
     ],
 
+    // Years 3-4, not scheduled. This is the GATE 2029 layout; outlineFor(2030), the default, is below.
     outline: [
       { period: 'Feb 2029', laneM: 'GATE 2029 (attempt 1)', laneP: '', notes: 'Blocks M17, M21 and P15 start after the exam. Projects Stage 4 (backtester) starts after it too' },
       { period: 'Feb-Apr 2029', laneM: 'M17 Statistics (18.650 with Wasserman)', laneP: '', notes: 'May-Jul 2029 is left free for a summer internship, slack and the GATE 2029 result' },
       { period: 'Aug-Oct 2029', laneM: 'M21 GATE 2030 prep, only if attempt 1 is weak (decide by Aug 2029)', laneP: 'P15 Interview prep for full-time recruiting', notes: 'Full-time recruiting runs Aug 2029-Jun 2030' },
       { period: 'Jan-Jun 2030', laneM: 'GATE 2030 (attempt 2) only if needed, Feb 2030', laneP: '', notes: 'M.Tech counselling ~Mar-Jun 2030' }
+    ],
+    outline2030: [
+      { period: 'Feb 2029', laneM: 'GATE 2029 (optional practice attempt)', laneP: '', notes: 'Sit it as a real try only if the Oct 2028 full mock says so (Settings, Main GATE attempt). Projects Stage 4 (backtester) starts after it' },
+      { period: 'Feb-Apr 2029', laneM: 'M17 Statistics (18.650 with Wasserman)', laneP: '', notes: 'May-Jul 2029 is left free for a summer internship and slack' },
+      { period: 'Aug-Oct 2029', laneM: '', laneP: 'P15 Interview prep for full-time recruiting', notes: 'Full-time recruiting runs Aug 2029-Jun 2030. On 1 Sep 2029 check that the essential GATE content is done' },
+      { period: 'Dec 2029-Jan 2030', laneM: 'M16 GATE revision, maths and weak topics from your GATE 2029 error log', laneP: 'P13 GATE full mocks and CS revision', notes: 'Fixed 21 Dec 2029 to 17 Jan 2030, just before the exam' },
+      { period: 'Feb-Jun 2030', laneM: 'GATE 2030 (main attempt), Feb 2030', laneP: '', notes: 'M.Tech counselling ~Mar-Jun 2030' }
     ],
 
     exerciseRules: [
@@ -235,10 +247,11 @@
       { id: 'GSOC28', title: 'GSoC 2028 contributor applications', date: '2028-03-15', kind: 'expected', verify: true, url: 'https://developers.google.com/open-source/gsoc/faq', links: [{ label: 'GSoC FAQ', url: 'https://developers.google.com/open-source/gsoc/faq' }], action: 'Start contributing to one org by Nov 2027', note: '2026: 16-31 Mar; 2027: 15-30 Mar' },
       { id: 'PROS28', title: 'IMC Prosperity 2028', date: '2028-04-14', kind: 'expected', verify: true, url: 'https://prosperity.imc.com/', links: [{ label: 'prosperity.imc.com', url: 'https://prosperity.imc.com/' }], action: 'Serious attempt', note: 'See PROS27' },
       { id: 'HFT28', title: 'Indian HFT intern postings for 2030 graduates', date: '2028-07-01', kind: 'expected', verify: true, url: 'https://job-boards.greenhouse.io/gravitonresearchcapital', links: [{ label: 'Graviton posting', url: 'https://builtin.com/job/intern-software-engineer-2027/10151980' }, { label: 'Graviton board', url: 'https://job-boards.greenhouse.io/gravitonresearchcapital' }, { label: 'Quadeye', url: 'https://www.quadeye.com/jobs' }, { label: 'Tower', url: 'https://tower-research.com/internships/' }], action: 'Check boards weekly from Jun 2028; apply within 72 h', note: 'Graviton 2028-grad intern posting open 13-22 Jul 2026; Quadeye ~Aug 2026' },
-      { id: 'GATE29REG', title: 'GATE 2029 registration', date: '2028-09-01', kind: 'expected', verify: true, url: 'https://www.pw.live/gate/exams/gate-2027-information-brochure', links: [{ label: 'PW GATE 2027 brochure', url: 'https://www.pw.live/gate/exams/gate-2027-information-brochure' }, { label: 'Careers360 (unverified)', url: 'https://engineering.careers360.com/articles/gate-2027' }], action: 'Register in the first week', note: 'GATE 2027: 2-27 Sep 2026 without late fee' },
+      { id: 'GATE29REG', title: 'GATE 2029 registration (practice attempt)', date: '2028-09-01', kind: 'expected', verify: true, url: 'https://gate2027.iitm.ac.in/', links: [{ label: 'GATE 2027 official site', url: 'https://gate2027.iitm.ac.in/' }, { label: 'PW GATE 2027 brochure', url: 'https://www.pw.live/gate/exams/gate-2027-information-brochure' }], action: 'Register in the first week if you will sit it', note: 'Expected, verify yearly: opens about 1 Sep, regular close about the first week of Oct. GATE 2027 (official): opened 2 Sep 2026, regular close 5 Oct, extended close with late fee 12 Oct, special window 15-16 Oct 2026' },
       { id: 'CODEFEST29', title: 'IICPC CodeFest 2029 registration', date: '2029-01-15', kind: 'expected', verify: true, url: 'https://talent.iicpc.com/', links: [{ label: 'IICPC talent', url: 'https://talent.iicpc.com/' }], action: 'Register', note: 'See CODEFEST27' },
-      { id: 'GATE29', title: 'GATE 2029 exam (attempt 1)', date: '2029-02-03', kind: 'expected', verify: true, url: 'https://www.pw.live/gate/exams/gate-2027-information-brochure', links: [{ label: 'PW GATE 2027 brochure', url: 'https://www.pw.live/gate/exams/gate-2027-information-brochure' }, { label: 'PW score validity', url: 'https://www.pw.live/gate/exams/gate-score-validity' }], action: 'Sit the exam; score valid 3 years', note: 'GATE 2027: 6, 7, 13, 14, 20, 21 Feb 2027; result 19 Mar 2027' },
-      { id: 'GATE30', title: 'GATE 2030 exam (attempt 2, only if needed)', date: '2030-02-02', kind: 'expected', verify: true, url: 'https://www.pw.live/gate/exams/gate-score-validity', links: [{ label: 'PW score validity', url: 'https://www.pw.live/gate/exams/gate-score-validity' }], action: 'Decide by Aug 2029', note: 'See GATE29' },
+      { id: 'GATE29', title: 'GATE 2029 exam (practice attempt)', date: '2029-02-03', kind: 'expected', verify: true, url: 'https://gate2027.iitm.ac.in/', links: [{ label: 'GATE 2027 official site', url: 'https://gate2027.iitm.ac.in/' }, { label: 'PW score validity', url: 'https://www.pw.live/gate/exams/gate-score-validity' }], action: 'Optional practice or insurance attempt; sit it as a real try only if the Oct 2028 full mock is strong. Score valid 3 years', note: 'Expected, verify yearly. GATE 2027 (official): admit card 4 Jan 2027; exam 6, 7, 13, 14, 20, 21 Feb 2027; result about 19 Mar 2027; the GATE 2027 syllabi were revised, so check each year' },
+      { id: 'GATE30REG', title: 'GATE 2030 registration', date: '2029-09-01', kind: 'expected', verify: true, url: 'https://gate2027.iitm.ac.in/', links: [{ label: 'GATE 2027 official site', url: 'https://gate2027.iitm.ac.in/' }], action: 'Register in the first week', note: 'Expected, verify yearly: opens about 1 Sep, regular close about the first week of Oct. Same pattern as GATE 2027' },
+      { id: 'GATE30', title: 'GATE 2030 exam (main attempt)', date: '2030-02-02', kind: 'expected', verify: true, url: 'https://gate2027.iitm.ac.in/', links: [{ label: 'GATE 2027 official site', url: 'https://gate2027.iitm.ac.in/' }, { label: 'PW score validity', url: 'https://www.pw.live/gate/exams/gate-score-validity' }], action: 'Sit the exam; score valid 3 years, so it is in time for 2030 M.Tech admission', note: 'Expected (about the first weekends of Feb), verify yearly. See GATE29' },
       { id: 'MTECH30', title: 'M.Tech admissions and counselling', date: '2030-03-15', kind: 'expected', verify: true, url: null, links: [], action: 'Track IISc/IIT admission portals from Jan 2030', note: 'No source checked' },
       { id: 'STEP', title: 'Google STEP', date: '2027-10-01', kind: 'expected', verify: true, url: 'https://www.extern.com/post/google-step-program-guide', links: [{ label: 'Extern', url: 'https://www.extern.com/post/google-step-program-guide' }], action: 'Watch only', note: 'No summer 2027 posting as of 2 Nov 2026' }
     ],
@@ -259,8 +272,9 @@
       { period: 'End Y2 (Aug 2028)', metric: 'Order-book project (Stages 0-2)', min: 'Order book, replay and benchmark shipped', ambitious: '', exceptional: '', projects: ['S0', 'S1', 'S2'] },
       { period: 'End Y2 (Aug 2028)', metric: 'Zetamac', min: '40', ambitious: '50', exceptional: '60' },
       { period: 'End Y3 (Aug 2029)', metric: 'Codeforces rating', min: '1700', ambitious: '1900', exceptional: '2100' },
-      { period: 'End Y3 (Aug 2029)', metric: 'GATE 2029', min: 'Valid score', ambitious: 'Rank for an IIT M.Tech', exceptional: 'Rank for IISc / top IIT CS' },
+      { period: 'End Y3 (Aug 2029)', metric: 'GATE 2029', min: 'Valid score (practice attempt, or main if you chose 2029)', ambitious: 'Rank for an IIT M.Tech', exceptional: 'Rank for IISc / top IIT CS' },
       { period: 'End Y3 (Aug 2029)', metric: 'Summer 2029 internship', min: 'Any', ambitious: 'HFT or strong SWE', exceptional: 'Quant firm' },
+      { period: 'Y4 (2030)', metric: 'GATE 2030', min: 'Valid score (main attempt)', ambitious: 'Rank for an IIT M.Tech', exceptional: 'Rank for IISc / top IIT CS' },
       { period: 'Y4 (2030)', metric: 'Outcome', min: 'Full-time job or M.Tech admission', ambitious: 'Strong SWE or HFT dev offer', exceptional: 'Quant firm offer' }
     ],
 
@@ -282,7 +296,9 @@
       { trigger: 'Probability weak', rule: 'No quant interview prep until Stat 110 topics score >=9/12' },
       { trigger: 'CF rating flat for 2 quarters', rule: 'Change the practice method first (problem band, upsolving, timing), not the hours' },
       { trigger: 'College exams', rule: 'Drills only (Anki + mental maths) from 1 week before mid-sems and 2 weeks before end-sems until the last paper. Replace the estimated window in the app with the real dates' },
-      { trigger: 'Checkpoint, 1 Sep 2028', rule: 'Compare the projected end of M15 and P12 with the checkpoint date: the first day of your sem 5 end-semester exams (the app takes it from your exam weeks starting on or after 1 Nov 2028, or the setting you enter; 27 Nov 2028 is assumed until then). If either ends on or after that date, or any GATE 2029 conflict shows: make GATE 2030 the main attempt and sit GATE 2029 as practice' },
+      { trigger: 'Checkpoint 1, about Oct 2028 (estimate)', rule: 'Sit a full-length GATE mock. If the score is in your target band, sit GATE 2029 as a real attempt (Settings, Main GATE attempt: 2029). If not, keep GATE 2029 as practice and aim at GATE 2030' },
+      { trigger: 'Checkpoint 2, about 1 Sep 2029 (estimate)', rule: 'If the essential GATE content is not done, trim stretch items or accept the margin the app shows before GATE 2030. GATE 2030 is the main attempt: a score from Feb 2030 is in time for 2030 M.Tech admission' },
+      { trigger: 'If you chose GATE 2029 as the main attempt', rule: 'Compare the projected end of M15 and P12 with the first day of your sem 5 end-semester exams (the app takes it from your exam weeks starting on or after 1 Nov 2028, or the setting you enter; 27 Nov 2028 is assumed until then). If either ends on or after that date, or any GATE 2029 conflict shows: switch the main attempt back to GATE 2030' },
       { trigger: 'Block fails its exit test', rule: 'Mastery rule: max +3 weeks, then advance and carry the topic as weak' },
       { trigger: 'Strong GATE rank vs average SWE offer', rule: 'M.Tech at IISc / top IIT is likely better' },
       { trigger: 'Elite quant offer', rule: 'Take it' }
@@ -377,10 +393,10 @@
       { day: 'Sat', M: '2 h', P: '2.5 h (contest + upsolve)' },
       { day: 'Sun', M: '2 h', P: '2 h + 1 h review' }
     ],
-    // Weekly GATE General Aptitude set on Sundays from this date until GATE29.
+    // Weekly GATE General Aptitude set on Sundays from this date until the main attempt's exam (gaFromFor gives the date for 2030).
     gaFrom: '2028-09-03',
 
-    // Block weeks assume this many hours in a college week (pace 1).
+    // Total study hours in a plan week (docs/07): lanes + drills + Sunday review. The block weeks above assume the lane part of it.
     planHoursPerWeek: 22,
 
     // Dates in docs/01 and docs/10 are computed from this example start (Mon 21 Dec 2026). The app does
@@ -504,11 +520,70 @@
 
     settings: {
       planStart: '',                                  // '' = automatic (first logged session, else this week's Monday)
+      gateTarget: 2030,                                // main GATE attempt: 2030 (default) or 2029 (then 2030 is the second try)
       capacity: { college: '', holiday: 38, exam: 3 }, // college '' = not set yet: the user enters hours per week",
       // No default exam windows. Add real exam weeks in the app; projected dates move with them.
       busyPeriods: []
     }
   };
+
+
+  // ---- GATE main attempt ----
+  // How the block list changes when GATE 2030 is the main attempt (the default). The base list above is the GATE 2029 layout.
+  //   deadline: block dependsDeadline ids that change.   drop: blocks that go away (M21 is folded into the final revision).
+  //   override: fields replaced.   after: block moves to sit after another block of its lane (the final revision is last).
+  //   syllabusMove: syllabus rows that move to another block (no content is dropped).
+  data.gateVariants = {
+    2030: {
+      deadline: { GATE29: 'GATE30' },
+      drop: ['M21'],
+      override: {
+        M16: { notBefore: '2029-12-21', title: 'GATE revision for the main attempt: maths, DM, TOC, compilers (3 wk), then GA and weak topics from your GATE 2029 error log (1 wk)', note: 'Fixed window before the exam. Slack before it: statistics, interview prep, the first GATE revision pass (mixed PYQ sets), retests, end-sem exams' },
+        P13: { notBefore: '2029-12-21', note: 'Fixed window before the exam. Slack before it: statistics, interview prep, the first GATE revision pass (mixed PYQ sets), retests, end-sem exams' },
+        M17: { notBefore: '2029-08-13', post: false, note: 'Starts after the free summer 2029 (internship), before the final GATE revision' },
+        P15: { post: false }
+      },
+      after: { M16: 'M17', P13: 'P15' },
+      syllabusMove: { 'M21-a': 'M16' }
+    }
+  };
+  function target(t) { return Number(t) === 2029 ? 2029 : 2030; }
+  data.blocksFor = function (t) {
+    if (target(t) === 2029) return data.blocks;
+    var v = data.gateVariants[2030], out = [];
+    data.blocks.forEach(function (b) {
+      if (v.drop.indexOf(b.id) >= 0) return;
+      var c = Object.assign({}, b, v.override[b.id] || {});
+      c.dependsDeadline = (b.dependsDeadline || []).map(function (d) { return v.deadline[d] || d; });
+      out.push(c);
+    });
+    Object.keys(v.after).forEach(function (id) {
+      var i = out.findIndex(function (b) { return b.id === id; }), blk = out.splice(i, 1)[0];
+      var j = out.findIndex(function (b) { return b.id === v.after[id]; });
+      out.splice(j + 1, 0, blk);
+    });
+    return out;
+  };
+  data.outlineFor = function (t) { return target(t) === 2029 ? data.outline : data.outline2030; };
+  data.gaFromFor = function (t) { return target(t) === 2029 ? data.gaFrom : '2029-09-02'; };
+  // Block that holds a syllabus row for the chosen main attempt.
+  data.syllabusBlock = function (item, t) {
+    return target(t) === 2030 && data.gateVariants[2030].syllabusMove[item.id] || item.blockId;
+  };
+  // The deadline id the GATE blocks feed, and the practice one.
+  data.mainGate = function (t) { return target(t) === 2029 ? 'GATE29' : 'GATE30'; };
+  data.practiceGate = function (t) { return target(t) === 2029 ? 'GATE30' : 'GATE29'; };
+  var TITLES = {
+    2030: {},
+    2029: { GATE29: 'GATE 2029 exam (main attempt)', GATE29REG: 'GATE 2029 registration', GATE30: 'GATE 2030 exam (second attempt, only if needed)', GATE30REG: 'GATE 2030 registration (second attempt)' }
+  };
+  // Informational checkpoints while GATE 2030 is the main attempt. Both dates are estimates (shown as such). contentBlocks: the blocks
+  // whose projected end is compared with the date.
+  data.gateCheckpoints = [
+    { id: 'mock29', date: '2028-10-15', title: 'Full-length GATE mock: decide whether to sit GATE 2029 as a real attempt', action: 'If the score is in your target band, switch Main GATE attempt to 2029 in Settings. If not, keep GATE 2029 as practice.' },
+    { id: 'content30', date: '2029-09-01', title: 'Check the essential GATE content is done before the final year', action: 'If it is not, trim stretch items or accept the margin shown before GATE 2030.', contentBlocks: ['M15', 'P12'] }
+  ];
+  data.deadlineTitle = function (id, t, fallback) { return TITLES[target(t)][id] || fallback; };
 
   root.A1 = root.A1 || {};
   root.A1.data = data;
