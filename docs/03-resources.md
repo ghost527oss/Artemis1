@@ -37,7 +37,7 @@ One source per subject: PW lectures (Physics Wallah GATE CS), plus GATE Overflow
 | Networks | PW lectures | GATE Overflow PYQs | P12 |
 | TOC | PW lectures | GATE Overflow PYQs | M13 |
 | Compilers | PW lectures | GATE Overflow PYQs | M15 |
-| General Aptitude | PW lectures, GATE Overflow GA past-paper sections (free) | GATE Overflow | Sundays from Sep 2028, M16 |
+| General Aptitude | PW lectures, GATE Overflow GA past-paper sections (free) | GATE Overflow | Sundays from Sep 2029, M16 |
 | Engineering Mathematics | Rosen, Applied Discrete Structures, Ross, Strang, 18.01SC (above) | GATE Overflow PYQs | M10, M11 |
 | Lectures | NPTEL (optional, per subject) | | any |
 
