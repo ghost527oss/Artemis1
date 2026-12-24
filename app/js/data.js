@@ -80,14 +80,14 @@
       { id: 'M2', lane: 'M', short: 'Calculus I', title: 'Calculus I: differentiation and its applications', weeks: 5, notBefore: null, sources: '18.01SC Units 1-2', exitTest: 'Unit 1 and Unit 2 exams timed, >=70%', dependsDeadline: [] },
       { id: 'M3', lane: 'M', short: 'Calculus II', title: 'Calculus II: definite integral, techniques of integration', weeks: 5, notBefore: null, sources: '18.01SC Units 3-4', exitTest: 'Unit 3 and Unit 4 exams timed, >=70%', dependsDeadline: [] },
       { id: 'M4', lane: 'M', short: 'Sets, induction, counting', title: 'Sets, functions, sums, induction, counting', weeks: 6, notBefore: null, sources: 'Rosen 2.1-2.4, 5.1-5.3, 6.1-6.5', exitTest: 'Ch 2, 5, 6 Supplementary sets timed, >=70% each', dependsDeadline: [] },
-      { id: 'M5', lane: 'M', short: 'Probability I', title: 'Probability I', weeks: 6, notBefore: null, sources: 'B&H ch 1-4, Stat 110', exitTest: 'Stat 110 past exam questions on ch 1-4, timed, >=70%', dependsDeadline: ['QF27'] },
-      { id: 'M6', lane: 'M', short: 'Calculus III + Probability II', title: 'Calculus III (series, Taylor; 2 wk) then Probability II (4 wk)', weeks: 6, notBefore: null, sources: '18.01SC Unit 5; B&H ch 5-7', exitTest: '18.01SC final exam (3 h) >=70%; B&H ch 5-7 exam questions >=65%', dependsDeadline: [] },
-      { id: 'M7', lane: 'M', short: 'Linear algebra I', title: 'Linear algebra I', weeks: 6, notBefore: null, sources: 'Strang ch 1-4, 18.06SC Unit I + start of Unit II', exitTest: '18.06SC Unit I exam timed, >=70%', dependsDeadline: [] },
-      { id: 'M8', lane: 'M', short: 'Linear algebra II', title: 'Linear algebra II', weeks: 6, notBefore: null, sources: 'Strang ch 5-7, 18.06SC Units II-III', exitTest: 'Unit II and Unit III exams timed, >=70%', dependsDeadline: [] },
-      { id: 'M9', lane: 'M', short: 'Probability III', title: 'Probability III', weeks: 5, notBefore: null, sources: 'B&H ch 8-10, Stat 110', exitTest: 'Stat 110 final-exam questions timed, >=65%', dependsDeadline: ['PROS28'] },
+      { id: 'M5', lane: 'M', short: 'Probability I', title: 'Probability I', weeks: 6, notBefore: null, sources: 'Ross ch 1-4 (Stat 110 lectures optional)', exitTest: 'Ross ch 1-4 self-test problems and exercises, timed, >=70%', dependsDeadline: ['QF27'] },
+      { id: 'M6', lane: 'M', short: 'Calculus III + Probability II', title: 'Calculus III (series, Taylor; 2 wk) then Probability II (4 wk)', weeks: 6, notBefore: null, sources: '18.01SC Unit 5; Ross ch 5-6 (Stat 110 lectures optional)', exitTest: '18.01SC final exam (3 h) >=70%; Ross ch 5-6 self-test problems and exercises, timed, >=65%', dependsDeadline: [] },
+      { id: 'M7', lane: 'M', short: 'Linear algebra I', title: 'Linear algebra I', weeks: 6, notBefore: null, sources: 'Strang (Linear Algebra and Its Applications, 4th ed.) ch 1-4; 18.06SC Unit I + start of Unit II as the lectures', exitTest: '18.06SC Unit I exam timed, >=70%', dependsDeadline: [] },
+      { id: 'M8', lane: 'M', short: 'Linear algebra II', title: 'Linear algebra II', weeks: 6, notBefore: null, sources: 'Strang (Linear Algebra and Its Applications, 4th ed.) ch 5-7; 18.06SC Units II-III as the lectures', exitTest: 'Unit II and Unit III exams timed, >=70%', dependsDeadline: [] },
+      { id: 'M9', lane: 'M', short: 'Probability III', title: 'Probability III', weeks: 5, notBefore: null, sources: 'Ross ch 7-9 (Stat 110 lectures optional)', exitTest: 'Ross ch 7-9 self-test problems and exercises, timed, >=65%', dependsDeadline: ['PROS28'] },
       { id: 'M10', lane: 'M', short: 'GATE discrete maths', title: 'GATE discrete maths completion', weeks: 6, notBefore: null, sources: 'Rosen 8, 9, 10, 11.1; Applied Discrete Structures ch 11, 15; GATE Overflow PYQs', exitTest: 'GATE DM PYQ set timed, >=70%', dependsDeadline: [GATE] },
       { id: 'M11', lane: 'M', short: 'Multivariable + GATE maths', title: 'Multivariable, selective (2 wk), then GATE engineering maths PYQs (2 wk)', weeks: 4, notBefore: null, sources: '18.02SC Unit 2, Unit 3 Part A; GATE Overflow', exitTest: 'GATE engineering-maths PYQ set timed, >=70%', dependsDeadline: [GATE] },
-      { id: 'M12', lane: 'M', short: 'Quant probability I', title: 'Quant probability I (entry: M9 done, Stat 110 topics >=9/12)', weeks: 6, notBefore: null, sources: 'Brainstellar, Mosteller', exitTest: '20 unseen Brainstellar medium in 3 h, >=60%', dependsDeadline: [] },
+      { id: 'M12', lane: 'M', short: 'Quant probability I', title: 'Quant probability I (entry: M9 done, Ross ch 1-9 mastery >=9/12)', weeks: 6, notBefore: null, sources: 'Brainstellar, Mosteller', exitTest: '20 unseen Brainstellar medium in 3 h, >=60%', dependsDeadline: [] },
       { id: 'M13', lane: 'M', short: 'TOC for GATE', title: 'TOC for GATE', weeks: 5, notBefore: null, sources: 'PW lectures (Theory of Computation) + GATE Overflow PYQs', exitTest: 'GATE TOC PYQ set timed, >=70%', dependsDeadline: [GATE] },
       { id: 'M14', lane: 'M', short: 'Quant interview set', title: 'Quant interview set: Zhou (3 wk), then Brainstellar hard and timed mental maths (2 wk)', weeks: 5, notBefore: null, sources: 'Zhou; Brainstellar; Zetamac', exitTest: '15 unseen Zhou problems >=60%; Zetamac >=40', dependsDeadline: [] },
       { id: 'M15', lane: 'M', short: 'Compilers for GATE', title: 'Compilers for GATE', weeks: 4, notBefore: null, sources: 'PW lectures (Compiler Design) + GATE Overflow PYQs', exitTest: 'GATE compilers PYQ set timed, >=70%', dependsDeadline: [GATE] },
@@ -129,7 +129,7 @@
     exerciseRules: [
       { source: 'Rosen', rule: 'Pick by type. Per section: first odd exercise of each family. Fast: skip the rest of that family. Slow or wrong: next odd one. Starred exercises in focus families, 20-min cap. About 1/3 of a section, 10-15 problems. Review Questions closed-book. Supplementary Exercises as a timed chapter test.' },
       { source: 'MIT OCW Scholar (18.01SC, 18.06SC, 18.02SC)', rule: 'Every problem set in the unit, then the unit exam timed and closed-book before looking at solutions.' },
-      { source: 'Stat 110 / B&H', rule: 'Strategic practice + homework for the chapter, then past exam questions timed.' },
+      { source: 'Ross (probability)', rule: 'Self-test problems and exercises for the chapter, then a timed set. Stat 110 strategic practice and exams, and Blitzstein and Hwang, are optional extra question sources.' },
       { source: 'CPH + CSES', rule: 'Read the chapter, then the matching CSES problems in list order. Stuck rule applies.' },
       { source: 'GATE subjects', rule: 'PW lectures for concepts, then GATE Overflow PYQs topic-wise, then a timed subject set (the exit test).' },
       { source: '18.650 + Wasserman', rule: 'Each week: the 18.650 sessions, the paired Wasserman chapter and its exercises, then the 18.650 problem set. The 18.650 hours include the Wasserman work, so the pace engine counts them once.' }
@@ -149,18 +149,18 @@
       { id: 'M4-b', blockId: 'M4', title: '5.1 Mathematical induction, 5.2 Strong induction and well-ordering, 5.3 Recursive definitions and structural induction', source: 'Rosen', guidance: 'Family rule; focus: induction proofs', target: '10-15 problems per section' },
       { id: 'M4-c', blockId: 'M4', title: '6.1 Basics of counting, 6.2 Pigeonhole principle, 6.3 Permutations and combinations, 6.4 Binomial coefficients and identities, 6.5 Generalized permutations and combinations', source: 'Rosen', guidance: 'Family rule; focus: counting with and without repetition, pigeonhole. 12 sections in 6 weeks: about 2 per week', target: '10-15 problems per section' },
 
-      { id: 'M5-a', blockId: 'M5', title: 'B&H 1 Probability and counting, 2 Conditional probability, 3 Random variables and their distributions, 4 Expectation (indicators, linearity)', source: 'B&H + Stat 110 lectures', guidance: 'Strategic practice + HW per chapter, then past exam questions timed', target: 'Exam questions >=70%' },
+      { id: 'M5-a', blockId: 'M5', title: 'Ross 1 Combinatorial Analysis, 2 Axioms of Probability, 3 Conditional Probability and Independence, 4 Random Variables (Ross, A First Course in Probability, 10th ed.)', source: 'Ross; Stat 110 lectures optional', guidance: 'Self-test problems and exercises per chapter, then timed; Stat 110 strategic practice is an optional extra', target: 'Timed self-test >=70%' },
 
       { id: 'M6-a', blockId: 'M6', title: '18.01SC Unit 5 Exploring the Infinite: A L\'Hospital\'s rule and improper integrals; B Taylor series; final exam (3 h)', source: '18.01SC', guidance: 'First 2 weeks. All problem sets, then the 3 h final', target: 'Final >=70%' },
-      { id: 'M6-b', blockId: 'M6', title: 'B&H 5 Continuous random variables, 6 Moments, 7 Joint distributions', source: 'B&H + Stat 110', guidance: 'Last 4 weeks. Ch 7 uses double integrals: learn just enough from 18.02SC Unit 3 Part A, or do the discrete parts first and revisit after M11', target: 'Exam questions >=65%' },
+      { id: 'M6-b', blockId: 'M6', title: 'Ross 5 Continuous Random Variables, 6 Jointly Distributed Random Variables', source: 'Ross; Stat 110 optional', guidance: 'Last 4 weeks. Ch 6 uses double integrals: learn just enough from 18.02SC Unit 3 Part A, or do the discrete parts first and revisit after M11', target: 'Timed self-test >=65%' },
 
-      { id: 'M7-a', blockId: 'M7', title: 'Strang 1 Introduction to vectors, 2 Solving linear equations, 3 Vector spaces and subspaces, 4 Orthogonality', source: 'Strang (5th ed; verify in your edition)', guidance: 'Optional: 3Blue1Brown Essence of Linear Algebra in week 1', target: 'Chapter exercises per OCW rule' },
+      { id: 'M7-a', blockId: 'M7', title: 'Strang 1 Matrices and Gaussian Elimination, 2 Vector Spaces, 3 Orthogonality, 4 Determinants', source: 'Strang, Linear Algebra and Its Applications, 4th ed.', guidance: 'Optional: 3Blue1Brown Essence of Linear Algebra in week 1', target: 'Chapter exercises per OCW rule' },
       { id: 'M7-b', blockId: 'M7', title: '18.06SC Unit I Ax = b and the Four Subspaces; start of Unit II (projections, least squares)', source: '18.06SC', guidance: 'All problem sets, then Unit I exam timed', target: 'Unit I exam >=70%' },
 
-      { id: 'M8-a', blockId: 'M8', title: 'Strang 5 Determinants, 6 Eigenvalues and eigenvectors, 7 The singular value decomposition', source: 'Strang (verify in your edition)', guidance: 'Read alongside 18.06SC', target: 'Chapter exercises per OCW rule' },
+      { id: 'M8-a', blockId: 'M8', title: 'Strang 5 Eigenvalues and Eigenvectors, 6 Positive Definite Matrices, 7 Computations with Matrices', source: 'Strang, Linear Algebra and Its Applications, 4th ed.', guidance: 'Read alongside 18.06SC', target: 'Chapter exercises per OCW rule' },
       { id: 'M8-b', blockId: 'M8', title: '18.06SC rest of Unit II (determinants, eigenvalues); Unit III Positive Definite Matrices and Applications (symmetric and positive definite matrices, SVD)', source: '18.06SC', guidance: 'All problem sets, then unit exams timed', target: 'Unit II and III exams >=70%' },
 
-      { id: 'M9-a', blockId: 'M9', title: 'B&H 8 Transformations, 9 Conditional expectation, 10 Inequalities and limit theorems', source: 'B&H + Stat 110', guidance: 'Strategic practice + HW, then final-exam questions timed', target: 'Exam questions >=65%' },
+      { id: 'M9-a', blockId: 'M9', title: 'Ross 7 Properties of Expectation, 8 Limit Theorems, 9 Additional Topics in Probability', source: 'Ross; Stat 110 optional', guidance: 'Self-test problems and exercises, then a timed set', target: 'Timed self-test >=65%' },
 
       { id: 'M10-a', blockId: 'M10', title: 'Rosen 8.1 Applications of recurrence relations, 8.2 Solving linear recurrence relations, 8.4 Generating functions, 8.5 Inclusion-exclusion (Rosen 8th edition numbering)', source: 'Rosen', guidance: 'Book for concepts, then GATE PYQs', target: 'GATE PYQ topics' },
       { id: 'M10-b', blockId: 'M10', title: 'Rosen 9.1 Relations and their properties, 9.5 Equivalence relations, 9.6 Partial orderings (incl. lattices)', source: 'Rosen', guidance: 'Book for concepts, then GATE PYQs', target: 'GATE PYQ topics' },
@@ -170,7 +170,7 @@
       { id: 'M11-a', blockId: 'M11', title: '18.02SC Unit 2 Partial Derivatives; Unit 3 Part A double integrals (weeks 1-2)', source: '18.02SC', guidance: 'Partial derivatives, gradient, Lagrange multipliers, double integrals only. Skip line/surface integrals', target: 'Problem sets done' },
       { id: 'M11-b', blockId: 'M11', title: 'GATE engineering maths PYQs (weeks 3-4)', source: 'GATE Overflow', guidance: 'Topic-wise, then timed set', target: 'PYQ set >=70%' },
 
-      { id: 'M12-a', blockId: 'M12', title: 'Brainstellar Easy then Medium and Probability albums', source: 'Brainstellar', guidance: 'Entry: M9 done and Stat 110 topics >=9/12', target: '20 unseen medium in 3 h >=60%' },
+      { id: 'M12-a', blockId: 'M12', title: 'Brainstellar Easy then Medium and Probability albums', source: 'Brainstellar', guidance: 'Entry: M9 done and Ross ch 1-9 mastery >=9/12', target: '20 unseen medium in 3 h >=60%' },
       { id: 'M12-b', blockId: 'M12', title: 'Mosteller, Fifty Challenging Problems in Probability', source: 'Mosteller', guidance: 'Unaided; if no copy, more Brainstellar', target: '30 problems unaided' },
 
       { id: 'M13-a', blockId: 'M13', title: 'TOC: regular languages, context-free languages, Turing machines and undecidability', source: 'PW lectures (Theory of Computation)', guidance: 'Lectures, then GATE PYQs', target: 'TOC PYQ set >=70%' },
@@ -229,7 +229,7 @@
       { item: 'CSES cumulative by block end (min path)', min: 'P1 10, P2 34, P3 44, P4 52, P5 68', ambitious: '' },
       { item: 'Rosen per section', min: '10-15 problems (family rule)', ambitious: '' },
       { item: 'OCW units', min: 'All problem sets + timed unit exam', ambitious: '' },
-      { item: 'Stat 110 per chapter', min: 'Strategic practice + HW + exam questions', ambitious: '' }
+      { item: 'Ross per chapter', min: 'Self-test problems + exercises, timed', ambitious: '' }
     ],
 
     deadlines: [
@@ -261,7 +261,7 @@
       { period: 'End Y1 (Aug 2027)', metric: 'CSES solved', min: '60', ambitious: '100', exceptional: '150' },
       { period: 'End Y1 (Aug 2027)', metric: 'Rosen ch 1, 2, 5, 6 mastery', min: 'each >=9/12', ambitious: 'each >=10/12', exceptional: 'each 12/12' },
       { period: 'End Y1 (Aug 2027)', metric: '18.01SC final exam', min: '>=70%', ambitious: '>=80%', exceptional: '>=90%' },
-      { period: 'End Y1 (Aug 2027)', metric: 'B&H ch 1-4 exam questions', min: '>=70%', ambitious: '>=80%', exceptional: '>=90%' },
+      { period: 'End Y1 (Aug 2027)', metric: 'Ross ch 1-4 self-test problems', min: '>=70%', ambitious: '>=80%', exceptional: '>=90%' },
       { period: 'End Y1 (Aug 2027)', metric: 'Zetamac score (community benchmarks, not official)', min: '25', ambitious: '35', exceptional: '45' },
       { period: 'End Y1 (Aug 2027)', metric: 'Competitions', min: 'Prosperity 2027 and CodeFest 2027 entered', ambitious: '', exceptional: '' },
       { period: 'End Y2 (Aug 2028)', metric: 'Codeforces rating', min: '1500', ambitious: '1800', exceptional: '2000' },
@@ -293,7 +293,7 @@
     decisionRules: [
       { trigger: 'An application opens and you are eligible', rule: 'Apply within 72 h (Graviton\'s 2026 intern posting was open 9 days)' },
       { trigger: 'Interview invite', rule: '1-2 week sprint; about 70% of study time on it' },
-      { trigger: 'Probability weak', rule: 'No quant interview prep until Stat 110 topics score >=9/12' },
+      { trigger: 'Probability weak', rule: 'No quant interview prep until Ross ch 1-9 score >=9/12' },
       { trigger: 'CF rating flat for 2 quarters', rule: 'Change the practice method first (problem band, upsolving, timing), not the hours' },
       { trigger: 'College exams', rule: 'Drills only (Anki + mental maths) from 1 week before mid-sems and 2 weeks before end-sems until the last paper. Replace the estimated window in the app with the real dates' },
       { trigger: 'Checkpoint 1, about Oct 2028 (estimate)', rule: 'Sit a full-length GATE mock. If the score is in your target band, sit GATE 2029 as a real attempt (Settings, Main GATE attempt: 2029). If not, keep GATE 2029 as practice and aim at GATE 2030' },
@@ -346,8 +346,8 @@
         { subject: 'Discrete maths', name: 'Rosen, Discrete Mathematics and Its Applications, 8th edition', cost: 'Owned', links: [], blocks: 'M1, M4, M10' },
         { subject: 'Discrete maths: groups and monoids', name: 'Doerr and Levasseur, Applied Discrete Structures, ch 11 and 15 (Rosen 8th has no groups or monoids)', cost: 'Free', links: [{ label: 'discretemath.org', url: 'https://discretemath.org/' }], blocks: 'M10' },
         { subject: 'Calculus, single variable', name: 'MIT 18.01SC Single Variable Calculus', cost: 'Free', links: [{ label: 'OCW 18.01SC', url: 'https://ocw.mit.edu/courses/18-01sc-single-variable-calculus-fall-2010/' }], blocks: 'M2, M3, M6' },
-        { subject: 'Linear algebra', name: 'Strang, Introduction to Linear Algebra + MIT 18.06SC', cost: 'Book: library or used; course free', links: [{ label: 'OCW 18.06SC', url: 'https://ocw.mit.edu/courses/18-06sc-linear-algebra-fall-2011/' }], blocks: 'M7, M8' },
-        { subject: 'Probability', name: 'Blitzstein and Hwang, Introduction to Probability + Harvard Stat 110', cost: 'Free', links: [{ label: 'probabilitybook.net', url: 'http://probabilitybook.net/' }, { label: 'stat110.net (unverified)', url: 'https://www.stat110.net/' }, { label: 'Stat 110 lectures', url: 'https://www.youtube.com/playlist?list=PL2SOU6wwxB0uwwH80KTQ6ht66KWxbzTIo' }], blocks: 'M5, M6, M9' },
+        { subject: 'Linear algebra', name: 'Strang, Linear Algebra and Its Applications (4th ed.), with MIT 18.06SC as the lectures', cost: 'Book: library or used; course free', links: [{ label: 'OCW 18.06SC', url: 'https://ocw.mit.edu/courses/18-06sc-linear-algebra-fall-2011/' }], blocks: 'M7, M8' },
+        { subject: 'Probability', name: 'Ross, A First Course in Probability (10th ed.). Optional: Harvard Stat 110 lectures (free, with strategic practice and exams as extra questions) and Blitzstein and Hwang, Introduction to Probability, as an alternative', cost: 'Ross: library or buy used; Stat 110 and Blitzstein and Hwang free', links: [{ label: 'Stat 110 lectures', url: 'https://www.youtube.com/playlist?list=PL2SOU6wwxB0uwwH80KTQ6ht66KWxbzTIo' }, { label: 'stat110.net (unverified)', url: 'https://www.stat110.net/' }, { label: 'probabilitybook.net (alternative)', url: 'http://probabilitybook.net/' }], blocks: 'M5, M6, M9' },
         { subject: 'Multivariable (selective)', name: 'MIT 18.02SC Multivariable Calculus', cost: 'Free', links: [{ label: 'OCW 18.02SC', url: 'https://ocw.mit.edu/courses/18-02sc-multivariable-calculus-fall-2010/' }], blocks: 'M11' },
         { subject: 'Statistics', name: 'MIT 18.650 Statistics for Applications (lectures and problem sets) + Wasserman, All of Statistics (book)', cost: 'Course and problem sets free; book not free legally: buy or borrow from a library', links: [{ label: 'OCW 18.650', url: 'https://ocw.mit.edu/courses/18-650-statistics-for-applications-fall-2016/' }, { label: 'All of Statistics (Springer)', url: 'https://link.springer.com/book/10.1007/978-0-387-21736-9' }], blocks: 'M17' },
         { subject: 'C++', name: 'learncpp.com (selected chapters) + cppreference', cost: 'Free', links: [{ label: 'learncpp.com', url: 'https://www.learncpp.com/' }, { label: 'cppreference (unverified)', url: 'https://en.cppreference.com/' }], blocks: 'P1, Projects' },

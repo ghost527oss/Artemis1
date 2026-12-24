@@ -11,12 +11,13 @@
  *            verified, source, topicsSource, topicsVerified, note?, caution, rowWord, chaptersNote?}]
  *   items: [{id, book, key, title, unit: 'pages'|'chapters'|'lectures'|'problems'|'exercises', total|null, pageStart|null, pageEnd|null,
  *            tag: 'essential'|'stretch'|'optional', tagReason, verified, source, note?, goals, skip, track,
- *            topics: [{id, key, title, page|null, tag, skip, reason}], topicsVerified, atomic, topicsSource}]
+ *            topics: [{id, key, title, page|null, tag, skip, reason, judgment?}], topicsVerified, atomic, topicsSource}]
  *     atomic:true marks a row that is one unit with no sections by nature (a lecture, a problem set, open-ended practice).
  *     One item per real chapter (or unit, section, lecture, problem set) of a resource, in book order. total is null only
  *     when it could not be verified; pageStart/pageEnd are null unless printed page numbers were read from a source.
  *     topics are the sections of the chapter. topicsVerified:false means the section list was not read from a source:
  *     topics is empty and the app asks the user to add topics from their own copy.
+ *     judgment (learncpp lessons only): why the lesson is marked Stretch for the order book. It is the author's judgment from the lesson title.
  *   removed: {books, blocks, pwSubject}   version 6 removals, used by store.js to archive saved data
  *   mappings, editions, legacyIds (old item id -> [new item ids], used by store.js to migrate saved data),
  *   legacyTopics (old topic id -> {to: new topic id | null, title}) and legacyItems (old item id -> new item id) for Rosen 7th Global ch 12
@@ -230,9 +231,28 @@
     '23': ['optional', 'Class design topic for later projects.'], '24': ['optional', 'Class design topic for later projects.'], '25': ['optional', 'Class design topic for later projects.'],
     '26': ['optional', 'Class design topic for later projects.'], '27': ['optional', 'Contests do not use exceptions.'], '28': ['optional', 'Fast contest I/O is covered in CPH ch 1.']
   };
+  // Lessons of the project chapters (Projects, Stage 1) that the order book does not need, judged from the lesson titles alone. This is MY JUDGMENT,
+  // not learncpp's: each lesson is marked Stretch (read it if time allows) and its hours are left out of the Stage 1 reading budget.
+  // The order book uses: classes, references and pointers, std::vector and std::array, templates basics, STL algorithms and iterators, move semantics
+  // (16.5), smart pointers and exceptions only at a basic level. Everything not listed here stays needed.
+  var LC_STRETCH = {
+    '9': { '9.2': 'Code coverage tools are a testing metric, not a C++ feature the order book uses.', '9.5': 'Handling invalid keyboard input; the order book reads files, not std::cin.' },
+    '10': { '10.9': 'Type deduction for return types is a convenience; write the types out.' },
+    '11': { '11.4': 'Deleting functions is rarely used in a small order book.', '11.9': 'Non-type template parameters go beyond the templates basics the order book needs.' },
+    '13': { '13.3': 'Enumerator integral conversions: use scoped enums (13.6) instead.', '13.4': 'Converting an enum to and from a string is not needed for the book.', '13.5': 'Overloading the I/O operators is optional; print with member functions.',
+      '13.14': 'Class template argument deduction and deduction guides go beyond templates basics.', '13.15': 'Alias templates are not needed for the order book.', '13.y': 'Using a language reference is a study tip, not a language feature.' },
+    '14': { '14.17': 'Constexpr aggregates and classes are not needed (constexpr is optional for the project).' },
+    '15': { '15.8': 'Friend functions are not needed: keep data private and use member functions.', '15.9': 'Friend classes are not needed for the order book.', '15.10': 'Ref qualifiers are advanced and rare.' },
+    '16': { '16.9': 'Indexing arrays with enumerators is a style point, not needed.', '16.12': 'std::vector<bool> is a known oddity; the order book uses other containers.' },
+    '17': { '17.5': 'Arrays of references (reference_wrapper) are rarely needed.', '17.10': 'C-style strings: the order book uses std::string.', '17.11': 'C-style string constants: the order book uses std::string.',
+      '17.12': 'Multidimensional C-style arrays are not used by the order book.', '17.13': 'Multidimensional std::array is not used by the order book.' },
+    '18': { '18.1': 'Selection sort is a teaching example; the order book uses std::sort and the standard algorithms (18.3).' }
+  };
   Object.keys(TOC.learncpp).forEach(function (k) {
-    var c = LC[k], lessons = TOC.learncpp[k].s.length;
-    chapter('learncpp', k, { title: 'Ch ' + k.toUpperCase() + ' ' + TOC.learncpp[k].t, unit: 'lectures', total: lessons, tag: c[0], why: c[1], skip: c[0] === 'optional', source: URL.learncpp, note: 'Lessons read from the chapter list on the checked date (numbering as of that date; the site is updated).' });
+    var c = LC[k], lessons = TOC.learncpp[k].s.length, js = LC_STRETCH[k] || {}, tags = {};
+    Object.keys(js).forEach(function (key) { tags[key] = 'stretch'; });
+    var it = chapter('learncpp', k, { title: 'Ch ' + k.toUpperCase() + ' ' + TOC.learncpp[k].t, unit: 'lectures', total: lessons, tag: c[0], why: c[1], skip: c[0] === 'optional', topicTags: tags, source: URL.learncpp, note: 'Lessons read from the chapter list on the checked date (numbering as of that date; the site is updated).' });
+    it.topics.forEach(function (t) { if (js[t.key]) t.judgment = js[t.key]; });
   });
 
   /* ---- Stat 110: one row per lecture (optional companion to Ross) ---- */

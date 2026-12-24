@@ -5,7 +5,10 @@
  * State is one JSON object under KEY. load() never throws: missing or corrupt
  * data falls back to defaults (and reports it via lastError).
  *
- * State shape (version 8; version 1 to 7 files and the artemis1.v1 key migrate on load, keeping blocksDone, ticks, progress and logs)
+ * State shape (version 9; version 1 to 8 files and the artemis1.v1 key migrate on load, keeping blocksDone, ticks, progress and logs)
+ *   Version 9 added the soft mastery gate: progress[itemId].weak ('concepts'|'mechanism'|'standard'|'unfamiliar'|'timed'|'retention', optional, the weakest
+ *   of the six checks) and progress[itemId].carry (iso, optional, the day "Carry forward" was tapped; it ends with a change of score). Older saves load unchanged:
+ *   both fields are absent, which means "not recorded" and "not carried". Nothing is rewritten or dropped.
  *   Version 8 added settings.gateTarget (2030 or 2029): the main GATE attempt. Older saves get 2030, the new default. Nothing else changes.
  *   Version 7 moved the order-book project out of the study lanes into the Projects view (blocks P7 and P14 are gone; P11 is GATE OS only).
  *   Nothing is deleted. P7's done mark (blocksDone or a done P7-a) becomes Stage 1 done; a done P11-b becomes extension X1 done; study logs on
@@ -30,7 +33,7 @@
  *              startHours: number | '', sem5EndSems: iso | '',
  *              gateTarget: 2030 (default) | 2029   the main GATE attempt; the other year is a practice attempt}
  *   progress: {itemId: {pagesRead, exercisesDone, unitsDone, mastery 0-12 | '', notes, startDate,
- *              doneDate, total, pageStart, pageEnd}}   what the user entered for a chapter (books.js ids); logged sessions add to it.
+ *              doneDate, total, pageStart, pageEnd, weak?, carry?}}   what the user entered for a chapter (books.js ids); logged sessions add to it.
  *              Nothing is pre-filled: a fresh state has no progress entries and every chapter reads zero.
  *   topics: {topicId: {done: iso | '', skip: bool, reason}}   ticked topics and topics the user marked not needed (or needed again)
  *   customTopics: {itemId: [{id, title}]}                      topics the user added to a chapter
@@ -56,10 +59,11 @@
   var S = A1.schedule;
   var KEY = 'artemis1.v2';
   var LEGACY_KEY = 'artemis1.v1';
-  var VERSION = 8;
+  var VERSION = 9;
   var RECOVERY_KEY = 'artemis1.v2.recovery';   // raw copies of saved data that could not be read (at most RECOVERY_MAX); save() never writes it
   var RECOVERY_MAX = 2;
   var OLD_DEFAULT_START = '2026-12-21';
+  var WEAK_CHECKS = ['concepts', 'mechanism', 'standard', 'unfamiliar', 'timed', 'retention'];   // the six mastery checks (pace.CHECKS)
   var UNIT_FIELDS = ['pages', 'exercises', 'problems', 'lectures', 'chapters'];
   var ARRAYS = ['logs', 'problems', 'customDeadlines', 'metrics', 'reviews'];
   var OBJECTS = ['blocksDone', 'blocksAuto', 'blocksOpen', 'syllabus', 'deadlines', 'milestones', 'progress', 'ticks', 'topics', 'customTopics'];
@@ -113,7 +117,7 @@
   // Coerce any parsed object into a safe state. Throws on wrong top-level shape.
   function normalize(raw) {
     if (!isObj(raw)) throw new Error('File is not a JSON object.');
-    if (raw.version !== VERSION && raw.version !== 7 && raw.version !== 6 && raw.version !== 5 && raw.version !== 4 && raw.version !== 3 && raw.version !== 2 && raw.version !== 1) throw new Error('Unsupported version: ' + raw.version + ' (expected ' + VERSION + ').');
+    if (raw.version !== VERSION && raw.version !== 8 && raw.version !== 7 && raw.version !== 6 && raw.version !== 5 && raw.version !== 4 && raw.version !== 3 && raw.version !== 2 && raw.version !== 1) throw new Error('Unsupported version: ' + raw.version + ' (expected ' + VERSION + ').');
     var st = defaults();
     var rs = isObj(raw.settings) ? raw.settings : {};
     // '' = automatic. Earlier versions stored the hard-coded default 2026-12-21; it was never a user choice, so it becomes automatic.
@@ -174,6 +178,9 @@
       o.notes = typeof p.notes === 'string' ? p.notes.slice(0, 1000) : '';
       o.startDate = S.isISO(p.startDate) ? p.startDate : '';
       o.doneDate = S.isISO(p.doneDate) ? p.doneDate : '';
+      // Version 9 (soft mastery gate): weak = the weakest of the six checks, carry = the day the user tapped "Carry forward". Both are optional.
+      if (typeof p.weak === 'string' && WEAK_CHECKS.indexOf(p.weak) >= 0) o.weak = p.weak;
+      if (S.isISO(p.carry) && o.mastery !== '') o.carry = p.carry;
       st.progress[k] = o;
     });
     filterValues(st.topics, isObj);
@@ -419,7 +426,7 @@
   function dropEmptyProgress(st) {
     Object.keys(st.progress).forEach(function (k) {
       var p = st.progress[k];
-      if (!p.pagesRead && !p.exercisesDone && !p.unitsDone && p.mastery === '' && !p.notes && !p.startDate && !p.doneDate &&
+      if (!p.pagesRead && !p.exercisesDone && !p.unitsDone && p.mastery === '' && !p.notes && !p.startDate && !p.doneDate && !p.weak && !p.carry &&
           p.total === undefined && p.pageStart === undefined && p.pageEnd === undefined) delete st.progress[k];
     });
   }

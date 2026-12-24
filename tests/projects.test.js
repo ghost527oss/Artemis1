@@ -134,10 +134,16 @@ test('docs/11 stage table matches the Projects data', () => {
 test('HFT28 depends on Stage 2, and shows as a risk only when Stage 2 is projected late', () => {
   assert.deepEqual(PR.stages.filter((s) => (s.dependsDeadline || []).includes('HFT28')).map((s) => s.id), ['S2']);
   const st = mk();
-  assert.deepEqual(PJ.risks(st, TODAY), []);
+  // With the Stage 1 reading hours in the budget, Stage 2 likely ends before its planned end but not in the slow (pessimistic) case:
+  // the existing rule gives a low-severity risk then, and no more.
+  const r0 = PJ.risks(st, TODAY);
+  assert.equal(r0.length, 1);
+  assert.equal(r0[0].severity, 'low');
   const h = PJ.hft(st, TODAY);
   assert.equal(h.plannedEnd, '2028-06-30');
   assert.equal(h.late, false);
+  assert.equal(h.latePessimistic, true);
+  assert.ok(h.marginDays > 0 && h.marginDays < 74, 'less margin than before the reading was counted (74 days)');
   // Mid-Stage 2 with nothing logged and no time left: late.
   const late = PJ.risks(st, '2028-06-10');
   assert.equal(late.length, 1);
@@ -197,8 +203,11 @@ test('projection: remaining hours at the project pace, chained from each stage s
   assert.equal(s0.projected.likely.start, '2027-09-06');
   assert.equal(s0.projected.likely.end, '2027-09-19');
   assert.equal(s1.projected.likely.start, '2027-09-20');
-  // Stage 1 middle of 60-80 h = 70 h = 14 weeks.
-  assert.equal(s1.projected.likely.end, S.addDays('2027-09-20', 14 * 7 - 1));
+  // Stage 1: the middle of 60-80 h = 70 h of building plus the learncpp reading (chapters 9-18, lessons in the budget) at 5 h a week.
+  const rd = P.projectReading(st, '2027-09-06');
+  assert.equal(s1.reading.hours, rd.hours);
+  assert.equal(s1.budgetMin, 60 + rd.hours);
+  assert.equal(s1.projected.likely.end, S.addDays('2027-09-20', Math.round((70 + rd.remaining) / 5 * 7) - 1));
   assert.ok(s1.projected.optimistic.end <= s1.projected.likely.end && s1.projected.likely.end <= s1.projected.pessimistic.end);
   // Logged hours reduce the remainder; done stages drop out and show their done date.
   st.projects = PJ.addLog(st, { date: '2027-09-07', stage: 'S0', hours: 10 }).projects;
@@ -285,7 +294,7 @@ test('migration keeps data: P7 -> Stage 1, P11-b -> X1, project logs -> Stage 1,
     { id: 'L3', date: '2027-11-04', lane: 'P', topic: 'learncpp 13', hours: 1, itemId: 'learncpp-13' }
   ];
   const st = store.normalize(raw);
-  assert.equal(st.version, 8);
+  assert.equal(st.version, 9);
   assert.equal(st.projects.done.S1, '2027-12-01', 'earliest of the P7 marks');
   assert.equal(st.projects.ext.X1, '2028-04-20');
   assert.deepEqual(st.blocksDone, { P11: '2028-04-01', P1: '2027-01-20' }, 'P11 stays: GATE OS is still a block');
@@ -339,7 +348,7 @@ test('older files (v1 to v5) reach version 7 and keep their P7 done mark', () =>
     delete raw.archived;
     raw.blocksDone = { P7: '2027-12-01' };
     const st = store.normalize(raw);
-    assert.equal(st.version, 8, 'v' + v);
+    assert.equal(st.version, 9, 'v' + v);
     assert.equal(st.projects.done.S1, '2027-12-01', 'v' + v);
     assert.equal(st.blocksDone.P7, undefined);
   }
