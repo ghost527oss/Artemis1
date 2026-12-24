@@ -9,7 +9,7 @@ The `docs/` folder is the plan. The `app/` folder is an offline planner that rea
 | File | Contents |
 |---|---|
 | [00 Assessment and strategy](docs/00-assessment-and-strategy.md) | Starting point, odds, routes A-E ranked by realism |
-| [01 Roadmap and timeline](docs/01-roadmap-timeline.md) | Exam weeks note, blocks M1-M17, M21 and P1-P15 with dates, slip tolerance, feeder deadlines, outline after Feb 2029 |
+| [01 Roadmap and timeline](docs/01-roadmap-timeline.md) | Exam weeks note, blocks M1-M17, M21 and P1-P15 with dates from the one effort model, the hours split, the main GATE attempt, checkpoints, slip tolerance, feeder deadlines |
 | [02 Syllabus](docs/02-syllabus.md) | Item-by-item syllabus per block with sources and targets |
 | [03 Resources](docs/03-resources.md) | Core, GATE (PW lectures) and optional resources, spending |
 | [04 Competitions, applications, deadlines](docs/04-competitions-deadlines.md) | Contests, programs, internships, GATE, with links |
@@ -18,7 +18,7 @@ The `docs/` folder is the plan. The `app/` folder is an offline planner that rea
 | [07 Weekly structure](docs/07-weekly-structure.md) | College, holiday, exam and deload week templates |
 | [08 Design direction](docs/08-design-direction.md) | Visual choices for the app and why |
 | [09 Book verification](docs/09-book-verification.md) | Which book chapters, page counts and course units were checked against sources, and which were not |
-| [10 GATE 2029 fit](docs/10-gate-2029-fit.md) | Does the full plan fit before GATE 2029; what is cut and why |
+| [10 GATE fit](docs/10-gate-fit.md) | Does the plan fit before GATE 2030 (main) and GATE 2029 (practice) at 22 h and 26 h; what changed; what is cut and why |
 | [11 Projects](docs/11-projects.md) | The order-book lab: six stages, hours, data sources, honest limits |
 
 ## Books and courses
@@ -39,15 +39,17 @@ Open [app/index.html](app/index.html). No install, no internet, no account, no n
 
 ### What it does
 
+- **One model.** Every date, margin and conflict (Dashboard, Timeline chart and tables, Planner, Risks, Reports, Targets, Milestones, Syllabus months, Projects HFT28 link) comes from one effort model in `app/js/pace.js`. There is no second fixed-week calendar. `scripts/gen-doc-tables.js` prints the docs tables from it and `tests/data.test.js` checks the docs against it.
 - **Pace-based projection.** Every block end date is computed from your logged hours and units (pages, exercises, lectures, problems), not from a fixed calendar. A chapter that takes 3 hours for 9 pages simply stretches its own dates. The estimate gets a range (optimistic to pessimistic) that narrows as you log more weeks.
-- **Risks.** The Risks view lists deadlines you are on course to miss, the GATE 2030 checkpoint, falling pace, low sleep or high fatigue, and stalled items. Each risk shows evidence and a fix: hours per week that would close it, or which stretch items to drop. Risks clear when your logs improve.
-- **Your hours, your start.** Enter the hours you can study per week (dashboard prompt on first run, or Settings). Every projection, weekly target and the GATE 2029 check comes from that number, blended with your logged hours after about 2 completed weeks. The plan starts on your first logged session (or today until you log one); you can set a date in Settings.
+- **Main GATE attempt.** GATE 2030 is the default main attempt and GATE 2029 is a practice attempt (Settings, "Main GATE attempt"). The Dashboard says how far before or after GATE 2030 the plan ends, with a small line for GATE 2029 (practice). Two estimated checkpoints (a full mock about Oct 2028, a content check about 1 Sep 2029) replace the old rule.
+- **Risks.** The Risks view lists deadlines you are on course to miss, the GATE 2029 checkpoint when 2029 is the main attempt, falling pace, low sleep or high fatigue, and stalled items. Each risk shows evidence and a fix: hours per week that would close it, or which stretch items to drop. Risks clear when your logs improve.
+- **Your hours, your start.** Enter the hours you can study per week (dashboard prompt on first run, or Settings). Weekly hours are your total study time: lanes + drills + Sunday review (22 h = about 18 h for lanes + 3 h drills + 1 h review; Settings shows the split). Every projection, weekly target and the GATE check comes from that number, blended with your logged hours after about 2 completed weeks. The plan starts on your first logged session (or today until you log one); you can set a date in Settings.
 - **Targets.** Weekly targets (hours, units per item, exit tests) and monthly milestones. The weekly hours are the ones you set; an optional ramp-up starts lower and rises 10% after two good weeks. Weeks before the plan start are not graded, the current week is "in progress" in its first days, and only finished weeks can be "behind". Unit targets tick themselves from the study log; tests you tick by hand.
 - **Exam weeks.** Settings has one-click "Add this week as exam week" (Monday to Sunday, optional 7 buffer days). Exam weeks have zero target hours and push projected dates out. Until you add them, the app says dates are optimistic and shows the typical added days.
 - **Book, chapter, topic syllabus.** Everything starts at zero. One row per book (chapters done, a progress bar, how many are essential); open it for one row per real chapter (number, name, priority, goals, scheduled month, status, progress bar); open a chapter for its topics with a tick each, a small "Skip" button (an optional reason; the row then reads "Skipped" with an "Undo" button), your own topics, and the pages and notes editor. A chapter's progress is its topics ticked or its pages read, whichever is higher. A GATE CS 2027 section lists the official subjects and topics and where each is studied, with no second tracking. Old saved data (grouped rows) moves onto the real chapters when you open the app.
-- **Not needed.** Optional chapters the plan skips sit under "Not needed" with a one-line reason; skipped topics stay in their chapter marked "Skipped". The plan runs past GATE 2029 to mid 2030: statistics, ML, market microstructure, a second project and interview prep.
+- **Not needed.** Optional chapters the plan skips sit under "Not needed" with a one-line reason; skipped topics stay in their chapter marked "Skipped". The plan runs to mid 2030: statistics, ML, market microstructure, a second project, interview prep and the final GATE 2030 revision.
 - **Book verification.** A note appears inside a book only where it matters (for example pages not checked for your edition). Rosen 8th, Ross 10th and Strang 4th are verified, with printed pages. Rosen 8th has no groups or monoids, so that GATE topic uses the free Applied Discrete Structures (ch 11, 15). See [docs/09](docs/09-book-verification.md).
-- **Reports.** Weekly and monthly reports, and a fit table for GATE 2029 at essential, core and all scope.
+- **Reports.** Weekly and monthly reports, and fit tables for both GATE years at essential, core and all scope.
 - **Projects.** Its own view for the order-book lab (six stages from Sep 2027): overall progress, hours used against budget, a stage timeline with a today marker and the HFT28 internship flag, a tickable checklist and a Done button per stage, notes on what to learn, interview questions, how to measure and mistakes to avoid, and a project-hours log. It is not mixed into the study lanes, syllabus, targets or study log. Project hours are extra: "Hours per week for projects" in Settings (default 5) is separate from your study hours and is used only inside a stage window, so it never changes the GATE 2029 check. Stage 2 (replay and benchmark) is what the HFT28 postings depend on; if it is projected late, Risks says so.
 
 Every main page puts visuals on top (rings, bars, level bars) and a short "About this goal" block at the bottom.
@@ -84,9 +86,9 @@ The app follows your system light or dark setting.
 - Year goals: set minimum, ambitious or exceptional in the status box on Milestones. The order-book project goal reads its status from the Projects stages.
 - Projects: tick each checklist item in its stage card, log project hours in the Projects hours log (not the study log), and press Done when the stage is finished. Tick an optional extension in the same view.
 
-### Reading the GATE 2029 line
+### Reading the GATE line
 
-The plan content is sized for about 22 h per week for two years. The card uses the hours per week you entered (a reference 22 h until you do), then your logged hours once about 2 weeks are logged. At 8.8 h per week the plain proportion (22 / 8.8 x 2 years) is about 5 years of study instead of 2. The dashboard shows the exact end date computed from your remaining content, which will differ from this rule of thumb. It is a gauge, not a prediction of failure: the card also shows the h/week that would meet the deadline, and Reports lists what to cut. See [docs/10](docs/10-gate-2029-fit.md).
+The plan content is sized for about 22 h of total study time per week (about 18 h of it for the lanes). The card uses the hours per week you entered (a reference 22 h until you do), then your logged hours once about 2 weeks are logged. At 8.8 h per week the plain proportion (22 / 8.8 x 2 years) is about 5 years of study instead of 2. The dashboard shows the exact end date computed from your remaining content, which will differ from this rule of thumb. It is a gauge, not a prediction of failure: the card also shows the h/week that would meet the deadline, and Reports lists what to cut. See [docs/10](docs/10-gate-fit.md).
 
 If you set an optional ramp-up start below your weekly hours, targets rise 10% only after two passing weeks in a row (H-hours, retention, and sleep or fatigue when you log them), up to your weekly hours. Sleep and fatigue left blank are ignored, not counted as failures.
 
@@ -119,9 +121,10 @@ If you set an optional ramp-up start below your weekly hours, targets rise 10% o
 
 - Data is stored in this browser's localStorage only. Clearing browser data, or opening the app in another browser or device, starts empty.
 - Export a JSON backup from Settings every week. Import it to restore or to move between laptop and phone.
-- If saved data is corrupted, the app starts from defaults and shows a message.
+- If saved data cannot be read, the app starts from defaults, keeps the unreadable text as a recovery copy under a separate key (`artemis1.v2.recovery`, at most the 2 newest), and shows a notice at the top: Settings > Download recovery copy. Normal saves never overwrite the recovery copy; Settings can delete it.
 - Data saved by the first version (key `artemis1.v1`) is migrated on load and the old key is kept. Estimated exam windows from that version are dropped because they were guesses.
 - Version 7 (project work leaves the study lanes) never deletes saved data. A done P7 block or done P7-a row becomes Stage 1 done; a dated done P11-b row becomes extension X1 done; study logs on the project's learncpp chapters 9 to 18 become Stage 1 project logs (hours kept, lessons added to the chapter progress, original log archived); the "Project 1" milestone status keeps its value. Everything else tied to P7, P11-b and P14 (exit-test ticks, other statuses, P14 marks) goes to the archive that Export JSON includes. Block ids are not renumbered, so P7 and P14 no longer exist.
+- Version 8 adds settings.gateTarget (the main GATE attempt). Older saves get 2030, the new default; every other field, log, tick, progress entry, project and archive entry is kept. Choose 2029 in Settings to get the earlier layout back.
 - Version 6 (PW lectures replace the GATE subject books; ISLP, d2l.ai and Harris are gone) never deletes saved data. A tick or finished mark of a removed GATE chapter moves to the official GATE topic under PW lectures when every removed chapter that topic used is done. A study log keeps its hours and moves to the PW row of its subject when that is clear, or loses only its item link. Your own topics move the same way. Everything else (progress records, other ticks and skips, marks of blocks M18 to M20) goes to an archive that Export JSON includes, and Settings shows "N entries from removed books and blocks archived".
 
 ## Verify yearly
@@ -132,9 +135,10 @@ Dates and resources marked `verify` or `[VERIFY]` come from past cycles or estim
 
 - Rosen 8th, Ross, Strang and CPH pages are read from contents pages. Rosen pages are for the US print (ISBN 978-1-259-67651-2); a reprint may differ. Wasserman's chapter titles and page ranges come from Springer's chapter records (the Springer book page itself blocked the checker), and its section titles were not read. PW lecture lists and counts are unverified: the GATE subject rows hold the official GATE 2027 topics, and you enter your own number of lectures. See [docs/09](docs/09-book-verification.md) for each source.
 - Reading and solving rates for items you have not logged yet are assumptions, shown with an `ESTIMATE` chip.
-- The checkpoint date for GATE 2030 is assumed (27 Nov 2028) until you add your exam weeks.
+- The GATE 2029 and GATE 2030 exam and registration dates are estimates by the GATE 2027 pattern (official: registration 2 Sep to 5 Oct 2026, extended to 12 Oct, exam 6 to 21 Feb 2027). The two GATE checkpoint dates are estimates too. If GATE 2029 is the main attempt, its old checkpoint date is assumed (27 Nov 2028) until you add your exam weeks.
+- Hours you log are compared with your weekly total, which includes drills and review, so log your whole study time.
 - Tested in headless Chromium on a laptop only. Not tested on a real Android browser or on GitHub Pages.
 
 ## Tests
 
-`node --test tests/` checks the schedule logic, the pace, risk and target engine, storage migration and import validation, deadline margins of the default plan, book data, and that app data matches the docs tables. `for f in app/js/*.js; do node --check $f; done` checks syntax.
+`node scripts/gen-doc-tables.js --write` regenerates every docs table that shows dates, margins or hours from the engine (`--check` fails when a doc is stale). `node --test tests/` checks the schedule logic, the pace, risk and target engine, storage migration and import validation, deadline margins of the default plan, book data, and that app data matches the docs tables. `for f in app/js/*.js; do node --check $f; done` checks syntax.

@@ -23,7 +23,7 @@ const valid = () => JSON.parse(JSON.stringify(store.defaults()));
 
 test('defaults start with no exam windows and do not share objects', () => {
   const d = store.defaults();
-  assert.equal(d.version, 7);
+  assert.equal(d.version, 8);
   assert.deepEqual(d.settings.busyPeriods, []);
   d.settings.busyPeriods.push({ start: '2000-01-01', end: '2000-01-02', label: 'x' });
   assert.equal(data.settings.busyPeriods.length, 0);
@@ -138,7 +138,7 @@ test('v1 data migrates: logs, problems, metrics kept; estimated windows dropped;
     metrics: [{ id: 'm', kind: 'cf', date: '2027-01-03', value: 1000 }]
   };
   const st = store.normalize(v1);
-  assert.equal(st.version, 7);
+  assert.equal(st.version, 8);
   assert.deepEqual(st.settings.busyPeriods.map((p) => p.label), ['real']);
   assert.equal(st.logs.length, 1);
   assert.equal(st.problems.length, 1);
@@ -154,7 +154,7 @@ test('load migrates the artemis1.v1 key into artemis1.v2 and keeps the old key',
   mem.clear();
   mem.set('artemis1.v1', JSON.stringify({ version: 1, logs: [{ id: 'a', date: '2027-01-02', hours: 2 }] }));
   const st = store.load();
-  assert.equal(st.version, 7);
+  assert.equal(st.version, 8);
   assert.equal(st.logs.length, 1);
   assert.ok(mem.has('artemis1.v2'));
   assert.ok(mem.has('artemis1.v1'));
@@ -215,7 +215,7 @@ test('v2 data loads with blocksDone, ticks and progress intact; new block maps d
     logs: [{ id: 'a', date: '2027-01-02', hours: 2, itemId: 'rosen-logic', pages: 5 }]
   };
   const st = store.normalize(raw);
-  assert.equal(st.version, 7);
+  assert.equal(st.version, 8);
   assert.deepEqual(st.blocksDone, { M1: '2027-01-30', P1: '2027-02-01' });
   assert.deepEqual(st.ticks, { '2027-01-04|test:M1': true });
   assert.equal(st.progress['rosen-1'].pagesRead, 120, 'one chapter done (unitsDone 1) is its 120 printed pages, the larger of that and the 40 entered pages');
@@ -238,4 +238,103 @@ test('blocksAuto and blocksOpen are cleaned and survive an export round trip', (
   const back = store.importText(JSON.stringify(st));
   assert.equal(back.ok, true);
   assert.deepEqual(back.state, st);
+});
+
+/* ---------------- version 8: main GATE attempt, and recovery copies ---------------- */
+
+test('version 8 migration: old saves get gateTarget 2030 and keep every other field; 2029 is kept when chosen', () => {
+  const old = valid();
+  old.version = 7;
+  delete old.settings.gateTarget;
+  old.settings.capacity.college = 17;
+  old.settings.projectHours = 6;
+  old.logs = [{ id: 'a', date: '2027-01-05', lane: 'M', topic: 't', hours: 2, hHours: 1, itemId: 'rosen-1', pages: 9 }];
+  old.progress = { 'rosen-1': { pagesRead: 30, exercisesDone: 3, unitsDone: 0, mastery: 9, notes: 'n', startDate: '', doneDate: '' } };
+  old.ticks = { 'k': true };
+  old.blocksDone = { M1: '2027-02-01' };
+  old.projects = { done: { S0: '2027-10-01' }, ticks: { 'S1:add': true }, ext: {}, logs: [{ id: 'p1', date: '2027-09-10', stage: 'S1', hours: 3, note: '' }] };
+  old.archived = { entries: [{ kind: 'x', id: 'y' }], moved: [] };
+  const st = store.normalize(old);
+  assert.equal(st.version, 8);
+  assert.equal(st.settings.gateTarget, 2030);
+  assert.equal(st.settings.capacity.college, 17);
+  assert.equal(st.settings.projectHours, 6);
+  assert.equal(st.logs.length, 1);
+  assert.equal(st.progress['rosen-1'].pagesRead, 30);
+  assert.equal(st.ticks.k, true);
+  assert.equal(st.blocksDone.M1, '2027-02-01');
+  assert.equal(st.projects.done.S0, '2027-10-01');
+  assert.equal(st.projects.logs.length, 1);
+  assert.equal(st.archived.entries.length, 1);
+  // Older versions too.
+  for (const v of [1, 2, 3, 4, 5, 6]) {
+    const o = valid(); o.version = v; delete o.settings.gateTarget; delete o.archived;
+    assert.equal(store.normalize(o).settings.gateTarget, 2030, 'v' + v);
+  }
+  // A version 8 save keeps 2029; anything else falls back to 2030.
+  const v8 = valid(); v8.settings.gateTarget = 2029;
+  assert.equal(store.normalize(v8).settings.gateTarget, 2029);
+  assert.equal(store.normalize(JSON.parse(JSON.stringify(v8))).settings.gateTarget, 2029, 'stable on a second pass');
+  for (const bad of [2031, '2029x', null, 'abc', 0]) { const b = valid(); b.settings.gateTarget = bad; assert.equal(store.normalize(b).settings.gateTarget, 2030, String(bad)); }
+  assert.equal(store.defaults().settings.gateTarget, 2030);
+});
+
+test('unreadable saved data: defaults are returned, a raw copy is kept apart, and a later save does not touch it', () => {
+  mem.clear();
+  const bad = '{"version":8,"settings":{"capacity":';          // cut off mid-write
+  mem.set(store.KEY, bad);
+  const st = store.load();
+  assert.equal(st.version, 8);
+  assert.match(store.lastError, /unreadable/);
+  assert.match(store.lastError, /copy was kept/);
+  assert.equal(store.hasRecovery(), true);
+  const copies = store.recoveryCopies();
+  assert.equal(copies.length, 1);
+  assert.equal(copies[0].raw, bad);
+  assert.ok(copies[0].error.length > 0);
+  assert.equal(store.RECOVERY_KEY, 'artemis1.v2.recovery');
+  // The next normal save overwrites the main key, never the recovery key.
+  const before = mem.get(store.RECOVERY_KEY);
+  st.settings.capacity.college = 20;
+  assert.equal(store.save(st), true);
+  assert.notEqual(mem.get(store.KEY), bad);
+  assert.equal(mem.get(store.RECOVERY_KEY), before);
+  assert.equal(store.load().settings.capacity.college, 20, 'the new save loads normally');
+  assert.equal(store.recoveryCopies()[0].raw, bad);
+  // Reset keeps the copy as well.
+  store.reset();
+  assert.equal(store.recoveryCopies()[0].raw, bad);
+  assert.equal(store.deleteRecovery(), true);
+  assert.equal(store.hasRecovery(), false);
+  mem.clear();
+});
+
+test('recovery copies: at most the 2 newest, the same blob is not stored twice, a wrong version is kept too', () => {
+  mem.clear();
+  const blobs = ['not json at all', '{"version":99}', '[1,2,3]'];
+  blobs.forEach((b) => { mem.set(store.KEY, b); store.load(); store.load(); });  // load twice: no duplicate
+  const raws = store.recoveryCopies().map((c) => c.raw);
+  assert.deepEqual(raws, ['[1,2,3]', '{"version":99}'], 'newest first, the oldest is dropped');
+  assert.equal(JSON.parse(mem.get(store.RECOVERY_KEY)).length, 2);
+  // A healthy load adds nothing.
+  mem.set(store.KEY, JSON.stringify(store.defaults()));
+  store.load();
+  assert.equal(store.recoveryCopies().length, 2);
+  mem.clear();
+});
+
+test('recovery key problems never break loading: a broken recovery blob reads as empty; a full storage still returns defaults', () => {
+  mem.clear();
+  mem.set(store.RECOVERY_KEY, '{oops');
+  assert.deepEqual(store.recoveryCopies(), []);
+  assert.equal(store.hasRecovery(), false);
+  mem.set(store.KEY, 'garbage');
+  const real = globalThis.localStorage.setItem;
+  globalThis.localStorage.setItem = () => { throw new Error('quota'); };
+  try {
+    const st = store.load();
+    assert.equal(st.version, 8);
+    assert.match(store.lastError, /could not be kept/);
+  } finally { globalThis.localStorage.setItem = real; }
+  mem.clear();
 });

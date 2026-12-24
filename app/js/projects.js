@@ -166,7 +166,7 @@
   // HFT28 depends on the stage that lists it in dependsDeadline (Stage 2). Late means projected after the stage's planned end.
   function hft(state, today, proj) {
     var stage = PR.stages.filter(function (s) { return (s.dependsDeadline || []).indexOf('HFT28') >= 0; })[0];
-    var dl = D.deadlines.filter(function (d) { return d.id === 'HFT28'; })[0];
+    var dl = PC.deadlineOf(state, 'HFT28');   // the same deadline date the study projection reads (including a date you edited)
     if (!stage || !dl) return null;
     var p = proj || project(state, today), r = p.stages.filter(function (x) { return x.id === stage.id; })[0];
     var end = r.projected.likely.end;

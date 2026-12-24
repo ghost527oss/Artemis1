@@ -21,9 +21,21 @@ Targets, not guarantees. Min = on track for route A. Ambitious = route B is live
 | End Y2 | Order-book project (Stages 0-2) | Order book, replay and benchmark shipped | | |
 | End Y2 | Zetamac | 40 | 50 | 60 |
 | End Y3 (Aug 2029) | Codeforces rating | 1700 | 1900 | 2100 |
-| End Y3 | GATE 2029 | Valid score | Rank for an IIT M.Tech | Rank for IISc / top IIT CS |
+| End Y3 | GATE 2029 | Valid score (practice attempt, or main if you chose 2029) | Rank for an IIT M.Tech | Rank for IISc / top IIT CS |
 | End Y3 | Summer 2029 internship | Any | HFT or strong SWE | Quant firm |
+| Y4 (2030) | GATE 2030 | Valid score (main attempt) | Rank for an IIT M.Tech | Rank for IISc / top IIT CS |
 | Y4 (2030) | Outcome | Full-time job or M.Tech admission | Strong SWE or HFT dev offer | Quant firm offer |
+
+## GATE checkpoints (estimates)
+
+The two checkpoints below replace the old rule "1 Sep 2028: make GATE 2030 the main attempt". Their dates are estimates, flagged as such in the app. The margin column is computed by `scripts/gen-doc-tables.js`.
+
+<!-- gen:checkpoints -->
+| Checkpoint (estimate) | Date | What to do | Margin of the GATE content (22 h, no exam weeks) |
+|---|---|---|---|
+| Full-length GATE mock: decide whether to sit GATE 2029 as a real attempt | 15 Oct 2028 | If the score is in your target band, switch Main GATE attempt to 2029 in Settings. If not, keep GATE 2029 as practice. |  |
+| Check the essential GATE content is done before the final year | 1 Sep 2029 | If it is not, trim stretch items or accept the margin shown before GATE 2030. | 86 days of margin |
+<!-- /gen:checkpoints -->
 
 ## Quarterly review (end of Mar, Jun, Sep, Dec)
 
@@ -48,7 +60,9 @@ Targets, not guarantees. Min = on track for route A. Ambitious = route B is live
 | Probability weak | No quant interview prep until Stat 110 topics score >=9/12 |
 | CF rating flat for 2 quarters | Change the practice method first (problem band, upsolving, timing), not the hours |
 | College exams | Drills only (Anki + mental maths) from 1 week before mid-sems and 2 weeks before end-sems until the last paper. Add the real exam weeks in the app |
-| Checkpoint, 1 Sep 2028 | Compare the projected end of M15 and P12 with the checkpoint date: the first day of your sem 5 end-semester exams (the app takes it from your exam weeks starting on or after 1 Nov 2028, or the setting you enter; 27 Nov 2028 is assumed until then). If either ends on or after that date, or any GATE 2029 conflict shows: make GATE 2030 the main attempt and sit GATE 2029 as practice |
+| Checkpoint 1, about Oct 2028 (estimate) | Sit a full-length GATE mock. If the score is in your target band, sit GATE 2029 as a real attempt (Settings, Main GATE attempt: 2029). If not, keep GATE 2029 as practice and aim at GATE 2030 |
+| Checkpoint 2, about 1 Sep 2029 (estimate) | If the essential GATE content is not done, trim stretch items or accept the margin the app shows before GATE 2030. GATE 2030 is the main attempt: a score from Feb 2030 is in time for 2030 M.Tech admission |
+| If you chose GATE 2029 as the main attempt | Compare the projected end of M15 and P12 with the first day of your sem 5 end-semester exams (the app takes it from your exam weeks starting on or after 1 Nov 2028, or the setting you enter; 27 Nov 2028 is assumed until then). If either ends on or after that date, or any GATE 2029 conflict shows: switch the main attempt back to GATE 2030 |
 | Block fails its exit test | Mastery rule in [05-study-method.md](05-study-method.md) |
 | Strong GATE rank vs average SWE offer | M.Tech at IISc / top IIT is likely better |
 | Elite quant offer | Take it |

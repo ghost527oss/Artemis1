@@ -19,6 +19,8 @@
  *   mergePeriods(periods) -> [{start,end}] sorted, overlapping/adjacent merged
  *
  *   computeLaneSchedule(blocks, planStart, busyPeriods, actualEnds, opts) -> [entry]
+ *     Chains one lane. pace.js calls it with `weeks` = hours of effort / lane hours per week (the effort model); it is a
+ *     chaining utility, not a plan calendar.
  *     blocks: one lane, in order: {id, lane, weeks, notBefore?, dependsDeadline?}
  *     busyPeriods: [{start, end, label?}] (exams, illness, travel)
  *     actualEnds: optional {blockId: iso} for finished blocks; overrides projectedEnd
@@ -32,8 +34,9 @@
  *     entry: {id, lane, weeks, notBefore, dependsDeadline,
  *             plannedStart, plannedEnd, projectedStart, projectedEnd,
  *             busyDays, shiftDays, lateDays}
- *   computeSchedule(blocks, planStart, busyPeriods, actualEnds, opts) -> [entry]
- *     all lanes; each lane chained independently, input order kept.
+ *   There is no block-week calendar here. Block dates for every view come from the effort model in pace.js
+ *   (project(), and pace.schedule() for the per-block view); this file only provides the chain utility above and
+ *   the date, busy-period and deadline helpers. Fixed-week projections of the plan were removed (docs/01).
  *
  *   blockStatus(entry, today, done) -> 'done' | 'upcoming' | 'current' | 'overdue'
  *     ('overdue' also when entry.lateDays > 0)
@@ -239,21 +242,6 @@
     return out;
   }
 
-  function computeSchedule(blocks, planStart, busyPeriods, actualEnds, opts) {
-    var lanes = [], byLane = {};
-    (blocks || []).forEach(function (b) {
-      if (!byLane[b.lane]) { byLane[b.lane] = []; lanes.push(b.lane); }
-      byLane[b.lane].push(b);
-    });
-    var byId = {};
-    lanes.forEach(function (l) {
-      computeLaneSchedule(byLane[l], planStart, busyPeriods, actualEnds, opts).forEach(function (e) {
-        byId[e.id] = e;
-      });
-    });
-    return (blocks || []).map(function (b) { return byId[b.id]; });
-  }
-
   function blockStatus(entry, today, done) {
     if (done) return 'done';
     if (today < entry.projectedStart) return 'upcoming';
@@ -379,7 +367,6 @@
     weekStart: weekStart,
     mergePeriods: mergePeriods,
     computeLaneSchedule: computeLaneSchedule,
-    computeSchedule: computeSchedule,
     blockStatus: blockStatus,
     daysLeft: daysLeft,
     entryForDay: entryForDay,

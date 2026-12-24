@@ -100,8 +100,8 @@ The order-book project is not a study block. Its stages, deliverables and checkl
 |---|---|---|
 | M13 | TOC (PW lectures) | Regular languages, context-free languages, Turing machines, undecidability |
 | M15 | Compilers (PW lectures) | Lexical analysis, parsing (LL, LR), syntax-directed translation, runtime environments, intermediate code, local optimisation, data flow |
-| M16 | Revision | Before the sem 5 end-sems (slack): first pass, mixed timed PYQ sets in every GATE subject. Wk 1-3: second pass, engineering maths, DM, TOC, compilers. Wk 4: General Aptitude and weak topics |
-| Sundays from 3 Sep 2028, M16, P13 | General Aptitude (15 marks) | One timed GA section from a past paper per week (45 min); GA in every full mock. Target >=11/15 |
+| M16 | Revision | Before the final window (slack): first pass, mixed timed PYQ sets in every GATE subject. Wk 1-3: second pass, engineering maths, DM, TOC, compilers. Wk 4: General Aptitude and weak topics |
+| Sundays from 2 Sep 2029 (3 Sep 2028 if GATE 2029 is the main attempt), M16, P13 | General Aptitude (15 marks) | One timed GA section from a past paper per week (45 min); GA in every full mock. Target >=11/15 |
 
 ## Target counts
 
@@ -202,10 +202,10 @@ The statistics book is Larry Wasserman, All of Statistics: A Concise Course in S
 
 18.650 has no matching Wasserman chapter for PCA or Poisson regression. The section titles inside each chapter were not read, so the app marks the topics unverified and lets you add your own.
 
-## After GATE 2029
+## After the GATE content (statistics and interview prep)
 
 | Block | Sections | Notes |
 |---|---|---|
 | M17 | MIT 18.650: introduction, parametric inference, maximum likelihood, method of moments, hypothesis testing, goodness of fit, regression, Bayesian statistics, PCA, generalized linear models (24 sessions in 10 topics), with the Wasserman chapters above as reading and exercises | Essential: introduction, inference, MLE, testing, regression, PCA. Goals: Quant, AI/ML |
-| M21 | GATE 2030 attempt 2 prep (conditional) | Decide by Aug 2029. Skip if the GATE 2029 result is good enough |
+| M21 | GATE 2030 weak-topic repair from your GATE 2029 error log, then mixed PYQ sets and full mocks | Folded into M16 (the final revision, 21 Dec 2029 to 17 Jan 2030) while GATE 2030 is the main attempt. It is a separate conditional block only if you choose GATE 2029 as the main attempt |
 | P15 | Interview prep for full-time recruiting (Aug-Oct 2029) | Timed OA sets, mock interviews |

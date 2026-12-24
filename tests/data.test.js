@@ -5,6 +5,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const S = require('../app/js/schedule.js');
 const data = require('../app/js/data.js');
+const P = require('../app/js/pace.js');
+const G = require('../scripts/gen-doc-tables.js');
 
 const doc = (f) => fs.readFileSync(path.join(__dirname, '..', 'docs', f), 'utf8');
 // Rows of Markdown tables whose first cell matches re.
@@ -56,7 +58,7 @@ test('deadlines match docs/04 ids and expected ISO dates', () => {
   const expected = Object.fromEntries(docRows.map((c) => [c[0], c[4] || null]));
   const actual = Object.fromEntries(data.deadlines.map((d) => [d.id, d.date]));
   assert.deepEqual(actual, expected);
-  assert.equal(Object.keys(actual).length, 20);
+  assert.equal(Object.keys(actual).length, 21);
   for (const d of data.deadlines) {
     assert.ok(['hard', 'expected', 'recurring'].includes(d.kind), d.id);
     assert.equal(d.verify, true);
@@ -68,34 +70,56 @@ test('no default exam windows, and docs/01 lists none', () => {
   assert.equal(rows(doc('01-roadmap-timeline.md'), /^X\d+$/).length, 0);
 });
 
-test('default projected schedule (no exam weeks) matches every block row in docs/01', () => {
-  const docRows = rows(doc('01-roadmap-timeline.md'), /^[MP]\d+$/);
-  assert.equal(docRows.length, data.blocks.length);
-  const s = Object.fromEntries(S.computeSchedule(data.blocks, data.docsExampleStart, data.settings.busyPeriods).map((e) => [e.id, e]));
-  const blocks = Object.fromEntries(data.blocks.map((b) => [b.id, b]));
-  for (const [id, title, weeks, start, end, notBefore, sources, exitTest] of docRows) {
-    assert.ok(s[id], id);
+test('default projected schedule (no exam weeks) matches every block row in docs/01, from the effort model', () => {
+  const text = doc('01-roadmap-timeline.md');
+  const lane = (n) => text.slice(text.indexOf('<!-- gen:' + n + ' -->'), text.indexOf('<!-- /gen:' + n + ' -->'));
+  const docRows = rows(lane('lane-m') + lane('lane-p'), /^[MP]\d+$/);
+  const layout = data.blocksFor(2030);   // docs/01 shows the default layout: GATE 2030 as the main attempt
+  assert.equal(docRows.length, layout.length);
+  const p = P.project(G.mk(22, [], 2030), G.TODAY, {});
+  const by = Object.fromEntries(p.blocks.map((b) => [b.id, b]));
+  const blocks = Object.fromEntries(layout.map((b) => [b.id, b]));
+  for (const [id, title, hours, start, end, notBefore, sources, exitTest] of docRows) {
+    assert.ok(by[id] && blocks[id], id);
     assert.equal(blocks[id].title, title, id + ' title');
-    assert.equal(blocks[id].weeks, Number(weeks), id + ' weeks');
     assert.equal(blocks[id].notBefore, notBefore || null, id + ' notBefore');
     assert.equal(blocks[id].sources, sources, id + ' sources');
     assert.equal(blocks[id].exitTest, exitTest, id + ' exit test');
-    assert.equal(s[id].projectedStart, start, id + ' start');
-    assert.equal(s[id].projectedEnd, end, id + ' end');
+    assert.equal(Number(hours), Math.round(by[id].hours * 10) / 10, id + ' hours');
+    assert.equal(by[id].likely.start, start, id + ' start');
+    assert.equal(by[id].likely.end, end, id + ' end');
   }
+});
+
+test('every generated table in the docs equals the engine output (scripts/gen-doc-tables.js)', () => {
+  const stale = G.compare(G.build()).filter((c) => c.have !== c.want).map((c) => c.file + ' ' + c.name);
+  assert.deepEqual(stale, [], 'run: node scripts/gen-doc-tables.js --write');
+  const names = new Set(G.compare(G.build()).map((c) => c.name));
+  for (const n of ['lane-m', 'lane-p', 'feeders', 'slip', 'fit', 'need', 'changed', 'checkpoints', 'split', 'layout-diff']) assert.ok(names.has(n), n + ' is in a doc');
+  // docs/01 says the effort model is the single authority.
+  assert.match(doc('01-roadmap-timeline.md'), /effort model is the single authority/);
 });
 
 test('block -> deadline links match docs/01 feeder table', () => {
   const want = {};
   for (const [cell, before] of rows(doc('01-roadmap-timeline.md'), /^[A-Z0-9]+, /)) {
     const ids = before.match(/[MP]\d+/g);
-    if (ids) want[cell.split(',')[0]] = ids;
+    if (ids) want[cell.split(',')[0]] = ids.slice().sort();
   }
-  const got = {};
-  for (const b of data.blocks) for (const d of b.dependsDeadline) (got[d] = got[d] || []).push(b.id);
-  // HFT28 is fed by Projects Stage 2, not by a study block (docs/11).
-  assert.deepEqual(got, want);
-  assert.deepEqual(Object.keys(want).sort(), ['GATE29', 'ICPC27', 'PROS28', 'QF27']);
+  const gotOf = (blocks) => {
+    const got = {};
+    for (const b of blocks) for (const d of b.dependsDeadline) (got[d] = got[d] || []).push(b.id);
+    Object.keys(got).forEach((k) => got[k].sort());
+    return got;
+  };
+  // The 2029 layout feeds GATE29; the default 2030 layout feeds the same blocks to GATE30. HFT28 is fed by Projects Stage 2 (docs/11).
+  const g29 = gotOf(data.blocksFor(2029)), g30 = gotOf(data.blocksFor(2030));
+  assert.deepEqual(g30.GATE30, want.GATE30);
+  assert.deepEqual(g29.GATE29, want.GATE29);
+  assert.deepEqual(g30.GATE30, g29.GATE29);
+  for (const id of ['QF27', 'ICPC27', 'PROS28']) assert.deepEqual(g30[id], want[id]);
+  assert.deepEqual(Object.keys(want).sort(), ['GATE29', 'GATE30', 'ICPC27', 'PROS28', 'QF27']);
+  assert.equal(g30.GATE29, undefined);
 });
 
 test('planner day pattern matches the docs/07 college-week example', () => {
@@ -104,10 +128,12 @@ test('planner day pattern matches the docs/07 college-week example', () => {
   assert.deepEqual(data.collegeDays, docRows.map(([day, M, P]) => ({ day, M, P })));
 });
 
-test('GA practice starts on a Sunday before GATE 2029; planHoursPerWeek matches capacity', () => {
-  assert.equal(new Date(data.gaFrom + 'T00:00:00Z').getUTCDay(), 0);
-  const gate = data.deadlines.find((d) => d.id === 'GATE29');
-  assert.ok(data.gaFrom < gate.date);
+test('GA practice starts on a Sunday before the main GATE attempt; planHoursPerWeek matches capacity', () => {
+  for (const [t, id] of [[2029, 'GATE29'], [2030, 'GATE30']]) {
+    assert.equal(new Date(data.gaFromFor(t) + 'T00:00:00Z').getUTCDay(), 0);
+    assert.ok(data.gaFromFor(t) < data.deadlines.find((d) => d.id === id).date);
+  }
+  assert.equal(data.gaFrom, data.gaFromFor(2029));
   assert.equal(data.planHoursPerWeek, 22);
   assert.ok(data.syllabus.some((s) => /General Aptitude/.test(s.title)), 'GA in the syllabus');
 });
@@ -135,6 +161,7 @@ test('default settings', () => {
   assert.equal(data.settings.planStart, '');          // automatic
   assert.deepEqual(data.settings.busyPeriods, []);
   assert.deepEqual(data.settings.capacity, { college: '', holiday: 38, exam: 3 }); // hours/week not set until the user enters them
+  assert.equal(data.settings.gateTarget, 2030);          // GATE 2030 is the default main attempt
 });
 
 test('browser globals: both scripts attach to A1', () => {

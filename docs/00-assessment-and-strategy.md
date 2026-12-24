@@ -37,7 +37,7 @@ Block ids and dates: [01-roadmap-timeline.md](01-roadmap-timeline.md).
 
 | Rank | Route | Odds | Control | What it needs |
 |---|---|---|---|---|
-| A | GATE (Feb 2029; Feb 2030 if the Sep 2028 checkpoint says so) -> IISc/IIT M.Tech -> campus quant placement | Best | High | GATE rank in the top few hundred; placement outcomes not verified, check each institute's report |
+| A | GATE 2030 as the main attempt (Feb 2030; a score is valid for 3 years, so it is in time for 2030 M.Tech admission), GATE 2029 as an optional practice attempt -> IISc/IIT M.Tech -> campus quant placement | Best | High | GATE rank in the top few hundred; placement outcomes not verified, check each institute's report |
 | B | Strong CP + C++ systems project -> off-campus quant dev/SWE intern at an Indian HFT or [Optiver Mumbai](https://www.optiver.com/join-us/locations/mumbai/) | Medium-low | Medium | CF 1800+ or ICPC regional result, Project 1, fast applications ([Quadeye](https://builtin.com/job/intern-quant-strategist-2028-batch/10816278), [Tower](https://tower-research.com/internships/)) |
 | C | SWE at a strong company -> lateral move to quant dev after 1-3 years | Medium | Medium | Same CP/DSA base; evidence is anecdotal |
 | D | Off-campus quant trader intern | Low | Low | Probability depth, mental maths, Prosperity/QuantFest ranks; applying is cheap |
@@ -68,6 +68,6 @@ Run A as the base plan. B and D are parallel bets that reuse the same work.
 - Two lanes only (maths, programming), at most 2 main subjects at once.
 - Maths taught from scratch, in the order interviews and GATE need it: proofs, calculus, counting, probability, linear algebra.
 - Progress measured by exercises solved and timed tests, not pages read.
-- GATE is the controllable route; quant applications run on top and never replace it.
+- GATE is the controllable route; quant applications run on top and never replace it. GATE 2030 is the main attempt and GATE 2029 is practice, because the plan does not fit GATE 2029 at realistic hours (docs/10) and squeezing all GATE content into 2028 would displace the 2028 internship and project work. Settings, "Main GATE attempt", switches it to 2029 if a full-length mock in about Oct 2028 is strong.
 - GATE subjects are studied from PW lectures (one source per subject), with GATE Overflow past questions as the exit test. No subject textbooks are planned for them.
-- Cost: free resources plus books already owned; PW lectures; one paid GATE mock series in 2028-29; Wasserman is the one statistics book to buy or borrow ([03-resources.md](03-resources.md)).
+- Cost: free resources plus books already owned; PW lectures; one paid GATE mock series (the final mocks, Dec 2029 to Jan 2030, or earlier if you sit GATE 2029 for real); Wasserman is the one statistics book to buy or borrow ([03-resources.md](03-resources.md)).

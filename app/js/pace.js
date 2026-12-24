@@ -20,6 +20,10 @@
  *
  * Exported
  *   Constants: RATES, BLOCK_ITEMS, LANE_OF, LANE_SHARE, K
+ *   Hours: hoursSplit(total) -> {total, content, drills, review}; contentHours(total). Weekly hours are the TOTAL; lanes get content only.
+ *   GATE attempt: gateTarget(settings) -> 2030|2029, gateIds(settings) -> {main, practice, mainYear, practiceYear}, blocksOf(settings)
+ *   One model: project() is the only source of block dates, margins and conflicts. schedule(state, today, opts) and conflicts(state, today, opts)
+ *   are thin views of it for the Timeline tables and Planner; fitReport and gateMargins run the same function for each GATE year.
  *   Exam weeks: mondayOf(iso), addExamWeek(list, iso, opts), removeExamWeek(list, start),
  *     examBusy(settings), allBusy(settings), checkpointDate(settings)
  *   Items and rates: itemList(state, today, opts), rateFor(state, book, today)
@@ -63,8 +67,23 @@
     hFull: 0.9,               // >=90% of H-blocks for a load step (docs/05)
     retentionMin: 0.8, sleepMin: 7, fatigueMax: 3, step: 1.1,
     examDayShare: 0.186,      // typical exam days per calendar day: (10 + 24 days) x 2 semesters / 365
-    contestsPerMonth: 4       // docs/07: 1-2 contests per college week, lower end
+    contestsPerMonth: 4,      // docs/07: 1-2 contests per college week, lower end
+    // Weekly hours are the TOTAL study time (docs/07). Lanes get what is left after the drills and the Sunday review.
+    drillMinPerDay: 25,       // docs/07: Zetamac 10 min + Anki 15 min every day
+    reviewHours: 1,           // docs/07: Sunday review, 1 h
+    minContentShare: 0.25     // below about 4 h a week the lanes keep at least this share of the hours, so a tiny figure still moves the plan
   };
+  var DRILL_HOURS = K.drillMinPerDay * 7 / 60;   // about 2.9 h a week
+  // How a weekly total splits: {total, content (lanes M + P), drills, review}. Exam weeks are drills-only and never call this.
+  function hoursSplit(total) {
+    var t = Math.max(0, Number(total) || 0);
+    var full = t - DRILL_HOURS - K.reviewHours;
+    if (full >= t * K.minContentShare) return { total: t, content: full, drills: DRILL_HOURS, review: K.reviewHours };
+    var content = t * K.minContentShare, rest = t - content;   // very small totals: drills and review share what is left, drills first
+    var drills = Math.min(DRILL_HOURS, rest), review = rest - drills;
+    return { total: t, content: content, drills: drills, review: review };
+  }
+  function contentHours(total) { return hoursSplit(total).content; }
   var LANE_SHARE = { M: 0.55, P: 0.45 };   // docs: lane M 10-12 h, lane P 8-10 h of ~22 h
   var LANE_OF = {
     rosen: 'M', ads: 'M', ross: 'M', strang: 'M', o1801: 'M', o1806: 'M', stat110: 'M', bh: 'M',
@@ -142,14 +161,31 @@
   var PW_WEEKS = { P8: { 'pw-DL': 4 }, P9: { 'pw-CO': 6 }, M13: { 'pw-TC': 5 }, M15: { 'pw-CD': 4 }, P11: { 'pw-OS': 5 }, P12: { 'pw-DB': 4, 'pw-CN': 5 } };
   ['M12', 'M12', 'M14', 'M14'].forEach(function (b, i) { TRACK_BLOCK['quantpz-' + (i + 1)] = b; });
   ['P6', 'P6', 'M10', 'M11', 'M13', 'M15', 'P8', 'P9', 'P11', 'P12', 'P12', 'M16'].forEach(function (b, i) { TRACK_BLOCK['gateoverflow-' + (i + 1)] = b; });
-  var POST = {};
-  D.blocks.forEach(function (b) { if (b.post) POST[b.id] = true; });
+  // The main GATE attempt (settings.gateTarget, 2030 by default) decides the block list and which deadline the GATE blocks feed.
+  function gateTarget(st) { return Number(st && st.gateTarget) === 2029 ? 2029 : 2030; }
+  function gateIds(st) {
+    var t = gateTarget(st);
+    return { main: D.mainGate(t), practice: D.practiceGate(t), mainYear: t, practiceYear: t === 2029 ? 2030 : 2029 };
+  }
+  function blocksOf(st) { return D.blocksFor(gateTarget(st)); }
   var TAG_ORDER = { essential: 0, stretch: 1, optional: 2 };
   var SCOPES = { essential: ['essential'], core: ['essential', 'stretch'], all: ['essential', 'stretch', 'optional'] };
 
   function num(v, d) { var n = Number(v); return v !== '' && v !== null && v !== undefined && isFinite(n) ? n : d; }
   function sum(a) { var t = 0; a.forEach(function (x) { t += x; }); return t; }
   function round1(x) { return Math.round(x * 10) / 10; }
+  // Mean of one numeric field over the entries that actually have it. Blank ('' / null / undefined / not a number) entries are skipped,
+  // not counted as 0. null when no entry has a value. Used for fatigue and sleep averages (Study log, Review, weekly stats).
+  function averageOf(list, key) {
+    var vals = [];
+    (list || []).forEach(function (x) {
+      var v = x ? x[key] : undefined;
+      if (v === '' || v === null || v === undefined || typeof v === 'boolean') return;
+      var n = Number(v);
+      if (isFinite(n)) vals.push(n);
+    });
+    return vals.length ? sum(vals) / vals.length : null;
+  }
   function avg(a) { return a.length ? sum(a) / a.length : null; }
   function sd(a) {
     if (a.length < 2) return 0;
@@ -530,12 +566,14 @@
   function blockHours(b, ctx) {
     var ids = BLOCK_ITEMS[b.id];
     if (!ids) {
-      var h0 = b.weeks * D.planHoursPerWeek * LANE_SHARE[b.lane], pw = PW_WEEKS[b.id] || {};
+      // Planned weeks are the fallback only: weeks of a plan week's lane hours (the plan hours minus drills and review).
+      var plan = contentHours(D.planHoursPerWeek) * LANE_SHARE[b.lane];
+      var h0 = b.weeks * plan, pw = PW_WEEKS[b.id] || {};
       // Once you enter a lecture count for a PW subject, its share of the planned weeks shrinks with your progress.
       // Until then (the default) the block keeps its planned weeks, exactly as for every other tracked row.
       Object.keys(pw).forEach(function (id) {
         var it = ctx.byId[id];
-        if (it && it.total !== null) h0 -= pw[id] * D.planHoursPerWeek * LANE_SHARE[b.lane] * it.frac;
+        if (it && it.total !== null) h0 -= pw[id] * plan * it.frac;
       });
       return Math.max(0, h0);
     }
@@ -559,7 +597,7 @@
       seq.push({ id: lane + '-extra', lane: lane, hours: sum(tail.map(function (i) { return i.effortHours; })), notBefore: null,
         dependsDeadline: [], itemIds: tail.map(function (i) { return i.id; }), done: false });
     }
-    D.blocks.filter(function (b) { return b.lane === lane; }).forEach(function (b) {
+    ctx.blocks.filter(function (b) { return b.lane === lane; }).forEach(function (b) {
       if (b.notBefore) pushTail();
       var done = !!(ctx.state.blocksDone && ctx.state.blocksDone[b.id]);
       seq.push({ id: b.id, lane: lane, hours: done ? 0 : blockHours(b, ctx), notBefore: b.notBefore, dependsDeadline: b.dependsDeadline || [],
@@ -573,13 +611,18 @@
     var items = itemList(state, today, opts), byId = {};
     items.forEach(function (i) { byId[i.id] = i; });
     var st = state.settings || {};
-    return { state: state, today: today, items: items, byId: byId, busy: allBusy(st), start: S.maxISO(planStartOf(state, today), today) };
+    var target = opts && Number(opts.gateTarget) === 2029 ? 2029 : (opts && Number(opts.gateTarget) === 2030 ? 2030 : gateTarget(st));
+    var blocks = D.blocksFor(target), post = {};
+    blocks.forEach(function (b) { if (b.post) post[b.id] = true; });
+    return { state: state, today: today, items: items, byId: byId, busy: allBusy(st), start: S.maxISO(planStartOf(state, today), today),
+      target: target, blocks: blocks, post: post };
   }
 
   function runScenario(ctx, hours) {
     var res = { lanes: {}, full: {}, blocks: {} };
     ['M', 'P'].forEach(function (lane) {
-      var weekly = Math.max(hours * LANE_SHARE[lane], 0.01);
+      // Lanes get the content hours only: the weekly total minus drills and review.
+      var weekly = Math.max(contentHours(hours) * LANE_SHARE[lane], 0.01);
       var seq = laneSequence(ctx, lane), live = seq.filter(function (b) { return !b.done; });
       var pseudo = live.map(function (b) {
         return { id: b.id, lane: lane, weeks: Math.min(b.hours / weekly, 520), notBefore: b.notBefore, dependsDeadline: b.dependsDeadline };
@@ -594,7 +637,7 @@
       });
       // The lane end is the end of the last block before the post-GATE blocks, so exam allowances and the GATE
       // checkpoint keep their meaning. fullEnd covers every block.
-      var core = sched.filter(function (e) { return !POST[e.id]; });
+      var core = sched.filter(function (e) { return !ctx.post[e.id]; });
       res.lanes[lane] = core.length ? core[core.length - 1].projectedEnd : ctx.today;
       res.full[lane] = sched.length ? sched[sched.length - 1].projectedEnd : ctx.today;
     });
@@ -616,6 +659,14 @@
   // One sentence for the dashboard banner and the Risks notice (exam = project().exam).
   function examAllowanceText(exam) {
     return 'Typical exam weeks would push the end of the plan back by about ' + exam.typicalAddedDays + ' days.';
+  }
+
+  // A plan deadline with the date the user may have edited (state.deadlines[id].date) and its title for the chosen main attempt.
+  function deadlineOf(state, id, target) {
+    var d = D.deadlines.filter(function (x) { return x.id === id; })[0];
+    if (!d) return null;
+    var o = (state.deadlines || {})[id] || {};
+    return Object.assign({}, d, { date: S.isISO(o.date) ? o.date : d.date, title: D.deadlineTitle(id, target, d.title) });
   }
 
   function project(state, today, opts) {
@@ -651,9 +702,9 @@
     var byBlock = {};
     blocks.forEach(function (b) { byBlock[b.id] = b; });
     var deadlines = [];
-    D.blocks.forEach(function (b) {
+    ctx.blocks.forEach(function (b) {
       (b.dependsDeadline || []).forEach(function (id) {
-        var d = D.deadlines.filter(function (x) { return x.id === id; })[0], r = byBlock[b.id];
+        var d = deadlineOf(state, id, ctx.target), r = byBlock[b.id];
         if (!d || !S.isISO(d.date) || !r) return;
         var end = {}, margin = {};
         names.forEach(function (n) { end[n] = r[n].end; margin[n] = S.diffDays(d.date, r[n].end); });
@@ -665,7 +716,7 @@
     });
     var exam = { entered: !noExams, count: (st.examWeeks || []).length, typicalAddedDays: added(lanes.M.end.likely), coveredUntil: lastExam };
     return {
-      today: today, start: ctx.start, scope: SCOPES[o.scope || st.scope] ? (o.scope || st.scope) : 'core',
+      today: today, start: ctx.start, scope: SCOPES[o.scope || st.scope] ? (o.scope || st.scope) : 'core', gateTarget: ctx.target,
       hours: band, blocks: blocks, lanes: lanes, deadlines: deadlines, exam: exam, notices: notices(state, ctx, exam), items: ctx.items
     };
   }
@@ -690,7 +741,10 @@
     var cp = checkpointDate(state.settings);
     var rec = {};
     p.blocks.forEach(function (b) { rec[b.id] = b; });
-    var out = { date: cp.date, source: cp.source, assumed: cp.assumed, review: '2028-09-01', tripped: false, trippedPessimistic: false, reasons: [], marginDays: null };
+    var out = { date: cp.date, source: cp.source, assumed: cp.assumed, review: '2028-09-01', tripped: false, trippedPessimistic: false, reasons: [], marginDays: null, applies: p.gateTarget === 2029 };
+    // This rule is for GATE 2029 as the main attempt: it asks whether to fall back to 2030. With 2030 as the main attempt the two
+    // informational checkpoints (checkpoints()) replace it.
+    if (!out.applies) return out;
     ['M15', 'P12'].forEach(function (id) {
       var b = rec[id];
       if (!b) return;
@@ -707,11 +761,12 @@
     return out;
   }
 
-  // Needed weekly hours so every GATE29 block likely finishes with margin >= 0; null if 80 h is not enough.
+  // Needed weekly hours (the total, drills and review included) so every block feeding the deadline likely finishes with margin >= 0;
+  // null if 80 h is not enough. opts.gateTarget picks the layout (default: the saved main attempt).
   function hoursNeeded(state, today, deadlineId, opts) {
     var lo = 1, hi = 80;
     function ok(h) {
-      var p = project(state, today, { scope: opts && opts.scope, exclude: opts && opts.exclude, hours: h });
+      var p = project(state, today, { scope: opts && opts.scope, exclude: opts && opts.exclude, hours: h, gateTarget: opts && opts.gateTarget });
       return p.deadlines.filter(function (d) { return d.deadlineId === deadlineId; }).every(function (d) { return d.margin.likely >= 0; });
     }
     if (!ok(hi)) return null;
@@ -722,9 +777,9 @@
   // Items to drop (optional first, then stretch, latest first) until a deadline fits at the given hours.
   function dropToFit(state, today, deadlineId, opts) {
     var o = opts || {}, exclude = {}, dropped = [];
-    var base = { scope: o.scope || 'all', hours: o.hours };
+    var base = { scope: o.scope || 'all', hours: o.hours, gateTarget: o.gateTarget };
     function margin() {
-      var p = project(state, today, { scope: base.scope, exclude: exclude, hours: base.hours });
+      var p = project(state, today, { scope: base.scope, exclude: exclude, hours: base.hours, gateTarget: base.gateTarget });
       return Math.min.apply(null, p.deadlines.filter(function (d) { return d.deadlineId === deadlineId; }).map(function (d) { return d.margin.likely; }));
     }
     var cands = itemList(state, today, { scope: base.scope }).filter(function (i) { return i.included && i.tag !== 'essential' && i.remaining > 0; });
@@ -742,25 +797,100 @@
     return { dropped: dropped, fits: m >= 0, margin: m };
   }
 
-  // GATE 2029 fit per scope (essential, core, all) at given weekly hours.
+  // Fit of the main GATE attempt per scope (essential, core, all) at given weekly hours. opts: {hours, gateTarget}. gateTarget
+  // picks the year (default: the saved main attempt), so the same engine reports 2029 and 2030. Each row carries its year.
   function fitReport(state, today, opts) {
     var o = opts || {}, out = [];
+    var year = o.gateTarget ? (Number(o.gateTarget) === 2029 ? 2029 : 2030) : gateTarget(state.settings), id = D.mainGate(year);
     ['all', 'core', 'essential'].forEach(function (scope) {
-      var p = project(state, today, { scope: scope, hours: o.hours });
-      var g = p.deadlines.filter(function (d) { return d.deadlineId === 'GATE29'; });
+      var p = project(state, today, { scope: scope, hours: o.hours, gateTarget: year });
+      var g = p.deadlines.filter(function (d) { return d.deadlineId === id; });
       var worst = Math.min.apply(null, g.map(function (d) { return d.margin.likely; }));
       var worstOpt = Math.min.apply(null, g.map(function (d) { return d.margin.optimistic; }));
       var worstPes = Math.min.apply(null, g.map(function (d) { return d.margin.pessimistic; }));
       var cp = gate2030Checkpoint(state, today, { projection: p });
       var m15 = p.blocks.filter(function (b) { return b.id === 'M15' || b.id === 'P12'; });
       out.push({
-        scope: scope, fits: worst >= 0, marginDays: worst, optimistic: worstOpt, pessimistic: worstPes,
-        checkpointMargin: cp.marginDays, checkpointTripped: cp.tripped,
+        year: year, deadlineId: id, scope: scope, fits: worst >= 0, marginDays: worst, optimistic: worstOpt, pessimistic: worstPes,
+        checkpointMargin: cp.applies ? cp.marginDays : null, checkpointTripped: cp.applies ? cp.tripped : false,
         contentEnds: m15.map(function (b) { return b.id + ' ' + b.likely.end; }),
         laneEnds: p.lanes
       });
     });
     return out;
+  }
+  // Both GATE years from the same engine: {mainYear, practiceYear, main: [rows], practice: [rows]}.
+  function fitBoth(state, today, opts) {
+    var ids = gateIds(state.settings), o = opts || {};
+    return {
+      mainYear: ids.mainYear, practiceYear: ids.practiceYear,
+      main: fitReport(state, today, { hours: o.hours, gateTarget: ids.mainYear }),
+      practice: fitReport(state, today, { hours: o.hours, gateTarget: ids.practiceYear })
+    };
+  }
+  // Margin before the exam for the main and the practice attempt (standard scope unless opts.scope): {main, practice}, each
+  // {year, deadlineId, date, likely, optimistic, pessimistic}. opts.projection reuses a projection already made for the main year.
+  function gateMargins(state, today, opts) {
+    var o = opts || {}, ids = gateIds(state.settings);
+    function one(year, p) {
+      var id = D.mainGate(year), g = p.deadlines.filter(function (d) { return d.deadlineId === id; });
+      if (!g.length) return null;
+      var w = g.reduce(function (a, b) { return b.margin.likely < a.margin.likely ? b : a; });
+      return { year: year, deadlineId: id, date: w.date, blockId: w.blockId, likely: w.margin.likely,
+        optimistic: Math.min.apply(null, g.map(function (d) { return d.margin.optimistic; })),
+        pessimistic: Math.min.apply(null, g.map(function (d) { return d.margin.pessimistic; })) };
+    }
+    var pm = o.projection && o.projection.gateTarget === ids.mainYear ? o.projection : project(state, today, { scope: o.scope, gateTarget: ids.mainYear });
+    return { main: one(ids.mainYear, pm), practice: one(ids.practiceYear, project(state, today, { scope: o.scope, gateTarget: ids.practiceYear })) };
+  }
+
+  // The two informational checkpoints that apply while GATE 2030 is the main attempt (data.gateCheckpoints). Dates are estimates.
+  // Each: {id, date, title, action, estimate: true, daysLeft, marginDays?}. marginDays is set for the second one: how far before it the
+  // GATE content blocks are projected to end (null when no data). Empty while GATE 2029 is the main attempt (gate2030Checkpoint applies then).
+  function checkpoints(state, today, opts) {
+    var p = (opts && opts.projection) || project(state, today, {});
+    if (p.gateTarget !== 2030) return [];
+    var rec = {};
+    p.blocks.forEach(function (b) { rec[b.id] = b; });
+    return D.gateCheckpoints.map(function (c) {
+      var out = { id: c.id, date: c.date, title: c.title, action: c.action, estimate: true, daysLeft: S.diffDays(c.date, today), marginDays: null };
+      if (c.contentBlocks) {
+        c.contentBlocks.forEach(function (id) {
+          var b = rec[id];
+          if (!b) return;
+          var m = S.diffDays(c.date, b.likely.end);
+          if (out.marginDays === null || m < out.marginDays) out.marginDays = m;
+        });
+      }
+      return out;
+    });
+  }
+
+  // ---- the single model, as views ----
+  // Per-block view of project(): one entry per plan block (in lane order), with the same dates the Dashboard, Risks and Reports read.
+  // entry: {id, lane, hours, weeks, notBefore, dependsDeadline, done, doneDate, projectedStart, projectedEnd, optimistic, pessimistic}
+  // `weeks` = remaining effort / the lane's content hours per week at the likely pace (how long it takes, not a calendar).
+  function schedule(state, today, opts) {
+    var p = (opts && opts.projection) || project(state, today, {}), by = {};
+    p.blocks.forEach(function (b) { by[b.id] = b; });
+    var weekly = {};
+    ['M', 'P'].forEach(function (l) { weekly[l] = Math.max(contentHours(p.hours.likely) * LANE_SHARE[l], 0.01); });
+    var done = state.blocksDone || {};
+    return D.blocksFor(p.gateTarget).filter(function (b) { return by[b.id]; }).map(function (b) {
+      var r = by[b.id];
+      return {
+        id: b.id, lane: b.lane, hours: r.hours, weeks: round1(r.hours / weekly[b.lane]), notBefore: b.notBefore || null, dependsDeadline: b.dependsDeadline || [],
+        done: !!r.done, doneDate: done[b.id] || '', projectedStart: r.likely.start, projectedEnd: r.likely.end, optimistic: r.optimistic, pessimistic: r.pessimistic,
+        busyDays: 0, shiftDays: 0, lateDays: 0
+      };
+    });
+  }
+  // Blocks that end after a deadline they feed, from the same projection: [{blockId, deadlineId, title, projectedEnd, deadlineDate, daysLate}].
+  function conflicts(state, today, opts) {
+    var p = (opts && opts.projection) || project(state, today, {});
+    return p.deadlines.filter(function (d) { return d.margin.likely < 0; }).map(function (d) {
+      return { blockId: d.blockId, deadlineId: d.deadlineId, title: d.title, projectedEnd: d.end.likely, deadlineDate: d.date, daysLate: -d.margin.likely };
+    });
   }
 
   /* ---------------- reports ---------------- */
@@ -835,19 +965,26 @@
           hoursNeeded: d.margin.likely < 0 ? need : undefined, dropCount: drop ? drop.dropped.length : 0, dropFits: drop ? drop.fits : true
         });
     });
-    // Checkpoint for GATE 2030.
+    // GATE 2029 as the main attempt: the old rule asks whether to fall back to 2030.
     var cp = gate2030Checkpoint(state, today, { projection: p });
-    if (cp.tripped || cp.trippedPessimistic || (cp.marginDays !== null && cp.marginDays < 14)) {
+    if (cp.applies && (cp.tripped || cp.trippedPessimistic || (cp.marginDays !== null && cp.marginDays < 14))) {
       add('gate2030-checkpoint', cp.tripped ? 'high' : 'medium', 'GATE 2030 checkpoint (docs/06)',
         (cp.reasons.length ? cp.reasons.join('; ') : 'M15 or P12 within ' + cp.marginDays + ' days of the checkpoint') + '. Checkpoint date ' + cp.date + ' (' + cp.source + '), reviewed ' + cp.review,
-        cp.marginDays, cp.tripped ? 'Rule: make GATE 2030 the main attempt and sit GATE 2029 as practice, or close the gap with more hours or fewer stretch items.' : 'Watch it at the ' + cp.review + ' review.');
+        cp.marginDays, cp.tripped ? 'Rule: switch the main attempt to GATE 2030 (Settings) and sit GATE 2029 as practice, or close the gap with more hours or fewer stretch items.' : 'Watch it at the ' + cp.review + ' review.');
     }
-    // Overdue blocks against the fixed plan calendar (not the pace projection above).
-    var sched = S.computeSchedule(D.blocks, planStartOf(state, today), allBusy(st), state.blocksDone || {}, { today: today });
-    sched.filter(function (e) { return e.lateDays > 0 && !(state.blocksDone || {})[e.id]; }).forEach(function (e) {
-      add('overdue-' + e.id, 'low', 'Block ' + e.id + ' is past its plan-calendar date', 'Fixed plan calendar (not your pace): ' + e.id + ' planned end ' + e.plannedEnd + ' passed ' + e.lateDays + ' day(s) ago and it is not ticked done',
-        -e.lateDays, 'Tick it done if finished, or log the sessions so the projection reflects your real pace.');
-    });
+    // GATE 2030 as the main attempt: GATE 2029 is practice, so it is a note, never a risk. Two informational checkpoints, shown within 30 days.
+    if (p.gateTarget === 2030) {
+      var gm = gateMargins(state, today, { projection: p });
+      if (gm.practice) {
+        add('gate-practice', 'info', 'GATE 2029 is a practice attempt',
+          'At this pace the content for a GATE 2029 try would finish ' + marginText(gm.practice.likely) + ' (date ' + gm.practice.date + '). GATE 2030 is the main attempt: ' + marginText(gm.main ? gm.main.likely : null),
+          undefined, 'Sit GATE 2029 for practice. Switch the main attempt to 2029 in Settings only if the full-length mock in about Oct 2028 is strong.');
+      }
+      checkpoints(state, today, { projection: p }).forEach(function (c) {
+        if (c.daysLeft > 30 || c.daysLeft < -30) return;
+        add('checkpoint-' + c.id, 'info', c.title, 'Estimated date ' + c.date + (c.marginDays === null ? '' : '; margin of the GATE content before it: ' + marginText(c.marginDays)), undefined, c.action);
+      });
+    }
     // No log recently.
     var last = null;
     (state.logs || []).forEach(function (l) { if (l && S.isISO(l.date) && l.date <= today && (last === null || l.date > last)) last = l.date; });
@@ -973,6 +1110,8 @@
     // The week the plan starts in may be partial (start mid-week): target and pro-rata run from the start day.
     var from = mon > start ? mon : start, span = S.diffDays(end, from) + 1;
     var hours = exam ? 0 : round1(prog.hours * span / 7);
+    // Lane targets use the content hours: the total minus drills and review (exam weeks are drills only: 0).
+    var laneTotal = exam ? 0 : contentHours(prog.hours) * span / 7;
     var beforeWeek = S.addDays(mon, -1);
     // Remaining effort at the start of the week, so the target stays fixed while you work.
     var ctx = makeCtx(state, beforeWeek, {});
@@ -981,7 +1120,7 @@
     var early = daysIn < 3, notStarted = !past && !(state.logs || []).length;
     function grade(frac) { return notStarted && frac < 1 && elapsed > 0 ? 'not started' : statusFor(frac, elapsed, past, early); }
     ['M', 'P'].forEach(function (lane) {
-      var left = hours * LANE_SHARE[lane];
+      var left = laneTotal * LANE_SHARE[lane];
       laneSequence(ctx, lane).forEach(function (blk) {
         blk.itemIds.forEach(function (id) {
           var it = ctx.byId[id];
@@ -1029,7 +1168,7 @@
     var status = exam ? 'exam week' : !open.length ? 'no targets' : past ? (pct >= 1 ? 'done' : 'behind') : grade(pct);
     var hoursPct = hours > 0 ? weekStats(state, mon).hours / hours : null;
     if (!past && !exam && open.length && hoursPct !== null) status = statusFor(Math.max(pct, 0), elapsed, false) === 'done' ? 'done' : status;
-    return { week: mon, exam: exam, hours: hours, laneHours: { M: round1(hours * LANE_SHARE.M), P: round1(hours * LANE_SHARE.P) }, load: prog, targets: targets, tests: tests, status: status };
+    return { week: mon, exam: exam, hours: hours, laneHours: { M: round1(laneTotal * LANE_SHARE.M), P: round1(laneTotal * LANE_SHARE.P) }, split: hoursSplit(prog.hours), load: prog, targets: targets, tests: tests, status: status };
   }
 
   /* ---------------- monthly milestones ---------------- */
@@ -1302,7 +1441,7 @@
     var fat = optNum(e.fatigue), sl = optNum(e.sleep);
     if (fat !== null && (!isFinite(fat) || fat < 1 || fat > 5)) return { ok: false, error: 'Fatigue is 1 to 5.' };
     if (sl !== null && (!isFinite(sl) || sl < 0 || sl > 24)) return { ok: false, error: 'Sleep is 0 to 24 hours.' };
-    entry.fatigue = fat === null ? 3 : fat;
+    entry.fatigue = fat === null ? '' : fat;   // skipped stays blank: it is not a 3
     entry.sleep = sl === null ? '' : sl;
     entry.notes = String(e.notes || '').trim().slice(0, 1000);
     entry.attempted = 0; entry.solved = 0;
@@ -1378,6 +1517,8 @@
     K: K, RATES: RATES, BLOCK_ITEMS: BLOCK_ITEMS, PROJECT_ITEMS: PROJECT_ITEMS, PW_WEEKS: PW_WEEKS, LANE_OF: LANE_OF, LANE_SHARE: LANE_SHARE,
     mondayOf: mondayOf, addExamWeek: addExamWeek, removeExamWeek: removeExamWeek, examBusy: examBusy, allBusy: allBusy,
     statusFor: statusFor, checkpointDate: checkpointDate, itemList: itemList, rateFor: rateFor, weeklyHoursBand: weeklyHoursBand, weeklyBase: weeklyBase, hoursSetting: hoursSetting, planStartOf: planStartOf,
+    averageOf: averageOf, hoursSplit: hoursSplit, contentHours: contentHours, gateTarget: gateTarget, gateIds: gateIds, blocksOf: blocksOf, deadlineOf: deadlineOf,
+    schedule: schedule, conflicts: conflicts, fitBoth: fitBoth, gateMargins: gateMargins, checkpoints: checkpoints,
     project: project, typicalExamDays: typicalExamDays, examAllowanceText: examAllowanceText, gate2030Checkpoint: gate2030Checkpoint, hoursNeeded: hoursNeeded, dropToFit: dropToFit, fitReport: fitReport,
     risks: risks, riskCounts: riskCounts, mergeRisks: mergeRisks, logSession: logSession, syncBlocks: syncBlocks, setBlockDone: setBlockDone, blockAutoDone: blockAutoDone,
     syllabusBooks: syllabusBooks, blockOfItem: blockOfItem, topicList: topicList, chapterFraction: chapterFraction, gateTopics: gateTopics, setTopicDone: setTopicDone, setTopicSkip: setTopicSkip, addCustomTopic: addCustomTopic, renameCustomTopic: renameCustomTopic, removeCustomTopic: removeCustomTopic, pagesPerChapter: pagesPerChapter, monthYear: monthYear, GOAL_NAME: GOAL_NAME, PRIORITY_NAME: PRIORITY_NAME, TRACK_BLOCK: TRACK_BLOCK,

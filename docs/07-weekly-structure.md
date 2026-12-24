@@ -5,20 +5,33 @@ Capacity figures are starting estimates. Edit them in the app (Settings) after 4
 ## Rules
 
 - Max 2 main subjects at any time: the current Lane M block and the current Lane P block ([01-roadmap-timeline.md](01-roadmap-timeline.md)). Two-part blocks run their parts in order, never in parallel.
-- Block lengths assume 22 h in a college week. In the app, the hours per week you enter in Settings set the pace: 18 h stretches every projected block by 22/18. Holiday and exam hours are shown only; finish blocks early in holidays and tick them done, and later blocks move earlier.
-- Project hours are extra. The 22 h are for study only; the order-book project (Projects view, docs/11) uses its own "Hours per week for projects" setting (default 5 h), and only inside a project stage window. Project hours never count toward the study plan or the GATE 2029 check.
+- Weekly hours are your TOTAL study time: lane M + lane P + daily drills + the Sunday review. The lanes get the weekly hours minus about 2.9 h of drills (25 min a day) minus 1 h of review, split 55% lane M and 45% lane P, so 22 h = about 18 h for lanes + 3 h drills + 1 h review (the app shows this line next to the hours field in Settings). Fewer or more hours in Settings lengthen or shorten every projected block. Exam weeks are drills only. Holiday and exam hours are shown only; finish blocks early in holidays and tick them done, and later blocks move earlier.
+- Project hours are extra. Your weekly hours are for study only; the order-book project (Projects view, docs/11) uses its own "Hours per week for projects" setting (default 5 h), and only inside a project stage window. Project hours never count toward the study plan or the GATE check.
 - Hard subject first in each session; H-hours before easy hours.
 - Sessions of 60-90 min with a break.
 
-## College week (~22 h)
+## College week (~22 h in total)
+
+At 22 h the example below is lane M 10 h + lane P 8 h + drills about 3 h + review 1 h. Extra hours go to the lanes. How other totals split (printed by `scripts/gen-doc-tables.js`):
+
+<!-- gen:split -->
+| Weekly hours (total) | For lanes | Lane M | Lane P | Drills (25 min a day) | Sunday review |
+|---|---|---|---|---|---|
+| 10 h | 6.1 h | 3.3 h | 2.7 h | 2.9 h | 1 h |
+| 15 h | 11.1 h | 6.1 h | 5 h | 2.9 h | 1 h |
+| 18 h | 14.1 h | 7.7 h | 6.3 h | 2.9 h | 1 h |
+| 22 h | 18.1 h | 9.9 h | 8.1 h | 2.9 h | 1 h |
+| 26 h | 22.1 h | 12.1 h | 9.9 h | 2.9 h | 1 h |
+| 30 h | 26.1 h | 14.3 h | 11.7 h | 2.9 h | 1 h |
+<!-- /gen:split -->
 
 | Item | Hours | When |
 |---|---|---|
-| Lane M | 10-12 | 5-6 sessions, mostly weekday mornings or evenings |
-| Lane P | 8-10 | Includes 1-2 contests (CF and/or AtCoder ABC on weekends) |
+| Lane M | about 10 (more with more hours) | 5-6 sessions, mostly weekday mornings or evenings |
+| Lane P | about 8 (more with more hours) | Includes 1-2 contests (CF and/or AtCoder ABC on weekends) |
 | Daily drills | ~3 (25 min/day) | Zetamac 10 min + Anki 15 min, phone is fine |
 | Sunday review | 1 | Log totals, top 2 mistake tags, opportunity check on clist and job boards |
-| GATE General Aptitude, from 3 Sep 2028 | 0.75 | One timed GA section from a past paper on Sunday, inside the Lane P hours |
+| GATE General Aptitude, from 2 Sep 2029 (3 Sep 2028 if GATE 2029 is the main attempt) | 0.75 | One timed GA section from a past paper on Sunday, inside the Lane P hours |
 
 Example (the app's Planner suggests this pattern):
 

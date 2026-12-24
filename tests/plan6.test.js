@@ -96,12 +96,12 @@ test('the GATE study blocks keep their subjects, order and dates, with PW lectur
   }
   // Same lanes and weeks as before.
   assert.deepEqual(['P6', 'P8', 'P9', 'P11', 'P12', 'M13', 'M15'].map((id) => D.blocks.find((x) => x.id === id).weeks), [14, 4, 6, 5, 9, 5, 4]);
-  const sch = Object.fromEntries(S.computeSchedule(D.blocks, D.docsExampleStart, D.settings.busyPeriods).map((e) => [e.id, e]));
-  assert.equal(sch.M15.projectedEnd, '2028-07-02');
-  assert.equal(sch.P12.projectedEnd, '2028-05-14');
-  assert.equal(sch.M17.projectedEnd, '2029-04-15');
-  assert.equal(sch.M21.projectedStart, '2029-09-03');
-  assert.equal(sch.M21.projectedEnd, '2030-01-06');
+  // Dates come from the effort model only (one projection); the GATE blocks stay in lane order and the post blocks come last.
+  const by = Object.fromEntries(P.project(mk({ settings: Object.assign(mk().settings, { gateTarget: 2029 }) }), TODAY, {}).blocks.map((b) => [b.id, b]));
+  const lane = (ids) => ids.forEach((id, i) => { if (i) assert.ok(by[ids[i - 1]].likely.end < by[id].likely.start, ids[i - 1] + ' before ' + id); });
+  lane(['M13', 'M15', 'M16', 'M17', 'M21']);
+  lane(['P6', 'P8', 'P9', 'P11', 'P12']);
+  assert.equal(by.M21.likely.start > by.M17.likely.end, true);
 });
 
 test('Wasserman: Springer source, 24 chapters with increasing page ranges, needed chapters match 18.650', () => {
@@ -162,7 +162,7 @@ test('PW lecture counts: until you enter one the block keeps its planned weeks, 
   const it = P.itemList(half, TODAY, {}).find((i) => i.id === 'pw-OS');
   assert.equal(it.total, 80);
   assert.equal(it.pct, 50);
-  const osHours = 5 * D.planHoursPerWeek * P.LANE_SHARE.P;
+  const osHours = 5 * P.contentHours(D.planHoursPerWeek) * P.LANE_SHARE.P;   // planned weeks are content-hours weeks
   assert.ok(Math.abs(hrs(P.project(half, TODAY, {}), 'P11') - (hrs(base, 'P11') - osHours / 2)) < 0.1);
   // The row reads "x of N lectures" and the blocks that mix other work (P6, M16) are never reduced.
   assert.equal(hrs(P.project(half, TODAY, {}), 'P6'), hrs(base, 'P6'));
@@ -214,7 +214,7 @@ function v5State() {
 test('migration to version 6 moves clear ticks to the PW row, archives the rest, and loses nothing', () => {
   const old = v5State();
   const st = store.normalize(JSON.parse(JSON.stringify(old)));
-  assert.equal(st.version, 7);
+  assert.equal(st.version, 8);
   // Ticks that map cleanly moved onto the official GATE topic (same-numbered topic of the PW row).
   assert.equal(st.topics['pw-AL:2'].done, '2027-02-01', 'clrs-3 was the only chapter of AL-2');
   assert.equal(st.topics['pw-PD:2'].done, '2027-03-03', 'clrs-4:4.1 was the only entry of PD-2');
@@ -320,7 +320,7 @@ test('older files (v1 to v5) reach version 6 the same way, and a file with no re
   delete plain.archived;
   plain.progress = { 'ross-2': { pagesRead: 10, exercisesDone: 0, unitsDone: 0, mastery: '', notes: '', startDate: '', doneDate: '' } };
   const st = store.normalize(plain);
-  assert.equal(st.version, 7);
+  assert.equal(st.version, 8);
   assert.deepEqual(st.archived, { entries: [], moved: [] });
   assert.equal(st.progress['ross-2'].pagesRead, 10);
   // A v3 file with a grouped CLRS finish mark: the mark reaches pw-AL:2 through the version 4 step and the version 6 step.
@@ -331,8 +331,8 @@ test('older files (v1 to v5) reach version 6 the same way, and a file with no re
   const m = store.normalize(v3);
   assert.equal(m.topics['pw-AL:2'].done, '2027-02-01');
   assert.equal(m.progress['clrs-3'], undefined);
-  assert.equal(store.VERSION, 7);
-  assert.equal(store.importText(JSON.stringify(Object.assign(fresh(), { version: 8 }))).ok, false);
+  assert.equal(store.VERSION, 8);
+  assert.equal(store.importText(JSON.stringify(Object.assign(fresh(), { version: 9 }))).ok, false);
 });
 
 test('the Settings line and the PW lecture fields exist in the app code', () => {

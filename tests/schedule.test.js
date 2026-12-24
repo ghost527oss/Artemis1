@@ -172,82 +172,32 @@ test('blockStatus and daysLeft', () => {
   assert.equal(S.daysLeft(e, '2027-03-02'), -2);
 });
 
-test('default plan: hard deadlines unchanged and margins kept with estimated exams', () => {
-  const before = JSON.parse(JSON.stringify(data.deadlines));
-  const busy = EXAM_WINDOWS;
-  const s = byId(S.computeSchedule(data.blocks, data.docsExampleStart, busy));
-  assert.deepEqual(data.deadlines, before);
-  assert.deepEqual(S.deadlineConflicts(Object.values(s), data.deadlines), []);
-  const date = Object.fromEntries(data.deadlines.map((d) => [d.id, d.date]));
-  const margin = (id, dl) => S.diffDays(date[dl], s[id].projectedEnd);
-  assert.ok(margin('P10', 'HFT28') >= 0, 'interview sprint before postings');
-  assert.ok(margin('M5', 'QF27') >= 14);
-  assert.ok(margin('P5', 'ICPC27') >= 28);
-  for (const b of data.blocks.filter((x) => x.dependsDeadline.includes('GATE29'))) {
-    const need = b.notBefore ? 7 : 60; // content done before the Nov-Dec 2028 end-sems
-    assert.ok(margin(b.id, 'GATE29') >= need, b.id + ' margin ' + margin(b.id, 'GATE29'));
-  }
-  // Content blocks end before the sem 5 end-sem window.
-  const last = busy[busy.length - 1];
-  for (const id of ['M15', 'P12']) assert.ok(s[id].projectedEnd < last.start, id);
-});
-
-test('default plan absorbs 4 extra exam days per window, and no exams at all', () => {
-  const longer = EXAM_WINDOWS.map((p) => ({ start: S.addDays(p.start, -4), end: p.end }));
-  for (const busy of [longer, []]) {
-    const sched = S.computeSchedule(data.blocks, data.docsExampleStart, busy);
-    assert.deepEqual(S.deadlineConflicts(sched, data.deadlines), []);
-  }
-});
-
-test('default plan: revision margin, checkpoint rule (docs/06) and known breaking points', () => {
-  const busy = EXAM_WINDOWS;
-  const x8 = busy[busy.length - 1];
-  const gate = data.deadlines.find((d) => d.id === 'GATE29').date;
-  const at = (b, opts) => byId(S.computeSchedule(data.blocks, data.docsExampleStart, b, {}, opts));
-  const conflicts = (b, opts) => S.deadlineConflicts(Object.values(at(b, opts)), data.deadlines);
-  // Checkpoint: content runs into the sem 5 end-sems, or a GATE 2029 conflict.
-  const checkpoint = (b, opts) => {
-    const s = at(b, opts);
-    return s.M15.projectedEnd >= x8.start || s.P12.projectedEnd >= x8.start ||
-      conflicts(b, opts).some((c) => c.deadlineId === 'GATE29');
-  };
-  const s = at(busy);
-  assert.equal(S.diffDays(gate, s.M16.projectedEnd), 17);
-  assert.equal(S.diffDays(gate, s.P13.projectedEnd), 17);
-  assert.equal(checkpoint(busy), false);
-  // Real sem 5 end-sems a few days later than estimated: no deferral.
-  const x8Late = (n) => busy.map((p) => (p === x8 ? { start: p.start, end: S.addDays(p.end, n) } : p));
-  assert.equal(checkpoint(x8Late(3)), false);
-  assert.deepEqual(conflicts(x8Late(17)), []);
-  assert.ok(conflicts(x8Late(18)).length > 0);
-  assert.deepEqual(conflicts(busy.concat([{ start: '2029-01-01', end: '2029-01-17' }])), []);
-  assert.deepEqual(conflicts(busy, { pace: 21 / 22 }), []);
-  assert.ok(conflicts(busy, { pace: 20 / 22 }).length > 0);
-  // About 5 weeks of total slip before the end-sems trips the checkpoint.
-  const longer = (n) => busy.map((p) => ({ start: S.addDays(p.start, -n), end: p.end }));
-  assert.equal(checkpoint(longer(4)), false);
-  assert.equal(checkpoint(longer(5)), true);
+test('there is no fixed-week plan calendar: the block-week projection of data.blocks was removed', () => {
+  // One model: block dates come from the effort model (pace.project). schedule.js keeps only the chaining utility and date helpers.
+  assert.equal(S.computeSchedule, undefined);
+  assert.equal(typeof S.computeLaneSchedule, 'function');
 });
 
 test('entryForDay: overdue block stays on later days; projected range otherwise', () => {
-  const sched = S.computeSchedule(data.blocks, data.docsExampleStart, EXAM_WINDOWS, {}, { today: '2027-03-03' });
+  const lane = [{ id: 'A', lane: 'X', weeks: 5 }, { id: 'B', lane: 'X', weeks: 5 }];
+  const sched = S.computeLaneSchedule(lane, START, [], {}, { today: '2027-02-20' });
   const m = byId(sched);
-  assert.equal(m.M1.projectedEnd, '2027-03-03');
-  assert.equal(m.M2.projectedStart, '2027-03-04');
-  for (const day of ['2027-03-03', '2027-03-04', '2027-03-07']) {
-    assert.equal(S.entryForDay(sched, 'M', day, '2027-03-03', {}).id, 'M1', day);
+  assert.equal(m.A.projectedEnd, '2027-02-20');
+  assert.equal(m.B.projectedStart, '2027-02-21');
+  for (const day of ['2027-02-20', '2027-02-21', '2027-02-25']) {
+    assert.equal(S.entryForDay(sched, 'X', day, '2027-02-20', {}).id, 'A', day);
   }
   // Past days keep their projected block.
-  assert.equal(S.entryForDay(sched, 'M', '2027-01-10', '2027-03-03', {}).id, 'M1');
+  assert.equal(S.entryForDay(sched, 'X', '2027-01-10', '2027-02-20', {}).id, 'A');
   // On time: next block shows on the day it starts.
-  const onTime = S.computeSchedule(data.blocks, data.docsExampleStart, EXAM_WINDOWS, {}, { today: '2027-01-20' });
-  assert.equal(S.entryForDay(onTime, 'M', '2027-01-25', '2027-01-20', {}).id, 'M2');
+  const onTime = S.computeLaneSchedule(lane, START, [], {}, { today: '2027-02-01' });
+  assert.equal(S.entryForDay(onTime, 'X', '2027-02-07', '2027-02-01', {}).id, 'A');
+  assert.equal(S.entryForDay(onTime, 'X', '2027-02-08', '2027-02-01', {}).id, 'B');
   // Done blocks are skipped.
-  const done = { M1: '2027-01-20' };
-  const after = S.computeSchedule(data.blocks, data.docsExampleStart, EXAM_WINDOWS, done, { today: '2027-01-21' });
-  assert.equal(S.entryForDay(after, 'M', '2027-01-22', '2027-01-21', done).id, 'M2');
-  assert.equal(S.entryForDay(sched, 'Z', '2027-03-04', '2027-03-03', {}), null);
+  const done = { A: '2027-01-20' };
+  const after = S.computeLaneSchedule(lane, START, [], done, { today: '2027-01-21' });
+  assert.equal(S.entryForDay(after, 'X', '2027-01-22', '2027-01-21', done).id, 'B');
+  assert.equal(S.entryForDay(sched, 'Z', '2027-02-21', '2027-02-20', {}), null);
 });
 
 test('estimatesDue: only estimates starting within 90 days or already started', () => {
