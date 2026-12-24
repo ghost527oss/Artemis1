@@ -1,5 +1,5 @@
 /*
- * toc.js - chapter and section lists read from real tables of contents. GENERATED DATA: do not edit by hand.
+ * toc.js - chapter and section lists read from real tables of contents. GENERATED DATA for the books; the last three (pyml, sklearn, sprint) were added by hand: sklearn sections read from scikit-learn 1.10 pages, pyml and sprint are plan rows.
  * Sources per book are in books.js (source, topicsSource) and docs/09-book-verification.md.
  *
  * Classic script. In the browser it sets window.A1.toc; in Node, require('./app/js/toc.js') returns the same object.
@@ -1346,7 +1346,21 @@
 "21":{"t":"Smoothing Using Orthogonal Functions","p":[327,348],"s":[]},
 "22":{"t":"Classification","p":[349,379],"s":[]},
 "23":{"t":"Probability Redux: Stochastic Processes","p":[381,401],"s":[]},
-"24":{"t":"Simulation Methods","p":[403,433],"s":[]}}};
+"24":{"t":"Simulation Methods","p":[403,433],"s":[]}},
+"pyml":{"pandas":{"t":"Pandas","s":[]},
+"intro-ml":{"t":"Intro to Machine Learning","s":[]},
+"intermediate-ml":{"t":"Intermediate Machine Learning","s":[]}},
+"sklearn":{"logreg":{"t":"Logistic regression (section 1.1.11)","s":[
+["1.1.11.1","Binary Case"],
+["1.1.11.2","Multinomial Case"],
+["1.1.11.3","Solvers"]]},
+"gbm":{"t":"Gradient-boosted trees (section 1.11.1)","s":[
+["1.11.1.1","Histogram-Based Gradient Boosting"],
+["1.11.1.2","GradientBoostingClassifier and GradientBoostingRegressor"]]},
+"tss":{"t":"Cross validation of time series data (section 3.1.2.6)","s":[
+["3.1.2.6.1","Time Series Split"]]}},
+"sprint":{"oa":{"t":"Timed online-assessment sets (8)","s":[]},
+"mock":{"t":"Mock interviews (4)","s":[]}}};
   root.A1 = root.A1 || {};
   root.A1.toc = toc;
   if (typeof module !== 'undefined' && module.exports) module.exports = toc;

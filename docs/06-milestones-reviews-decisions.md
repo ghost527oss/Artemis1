@@ -34,7 +34,7 @@ The two checkpoints below replace the old rule "1 Sep 2028: make GATE 2030 the m
 | Checkpoint (estimate) | Date | What to do | Margin of the GATE content (22 h, no exam weeks) |
 |---|---|---|---|
 | Full-length GATE mock: decide whether to sit GATE 2029 as a real attempt | 15 Oct 2028 | If the score is in your target band, switch Main GATE attempt to 2029 in Settings. If not, keep GATE 2029 as practice. |  |
-| Check the essential GATE content is done before the final year | 1 Sep 2029 | If it is not, trim stretch items or accept the margin shown before GATE 2030. | 192 days of margin |
+| Check the essential GATE content is done before the final year | 1 Sep 2029 | If it is not, trim stretch items or accept the margin shown before GATE 2030. | 231 days of margin |
 <!-- /gen:checkpoints -->
 
 ## Quarterly review (end of Mar, Jun, Sep, Dec)

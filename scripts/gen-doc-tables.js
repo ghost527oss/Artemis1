@@ -31,7 +31,7 @@ const SCOPE_NAME = { all: 'All tags', core: 'Essential + stretch (default)', ess
 function mk(hours, busy, target, scope) {
   return {
     settings: {
-      planStart: TODAY, capacity: { college: hours, holiday: 38, exam: 3 }, busyPeriods: busy.map((w) => Object.assign({}, w)), examWeeks: [],
+      planStart: TODAY, capacity: { college: hours, holiday: 35, exam: 3 }, busyPeriods: busy.map((w) => Object.assign({}, w)), examWeeks: [],
       rosenEdition: '8', scope: scope || 'core', gateTarget: target
     },
     progress: {}, logs: [], blocksDone: {}, ticks: {}, problems: [], metrics: [], deadlines: {}, projects: { done: {}, ticks: {}, ext: {}, logs: [] }
