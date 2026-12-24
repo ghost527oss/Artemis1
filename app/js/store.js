@@ -5,7 +5,13 @@
  * State is one JSON object under KEY. load() never throws: missing or corrupt
  * data falls back to defaults (and reports it via lastError).
  *
- * State shape (version 9; version 1 to 8 files and the artemis1.v1 key migrate on load, keeping blocksDone, ticks, progress and logs)
+ * State shape (version 10; version 1 to 9 files and the artemis1.v1 key migrate on load, keeping blocksDone, ticks, progress and logs)
+ *   Version 10 added: settings.goals {gate, quant, aiml, swe} (false = switched off, all on by default), settings.holidayWeeks [{start: Monday iso, label}],
+ *   settings.hiddenViews [view ids] (navigation only; data stays), priorities {itemId: {tag: 'essential'|'stretch'|'optional'|'skip', reason}} (your override of
+ *   a chapter's priority; the original tag stays in books.js), customItems [{id: 'cu1', title, unit, lane, priority, goals, chapters: [{name, total}]}] (your own
+ *   resources) and testScores [{id, date, kind: 'exit'|'mock', blockId?, label?, score 0-100, note}]. Older saves get empty values, so nothing changes for them.
+ *   The optional alternative probability book (id prefix bh) left the app: its saved progress, topics and log links move to archived.entries (log hours stay). settings.capacity.holiday keeps your value,
+ *   except the old unused default 38, which becomes the new default 35.
  *   Version 9 added the soft mastery gate: progress[itemId].weak ('concepts'|'mechanism'|'standard'|'unfamiliar'|'timed'|'retention', optional, the weakest
  *   of the six checks) and progress[itemId].carry (iso, optional, the day "Carry forward" was tapped; it ends with a change of score). Older saves load unchanged:
  *   both fields are absent, which means "not recorded" and "not carried". Nothing is rewritten or dropped.
@@ -59,13 +65,14 @@
   var S = A1.schedule;
   var KEY = 'artemis1.v2';
   var LEGACY_KEY = 'artemis1.v1';
-  var VERSION = 9;
+  var VERSION = 10;
   var RECOVERY_KEY = 'artemis1.v2.recovery';   // raw copies of saved data that could not be read (at most RECOVERY_MAX); save() never writes it
   var RECOVERY_MAX = 2;
   var OLD_DEFAULT_START = '2026-12-21';
   var WEAK_CHECKS = ['concepts', 'mechanism', 'standard', 'unfamiliar', 'timed', 'retention'];   // the six mastery checks (pace.CHECKS)
   var UNIT_FIELDS = ['pages', 'exercises', 'problems', 'lectures', 'chapters'];
   var ARRAYS = ['logs', 'problems', 'customDeadlines', 'metrics', 'reviews'];
+  var HIDEABLE = ['targets', 'milestones', 'risks', 'timeline', 'projects', 'syllabus', 'deadlines', 'log', 'problems', 'review'];   // Dashboard and Settings cannot be hidden
   var OBJECTS = ['blocksDone', 'blocksAuto', 'blocksOpen', 'syllabus', 'deadlines', 'milestones', 'progress', 'ticks', 'topics', 'customTopics'];
 
   function isObj(v) { return v !== null && typeof v === 'object' && !Array.isArray(v); }
@@ -91,7 +98,10 @@
         startHours: '',
         sem5EndSems: '',
         gateTarget: 2030,
-        projectHours: A1.data.projects.hoursPerWeek
+        projectHours: A1.data.projects.hoursPerWeek,
+        goals: { gate: true, quant: true, aiml: true, swe: true },
+        holidayWeeks: [],
+        hiddenViews: []
       },
       blocksDone: {},
       blocksAuto: {},
@@ -109,6 +119,9 @@
       ticks: {},
       topics: {},
       customTopics: {},
+      priorities: {},
+      customItems: [],
+      testScores: [],
       projects: { done: {}, ticks: {}, ext: {}, logs: [] },
       archived: { entries: [], moved: [] }
     };
@@ -117,7 +130,7 @@
   // Coerce any parsed object into a safe state. Throws on wrong top-level shape.
   function normalize(raw) {
     if (!isObj(raw)) throw new Error('File is not a JSON object.');
-    if (raw.version !== VERSION && raw.version !== 8 && raw.version !== 7 && raw.version !== 6 && raw.version !== 5 && raw.version !== 4 && raw.version !== 3 && raw.version !== 2 && raw.version !== 1) throw new Error('Unsupported version: ' + raw.version + ' (expected ' + VERSION + ').');
+    if ([1, 2, 3, 4, 5, 6, 7, 8, 9, 10].indexOf(raw.version) < 0) throw new Error('Unsupported version: ' + raw.version + ' (expected ' + VERSION + ').');
     var st = defaults();
     var rs = isObj(raw.settings) ? raw.settings : {};
     // '' = automatic. Earlier versions stored the hard-coded default 2026-12-21; it was never a user choice, so it becomes automatic.
@@ -127,6 +140,7 @@
       ['holiday', 'exam'].forEach(function (k) {
         st.settings.capacity[k] = num(rs.capacity[k], st.settings.capacity[k]);
       });
+      if (raw.version < 10 && st.settings.capacity.holiday === 38) st.settings.capacity.holiday = A1.data.settings.capacity.holiday;   // 38 was the old unused default
     }
     if (S.isISO(rs.examsAsked)) st.settings.examsAsked = rs.examsAsked;
     if (Array.isArray(rs.busyPeriods)) {
@@ -143,6 +157,14 @@
       }).map(function (w) { return { start: w.start, buffer: !!w.buffer, label: String(w.label || '').slice(0, 100) }; })
         .sort(function (a, b) { return a.start < b.start ? -1 : 1; });
     }
+    if (isObj(rs.goals)) ['gate', 'quant', 'aiml', 'swe'].forEach(function (g) { if (rs.goals[g] === false) st.settings.goals[g] = false; });
+    if (Array.isArray(rs.holidayWeeks)) {
+      var hseen = {};
+      st.settings.holidayWeeks = rs.holidayWeeks.filter(function (w) {
+        return isObj(w) && S.isISO(w.start) && S.weekStart(w.start) === w.start && !hseen[w.start] && (hseen[w.start] = true);
+      }).map(function (w) { return { start: w.start, label: String(w.label || '').slice(0, 100) }; }).sort(function (a, b) { return a.start < b.start ? -1 : 1; });
+    }
+    if (Array.isArray(rs.hiddenViews)) st.settings.hiddenViews = rs.hiddenViews.filter(function (v, i, a) { return HIDEABLE.indexOf(v) >= 0 && a.indexOf(v) === i; });
     if (['7', '8', 'unknown'].indexOf(String(rs.rosenEdition)) >= 0) st.settings.rosenEdition = String(rs.rosenEdition);
     if (['essential', 'core', 'all'].indexOf(rs.scope) >= 0) st.settings.scope = rs.scope;
     if (rs.startHours !== '' && rs.startHours !== null && isFinite(Number(rs.startHours)) && Number(rs.startHours) > 0) st.settings.startHours = Number(rs.startHours);
@@ -222,6 +244,7 @@
         st.planner.tasks[k] = Array.isArray(st.planner.tasks[k]) ? st.planner.tasks[k].filter(isObj) : [];
       });
     }
+    readV10(st, raw);
     if (raw.version < 4) moveToChapters(st);
     if (raw.version < 5) { st.settings.rosenEdition = '8'; moveRosenTo8(st); }
     dropEmptyProgress(st);
@@ -230,7 +253,8 @@
         if (Array.isArray(raw.archived[k])) st.archived[k] = raw.archived[k].filter(function (e) { return isObj(e) && typeof e.kind === 'string'; });
       });
     }
-    if (raw.version < 6) archiveRemoved(st);
+    if (raw.version < 6) archiveRemoved(st, A1.books.removed);
+    if (raw.version < 10) archiveRemoved(st, A1.books.removed.v10);
     if (raw.version >= 7) readProjects(st, raw.projects);
     else moveProjects(st);
     return st;
@@ -244,11 +268,11 @@
   //  - Your own topics of a removed chapter move to the same PW row when the subject is clear.
   //  - Progress records, other topic ticks and skips, custom topics without a clear subject, ticks and marks of the removed blocks, and
   //    old syllabus statuses of those blocks go to st.archived.entries as they were. Settings shows how many.
-  function archiveRemoved(st) {
+  function archiveRemoved(st, what) {
     var B = A1.books, G = A1.gate;
-    if (!B || !B.removed || !G || !G.retired) return;
-    var RB = {}, RBL = B.removed.blocks, entries = st.archived.entries, moved = st.archived.moved;
-    B.removed.books.forEach(function (b) { RB[b] = true; });
+    if (!B || !B.removed || !G || !G.retired || !what) return;
+    var RB = {}, RBL = what.blocks, entries = st.archived.entries, moved = st.archived.moved;
+    what.books.forEach(function (b) { RB[b] = true; });
     function bookOf(id) { return String(id).split('-')[0]; }
     function isRemoved(id) { return typeof id === 'string' && !!RB[bookOf(id)]; }
     function pwRow(topicId) { return 'pw-' + topicId.split('-')[0]; }
@@ -327,6 +351,31 @@
         if (k.indexOf(b + '-') === 0) { entries.push({ kind: 'syllabus', id: k, data: copy(st.syllabus[k]) }); delete st.syllabus[k]; }
       });
     });
+  }
+
+  // Version 10 fields: priorities, your own resources and test scores. Anything malformed is dropped.
+  function readV10(st, raw) {
+    var P = A1.pace;
+    if (isObj(raw.priorities)) Object.keys(raw.priorities).forEach(function (id) {
+      var o = raw.priorities[id];
+      if (isObj(o) && ['essential', 'stretch', 'optional', 'skip'].indexOf(o.tag) >= 0) st.priorities[id] = { tag: o.tag, reason: typeof o.reason === 'string' ? o.reason.slice(0, 200) : '' };
+    });
+    if (Array.isArray(raw.customItems) && P && P.cleanCustomItem) {
+      var seen = {};
+      st.customItems = raw.customItems.map(P.cleanCustomItem).filter(function (r) { return r && !seen[r.id] && (seen[r.id] = true); });
+    }
+    if (Array.isArray(raw.testScores)) {
+      var ids = {};
+      st.testScores = raw.testScores.filter(function (t) {
+        var sc = Number(t && t.score);
+        return isObj(t) && S.isISO(t.date) && t.score !== '' && t.score !== null && isFinite(sc) && sc >= 0 && sc <= 100 && (t.kind === 'mock' || (t.kind === 'exit' && typeof t.blockId === 'string'));
+      }).map(function (t, i) {
+        var o = { id: typeof t.id === 'string' && t.id && !ids[t.id] ? t.id : 'T' + t.date + '-' + (i + 1), date: t.date, kind: t.kind, score: Number(t.score), note: typeof t.note === 'string' ? t.note.slice(0, 200) : '' };
+        ids[o.id] = true;
+        if (t.kind === 'exit') o.blockId = t.blockId; else o.label = typeof t.label === 'string' && t.label ? t.label.slice(0, 80) : 'Mock test';
+        return o;
+      });
+    }
   }
 
   // Version 7 state: the Projects data, cleaned. Unknown stages, bad dates and out-of-range hours are dropped.

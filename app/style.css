@@ -410,3 +410,20 @@ label.check { flex-direction: row; align-items: center; gap: 8px; font-weight: 4
 .oneline .chip { flex: 0 0 auto; }
 .cmeta .chip.m-ok, .cmeta .chip.m-revise, .cmeta .chip.m-low { margin-left: 4px; }
 .revq .msub { display: block; font-size: 12px; color: var(--muted); }
+
+/* this week (day by day), priority control, own resources, goals and menu switches */
+.day li.study.done label { color: var(--muted); }
+.day li.study .chip { margin-left: 4px; }
+.chip.changed { background: var(--info-bg); color: var(--info); border-color: var(--info); }
+.chip.skipped { color: var(--muted); }
+.prio { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin: 8px 0; }
+.prio label { display: flex; flex-direction: row; align-items: center; gap: 6px; }
+.prioreason { display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: center; min-width: 0; }
+.prioreason[hidden] { display: none; }
+.prioreason input { min-width: 0; width: min(100%, 260px); }
+.customform { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); align-items: end; margin-top: 10px; }
+.customform .wide { grid-column: 1 / -1; }
+.customform textarea { width: 100%; box-sizing: border-box; }
+.row.goals { gap: 8px 18px; flex-wrap: wrap; }
+.day form { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.day form input[type="text"] { flex: 1 1 100%; min-width: 0; box-sizing: border-box; }
