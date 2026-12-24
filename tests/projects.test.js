@@ -43,7 +43,7 @@ test('lanes contain no project blocks, syllabus rows or project milestones', () 
   assert.ok(!/\bprojects?\b/i.test(JSON.stringify(D.blocks.concat(D.syllabus))), 'no project wording left in blocks or syllabus');
   assert.ok(!D.blocks.some((b) => (b.dependsDeadline || []).includes('HFT28')), 'no study block feeds HFT28');
   assert.ok(!D.milestones.some((m) => /^Project 1/.test(m.metric)));
-  assert.deepEqual(D.blocks.filter((b) => b.lane === 'P').map((b) => b.id), ['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P8', 'P9', 'P10', 'P11', 'P12', 'P13', 'P15']);
+  assert.deepEqual(D.blocks.filter((b) => b.lane === 'P').map((b) => b.id), ['P1', 'P2', 'P3', 'P4', 'P5', 'P16', 'P6', 'P8', 'P9', 'P10', 'P11', 'P12', 'P13', 'P15']);
 });
 
 test('lane P sequence and fixed deadlines (docs/01)', () => {
@@ -56,8 +56,8 @@ test('lane P sequence and fixed deadlines (docs/01)', () => {
   assert.equal(s29.P15.likely.start, '2029-08-01');
   // Order in lane P: content first, then the post blocks of the layout.
   const laneOrder = (t) => D.blocksFor(t).filter((b) => b.lane === 'P').map((b) => b.id).join(' ');
-  assert.equal(laneOrder(2029), 'P1 P2 P3 P4 P5 P6 P8 P9 P10 P11 P12 P13 P15');
-  assert.equal(laneOrder(2030), 'P1 P2 P3 P4 P5 P6 P8 P9 P10 P11 P12 P15 P13');
+  assert.equal(laneOrder(2029), 'P1 P2 P3 P4 P5 P16 P6 P8 P9 P10 P11 P12 P13 P15');
+  assert.equal(laneOrder(2030), 'P1 P2 P3 P4 P5 P16 P6 P8 P9 P10 P11 P12 P15 P13');
   for (const id of ['P6', 'P8', 'P9', 'P10', 'P11', 'P12']) assert.ok(s30[id].likely.end < s30.P13.likely.start, id);
   assert.equal(D.deadlines.find((d) => d.id === 'GATE29').date, '2029-02-03');
   assert.equal(D.deadlines.find((d) => d.id === 'GATE30').date, '2030-02-02');
@@ -294,7 +294,7 @@ test('migration keeps data: P7 -> Stage 1, P11-b -> X1, project logs -> Stage 1,
     { id: 'L3', date: '2027-11-04', lane: 'P', topic: 'learncpp 13', hours: 1, itemId: 'learncpp-13' }
   ];
   const st = store.normalize(raw);
-  assert.equal(st.version, 9);
+  assert.equal(st.version, 10);
   assert.equal(st.projects.done.S1, '2027-12-01', 'earliest of the P7 marks');
   assert.equal(st.projects.ext.X1, '2028-04-20');
   assert.deepEqual(st.blocksDone, { P11: '2028-04-01', P1: '2027-01-20' }, 'P11 stays: GATE OS is still a block');
@@ -348,7 +348,7 @@ test('older files (v1 to v5) reach version 7 and keep their P7 done mark', () =>
     delete raw.archived;
     raw.blocksDone = { P7: '2027-12-01' };
     const st = store.normalize(raw);
-    assert.equal(st.version, 9, 'v' + v);
+    assert.equal(st.version, 10, 'v' + v);
     assert.equal(st.projects.done.S1, '2027-12-01', 'v' + v);
     assert.equal(st.blocksDone.P7, undefined);
   }

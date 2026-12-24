@@ -37,10 +37,10 @@ With GATE 2030 as the main attempt the GATE content blocks feed the GATE 2030 da
 <!-- gen:layout-diff -->
 | Block | GATE 2030 main attempt (default) | GATE 2029 main attempt |
 |---|---|---|
-| M16 | 2029-12-21 to 2030-01-17 | 2029-02-22 to 2029-03-21 |
-| M17 | 2029-08-13 to 2029-10-09 | 2029-03-22 to 2029-05-21 |
+| M16 | 2029-12-21 to 2030-01-17 | 2029-01-27 to 2029-02-10 |
+| M17 | 2029-08-13 to 2029-10-09 | 2029-02-11 to 2029-03-20 |
 | M21 | not a block | 2029-09-03 to 2029-11-10 |
-| P13 | 2029-12-21 to 2030-01-17 | 2029-04-14 to 2029-05-11 |
+| P13 | 2029-12-21 to 2030-01-17 | 2028-12-21 to 2029-01-17 |
 | P15 | 2029-08-01 to 2029-09-24 | 2029-08-01 to 2029-09-01 |
 <!-- /gen:layout-diff -->
 
@@ -52,7 +52,7 @@ Two informational checkpoints replace the old "1 Sep 2028: make GATE 2030 the ma
 | Checkpoint (estimate) | Date | What to do | Margin of the GATE content (22 h, no exam weeks) |
 |---|---|---|---|
 | Full-length GATE mock: decide whether to sit GATE 2029 as a real attempt | 15 Oct 2028 | If the score is in your target band, switch Main GATE attempt to 2029 in Settings. If not, keep GATE 2029 as practice. |  |
-| Check the essential GATE content is done before the final year | 1 Sep 2029 | If it is not, trim stretch items or accept the margin shown before GATE 2030. | 192 days of margin |
+| Check the essential GATE content is done before the final year | 1 Sep 2029 | If it is not, trim stretch items or accept the margin shown before GATE 2030. | 231 days of margin |
 <!-- /gen:checkpoints -->
 
 If you choose GATE 2029 as the main attempt, the old rule applies again: compare the end of M15 and P12 with the start of the sem 5 end-sems (docs/06).
@@ -68,14 +68,14 @@ Margin before the exam, from the same engine, at the weekly hours shown. "Refere
 <!-- gen:slip -->
 | Weekly hours (total) | Exam weeks | GATE 2030 (main), likely | GATE 2029 (practice), likely | Other deadlines late |
 |---|---|---|---|---|
-| 18 h | no exam weeks | 34 days late | 347 days late | QF27, PROS28, ICPC27 |
-| 18 h | reference exam windows | 170 days late | 483 days late | QF27, PROS28, ICPC27 |
-| 20 h | no exam weeks | 13 days of margin | 205 days late | QF27, PROS28, ICPC27 |
-| 20 h | reference exam windows | 22 days late | 341 days late | QF27, PROS28, ICPC27 |
-| 22 h | no exam weeks | 16 days of margin | 97 days late | QF27, PROS28 |
-| 22 h | reference exam windows | 16 days of margin | 233 days late | QF27, PROS28, ICPC27 |
+| 18 h | no exam weeks | 8 days of margin | 271 days late | QF27, PROS28, ICPC27 |
+| 18 h | reference exam windows | 93 days late | 407 days late | QF27, PROS28, ICPC27 |
+| 20 h | no exam weeks | 13 days of margin | 104 days late | QF27, PROS28, ICPC27 |
+| 20 h | reference exam windows | 13 days of margin | 275 days late | QF27, PROS28, ICPC27 |
+| 22 h | no exam weeks | 16 days of margin | 7 days late | QF27, PROS28 |
+| 22 h | reference exam windows | 16 days of margin | 143 days late | QF27, PROS28, ICPC27 |
 | 26 h | no exam weeks | 21 days of margin | 22 days of margin | none |
-| 26 h | reference exam windows | 21 days of margin | 77 days late | QF27, PROS28 |
+| 26 h | reference exam windows | 21 days of margin | 3 days late | QF27, PROS28 |
 | 30 h | no exam weeks | 25 days of margin | 26 days of margin | none |
 | 30 h | reference exam windows | 25 days of margin | 26 days of margin | none |
 <!-- /gen:slip -->
@@ -99,9 +99,9 @@ Hours = work left in the block (effort model). Start and End = projected dates, 
 | M10 | GATE discrete maths completion | 163.4 | 2028-05-15 | 2028-09-06 |  | Rosen 8, 9, 10, 11.1; Applied Discrete Structures ch 11, 15; GATE Overflow PYQs | GATE DM PYQ set timed, >=70% |
 | M11 | Multivariable, selective (2 wk), then GATE engineering maths PYQs (2 wk) | 39.8 | 2028-09-07 | 2028-10-04 |  | 18.02SC Unit 2, Unit 3 Part A; GATE Overflow | GATE engineering-maths PYQ set timed, >=70% |
 | M12 | Quant probability I (entry: M9 done, Ross ch 1-9 mastery >=9/12) | 59.7 | 2028-10-05 | 2028-11-15 |  | Brainstellar, Mosteller | 20 unseen Brainstellar medium in 3 h, >=60% |
-| M13 | TOC for GATE | 49.7 | 2028-11-16 | 2028-12-20 |  | PW lectures (Theory of Computation) + GATE Overflow PYQs | GATE TOC PYQ set timed, >=70% |
-| M14 | Quant interview set: Zhou (3 wk), then Brainstellar hard and timed mental maths (2 wk) | 49.7 | 2028-12-21 | 2029-01-24 |  | Zhou; Brainstellar; Zetamac | 15 unseen Zhou problems >=60%; Zetamac >=40 |
-| M15 | Compilers for GATE | 39.8 | 2029-01-25 | 2029-02-21 |  | PW lectures (Compiler Design) + GATE Overflow PYQs | GATE compilers PYQ set timed, >=70% |
+| M13 | TOC for GATE | 49.7 | 2028-11-16 | 2028-12-10 |  | PW lectures (Theory of Computation) + GATE Overflow PYQs | GATE TOC PYQ set timed, >=70% |
+| M14 | Quant interview set: Zhou (3 wk), then Brainstellar hard and timed mental maths (2 wk) | 49.7 | 2028-12-11 | 2028-12-29 |  | Zhou; Brainstellar; Zetamac | 15 unseen Zhou problems >=60%; Zetamac >=40 |
+| M15 | Compilers for GATE | 39.8 | 2028-12-30 | 2029-01-13 |  | PW lectures (Compiler Design) + GATE Overflow PYQs | GATE compilers PYQ set timed, >=70% |
 | M17 | Statistics: MIT 18.650 Statistics for Applications, with Wasserman, All of Statistics | 99 | 2029-08-13 | 2029-10-09 | 2029-08-13 | 18.650 lecture slides and free problem sets; Wasserman, All of Statistics (ch 5-7, 9-11, 13) | 18.650 problem sets done; Wasserman ch 10 and 13 exercises, regression and hypothesis-testing questions timed, >=70% |
 | M16 | GATE revision for the main attempt: maths, DM, TOC, compilers (3 wk), then GA and weak topics from your GATE 2029 error log (1 wk) | 39.8 | 2029-12-21 | 2030-01-17 | 2029-12-21 | GATE Overflow; own error log | Mixed timed PYQ sets >=75% |
 <!-- /gen:lane-m -->
@@ -116,13 +116,14 @@ Hours = work left in the block (effort model). Start and End = projected dates, 
 | P3 | Complete search, greedy, binary search, two pointers, prefix sums | 9.9 | 2027-06-02 | 2027-06-09 |  | CPH ch 5-6, 3.3, 8.1, 9.1; CSES S&S | CSES total ~44; CF rating trend up over last 4 contests |
 | P4 | Recursion, backtracking, DP intro | 35.2 | 2027-06-10 | 2027-07-09 |  | CPH 5.3, ch 7; CSES DP | 8 CSES DP solved; 2 unseen DP problems in 60 min |
 | P5 | Graphs, number theory basics | 109.7 | 2027-07-10 | 2027-10-11 |  | CPH ch 11-13, ch 21; CSES Graph, Mathematics; AtCoder ABC | CSES total >=60; ABC A-C in 60 min |
-| P6 | GATE Programming and DS + Algorithms (10 wk), then trees, DSU, MST, segment tree (4 wk) | 153.1 | 2027-10-12 | 2028-02-20 |  | PW lectures (Programming and DS, Algorithms) + GATE Overflow PYQs; CPH ch 14-15, 9.2-9.3; CF Div 2 | GATE DS + Algo PYQ set timed >=70% |
-| P8 | GATE Digital Logic | 32.6 | 2028-02-21 | 2028-03-19 |  | PW lectures (Digital Logic) + GATE Overflow PYQs | DL PYQ set timed >=70% |
-| P9 | GATE Computer Organization and Architecture | 48.8 | 2028-03-20 | 2028-04-30 |  | PW lectures (Computer Organization and Architecture) + GATE Overflow PYQs | COA PYQ set timed >=70% |
-| P10 | Interview sprint: timed OA sets, C++ questions, mock interviews | 217.3 | 2028-05-01 | 2028-11-03 |  | CF virtual contests; NeetCode 150 (missed patterns only); learncpp | 8 timed OA-style sets; 4 mock interviews logged |
-| P11 | GATE OS | 40.7 | 2028-11-04 | 2028-12-08 |  | PW lectures (Operating System) + GATE Overflow PYQs | OS PYQ set timed >=70% |
-| P12 | GATE DBMS (4 wk), then Computer Networks (5 wk) | 73.2 | 2028-12-09 | 2029-02-09 |  | PW lectures (Databases, Computer Networks) + GATE Overflow PYQs | DBMS and CN PYQ sets timed >=70% |
-| P-extra | Items that sit in no block (essential first); they run before the next fixed block | 73.5 | 2029-02-10 | 2029-03-16 |  | Syllabus rows with no block |  |
+| P16 | Python for data and ML basics: pandas, then scikit-learn models and time-ordered validation | 33 | 2027-10-12 | 2027-11-08 |  | Kaggle Learn (Pandas, Intro to Machine Learning, Intermediate Machine Learning); scikit-learn user guide (logistic regression, gradient boosting, TimeSeriesSplit) | Logistic regression and gradient boosting fitted on a public dataset with TimeSeriesSplit, results written up on one page |
+| P6 | GATE Programming and DS + Algorithms (10 wk), then trees, DSU, MST, segment tree (4 wk) | 153.1 | 2027-11-09 | 2028-03-19 |  | PW lectures (Programming and DS, Algorithms) + GATE Overflow PYQs; CPH ch 14-15, 9.2-9.3; CF Div 2 | GATE DS + Algo PYQ set timed >=70% |
+| P8 | GATE Digital Logic | 32.6 | 2028-03-20 | 2028-04-16 |  | PW lectures (Digital Logic) + GATE Overflow PYQs | DL PYQ set timed >=70% |
+| P9 | GATE Computer Organization and Architecture | 48.8 | 2028-04-17 | 2028-05-28 |  | PW lectures (Computer Organization and Architecture) + GATE Overflow PYQs | COA PYQ set timed >=70% |
+| P10 | Interview sprint: timed OA sets, C++ questions, mock interviews | 27 | 2028-05-29 | 2028-06-20 |  | CF virtual contests; NeetCode 150 (missed patterns only); learncpp | 8 timed OA-style sets; 4 mock interviews logged |
+| P11 | GATE OS | 40.7 | 2028-06-21 | 2028-07-25 |  | PW lectures (Operating System) + GATE Overflow PYQs | OS PYQ set timed >=70% |
+| P12 | GATE DBMS (4 wk), then Computer Networks (5 wk) | 73.2 | 2028-07-26 | 2028-09-26 |  | PW lectures (Databases, Computer Networks) + GATE Overflow PYQs | DBMS and CN PYQ sets timed >=70% |
+| P-extra | Items that sit in no block (essential first); they run before the next fixed block | 73.5 | 2028-09-27 | 2028-11-28 |  | Syllabus rows with no block |  |
 | P15 | Interview prep for full-time recruiting | 81.4 | 2029-08-01 | 2029-09-24 | 2029-08-01 | CF virtual contests; NeetCode 150 (missed patterns only); Brainstellar; Zetamac | 8 timed OA-style sets; 6 mock interviews logged |
 | P13 | GATE full mocks and CS revision | 32.6 | 2029-12-21 | 2030-01-17 | 2029-12-21 | Paid mock series (only spend); own error log | 8 full mocks; last 3 in the target rank band |
 <!-- /gen:lane-p -->
@@ -142,8 +143,8 @@ Margin in days, no exam weeks / reference windows, at 22 h a week. Negative = th
 | ICPC27, 2027-10-15 | P5 | 4 / -40 | Graphs, DP |
 | PROS28, 2028-04-14 | M9 | -30 / -132 | Probability and expected value |
 | HFT28, 2028-07-01 | Projects Stage 2 (project hours, docs/11) | 25 / -43 | The quant dev signal; tracked in the Projects view, not in the study lanes |
-| GATE30, 2030-02-02 (main attempt, default) | M10, M11, M13, M15, P6, P8, P9, P11, P12; final: M16, P13 | 346 / 210 (content); 16 / 16 (final) | All GATE subjects, then the fixed final revision from 21 Dec 2029 |
-| GATE29, 2029-02-03 (practice attempt; main if you choose 2029) | M10, M11, M13, M15, P6, P8, P9, P11, P12; final: M16, P13 | -18 / -154 (content); -97 / -233 (final) | Same engine with the GATE 2029 layout (final revision fixed from 21 Dec 2028) |
+| GATE30, 2030-02-02 (main attempt, default) | M10, M11, M13, M15, P6, P8, P9, P11, P12; final: M16, P13 | 385 / 249 (content); 16 / 16 (final) | All GATE subjects, then the fixed final revision from 21 Dec 2029 |
+| GATE29, 2029-02-03 (practice attempt; main if you choose 2029) | M10, M11, M13, M15, P6, P8, P9, P11, P12; final: M16, P13 | 8 / -128 (content); -7 / -143 (final) | Same engine with the GATE 2029 layout (final revision fixed from 21 Dec 2028) |
 <!-- /gen:feeders -->
 
 PROS27 (Apr 2027) has no feeder block: Python is enough to take part. GATE29REG and GATE30REG (registration) feed nothing; do not miss them. The app warns when a block's projected end passes the deadline it feeds.

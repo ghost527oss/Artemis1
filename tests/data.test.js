@@ -160,7 +160,7 @@ test('default settings', () => {
   assert.equal(data.docsExampleStart, '2026-12-21'); // docs tables only, never the effective start
   assert.equal(data.settings.planStart, '');          // automatic
   assert.deepEqual(data.settings.busyPeriods, []);
-  assert.deepEqual(data.settings.capacity, { college: '', holiday: 38, exam: 3 }); // hours/week not set until the user enters them
+  assert.deepEqual(data.settings.capacity, { college: '', holiday: 35, exam: 3 }); // hours/week not set until the user enters them
   assert.equal(data.settings.gateTarget, 2030);          // GATE 2030 is the default main attempt
 });
 

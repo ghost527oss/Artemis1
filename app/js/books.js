@@ -10,6 +10,7 @@
  *   books: [{id, title, author, edition, unit, total|null, pageStart|null, pageEnd|null, role: 'primary'|'companion'|'practice',
  *            verified, source, topicsSource, topicsVerified, note?, caution, rowWord, chaptersNote?}]
  *   items: [{id, book, key, title, unit: 'pages'|'chapters'|'lectures'|'problems'|'exercises', total|null, pageStart|null, pageEnd|null,
+ *            hoursPer?: estimated hours for one unit (rows of the Python/ML and interview-sprint blocks; the engine uses it instead of the book rate),
  *            tag: 'essential'|'stretch'|'optional', tagReason, verified, source, note?, goals, skip, track,
  *            topics: [{id, key, title, page|null, tag, skip, reason, judgment?}], topicsVerified, atomic, topicsSource}]
  *     atomic:true marks a row that is one unit with no sections by nature (a lecture, a problem set, open-ended practice).
@@ -83,6 +84,7 @@
       tag: o.tag, tagReason: o.why, verified: o.verified !== false, source: o.source, note: o.note || '', skip: !!o.skip, track: !!o.track,
       topics: topics, topicsVerified: o.atomic ? true : topicsVerified && secs.length > 0, atomic: !!o.atomic, topicsSource: o.topicsSource || o.source
     };
+    if (o.hoursPer) it.hoursPer = o.hoursPer;
     if (byId[id]) throw new Error('duplicate item ' + id);
     byId[id] = it; items.push(it);
     return it;
@@ -257,21 +259,33 @@
 
   /* ---- Stat 110: one row per lecture (optional companion to Ross) ---- */
   Object.keys(TOC.stat110).forEach(function (k) {
-    chapter('stat110', k, { atomic: true, unit: 'lectures', total: 1, tag: 'optional', why: 'Companion to Ross. Watch the lecture that matches the Ross chapter you are on.', skip: false, source: URL.stat110, note: 'Lecture titles read from the YouTube playlist page (Lectures 1-34).' });
+    chapter('stat110', k, { atomic: true, unit: 'lectures', total: 1, tag: 'optional', why: 'Optional companion, not needed for the plan. Free lectures if Ross feels dry; its strategic practice sets are free extra problems. Watch the lecture that matches the Ross chapter you are on.', skip: false, source: URL.stat110, note: 'Lecture titles read from the YouTube playlist page (Lectures 1-34).' });
   });
-  /* ---- Blitzstein and Hwang: chapter titles come from the plan (docs/02), not from a source ---- */
-  ['Probability and counting', 'Conditional probability', 'Random variables and their distributions', 'Expectation', 'Continuous random variables', 'Moments', 'Joint distributions', 'Transformations', 'Conditional expectation', 'Inequalities and limit theorems'].forEach(function (t, i) {
-    chapter('bh', String(i + 1), { title: 'Ch ' + (i + 1) + ' ' + t, tag: 'optional', why: 'Optional alternative explanation; Ross is the tracked book.', skip: true, verified: false, topicsVerified: false, source: 'http://probabilitybook.net/', note: 'Chapter titles come from your plan (docs/02). The book is a Google Drive PDF the checker could not read.' });
-  });
-
   /* ---- MIT 6.006 (Spring 2020): problem sets 0-8 from the OCW assignments page ---- */
   for (var ps = 0; ps <= 8; ps++) {
     chapter('mit6006', 'ps' + ps, { title: 'Problem Set ' + ps, unit: 'exercises', total: 1, tag: ps === 0 ? 'optional' : 'essential', why: ps === 0 ? 'A warm-up on the course tools and LaTeX; the algorithms start at Problem Set 1.' : 'Core algorithms practice for GATE and interviews.', skip: ps === 0, source: URL.o6006, atomic: true, note: 'Problem Sets 0-8 are listed on the Spring 2020 OCW page; the offering you use may differ. The plan needs about 6 of them.' });
   }
   /* ---- LeetCode: the NeetCode 150 list, 18 patterns, problems as topics ---- */
   Object.keys(TOC.leetcode).forEach(function (k) {
-    chapter('leetcode', k, { unit: 'problems', total: TOC.leetcode[k].s.length, tag: 'stretch', why: 'Interview practice; do after the CSES core. The NeetCode 150 list is your target.', source: URL.neetcode, topicsSource: URL.neetcodeData, note: 'Pattern names and problems read from the NeetCode data file (neetcode150 flag, 150 problems).' });
+    chapter('leetcode', k, { unit: 'problems', total: TOC.leetcode[k].s.length, tag: 'optional', why: 'Practise only the patterns you miss; promote one to Essential when a mock shows a gap. The plan\'s interview sprint is about 40 h, not the whole list.', source: URL.neetcode, topicsSource: URL.neetcodeData, note: 'Pattern names and problems read from the NeetCode data file (neetcode150 flag, 150 problems).' });
   });
+  /* ---- Python for data and ML basics (block P16): Kaggle Learn courses and scikit-learn user guide sections. Hours are estimates (hoursPer = hours for one row). ---- */
+  var KAGGLE_NOTE = 'Course title and one-line description checked on the course page (kaggle.com/learn, checked 2026-12-24). The lesson list and the course hours are drawn by JavaScript, so the checker could not read them: the hours here are an estimate and the topic list is empty. Add lessons from your own view of the course.';
+  [['pandas', 11, 'Pandas course: the data skills every later step uses. About 10-15 h is the plan estimate.'],
+   ['intro-ml', 5, 'First models, validation and overfitting. Part of the 15-25 h ML basics estimate.'],
+   ['intermediate-ml', 6, 'Missing values, categorical data, pipelines and leakage. Part of the 15-25 h ML basics estimate.']].forEach(function (c) {
+    chapter('pyml', c[0], { title: TOC.pyml[c[0]].t, unit: 'lectures', total: 1, tag: 'essential', why: c[2], hoursPer: c[1], verified: false, source: 'https://www.kaggle.com/learn/' + ({ pandas: 'pandas', 'intro-ml': 'intro-to-machine-learning', 'intermediate-ml': 'intermediate-machine-learning' })[c[0]], note: KAGGLE_NOTE });
+  });
+  var SK_NOTE = 'Section numbers and titles read from the scikit-learn 1.10 user guide pages (checked 2026-12-24). The hours are an estimate.';
+  [['logreg', 3, 'Logistic regression: the baseline classifier for Projects Stage 3 and for ML interviews.', 'https://scikit-learn.org/stable/modules/linear_model.html#logistic-regression'],
+   ['gbm', 3, 'Gradient-boosted trees: the second model of Projects Stage 3.', 'https://scikit-learn.org/stable/modules/ensemble.html#gradient-boosted-trees'],
+   ['tss', 2, 'Time-ordered validation: why random splits leak the future (Projects Stage 3).', 'https://scikit-learn.org/stable/modules/cross_validation.html#cross-validation-of-time-series-data']].forEach(function (c) {
+    chapter('sklearn', c[0], { title: TOC.sklearn[c[0]].t, unit: 'lectures', total: 1, tag: 'essential', why: c[2], hoursPer: c[1], source: c[3], note: SK_NOTE });
+  });
+  /* ---- Interview sprint (block P10): the tracked items that make the 4-week sprint real. Hours per set and per mock are estimates. ---- */
+  var SPRINT_NOTE = 'The plan\'s interview sprint (docs/06: 8 timed online-assessment sets and 4 mock interviews). About 2.5 h per set including the review and 1 h per mock are estimates: log sessions and the rate follows your own pace.';
+  chapter('sprint', 'oa', { title: 'Timed online-assessment sets (8)', unit: 'exercises', total: 8, tag: 'essential', why: 'The sprint needs real timed practice, not the whole NeetCode list. Use Codeforces Div 2 virtual contests or any timed set.', hoursPer: 2.5, atomic: true, verified: false, source: URL.cf, note: SPRINT_NOTE });
+  chapter('sprint', 'mock', { title: 'Mock interviews (4)', unit: 'exercises', total: 4, tag: 'essential', why: 'Talking through solutions aloud is the skill the sprint trains. Use a friend or a recorded session.', hoursPer: 1, atomic: true, verified: false, source: URL.cf, note: SPRINT_NOTE });
   /* ---- Codeforces: no chapters ---- */
   chapter('codeforces', 'all', { id: 'codeforces', title: 'Codeforces practice', unit: 'problems', total: null, tag: 'essential', why: 'Open-ended contest practice. No fixed total, so the pace engine counts solved problems only.', source: URL.cf, verified: false, atomic: true, note: 'Open-ended: there are no chapters. Tick it when you reach your rating goal.' });
 
@@ -355,7 +369,7 @@
   /* ---- goals: gate (GATE CS), quant, aiml (AI/ML), swe (software engineering) ---- */
   var BOOK_GOALS = {
     rosen: ['gate'], ads: ['gate'], ross: ['gate', 'quant', 'aiml'], strang: ['gate', 'aiml', 'quant'], o1801: ['gate', 'aiml', 'quant'], o1806: ['gate', 'aiml', 'quant'],
-    cph: ['swe'], cses: ['swe', 'quant'], learncpp: ['swe', 'quant'], stat110: ['quant', 'aiml'], bh: ['quant'],
+    cph: ['swe'], cses: ['swe', 'quant'], learncpp: ['swe', 'quant'], stat110: ['quant', 'aiml'], pyml: ['quant', 'aiml'], sklearn: ['quant', 'aiml'], sprint: ['swe', 'quant'],
     mit6006: ['gate', 'swe'], leetcode: ['swe'], codeforces: ['swe', 'quant'],
     o18650: ['quant', 'aiml'], wasser: ['quant', 'aiml'],
     o1802: ['gate', 'aiml'], pw: ['gate'], gateoverflow: ['gate'], quantpz: ['quant']
@@ -390,7 +404,9 @@
     { id: 'cses', title: 'CSES Problem Set (first 10 sections)', author: 'CSES', edition: 'checked 2026-12-20', unit: 'problems', pageStart: null, pageEnd: null, role: 'practice', verified: true, source: URL.cses, topicsSource: URL.cses, topicsVerified: true },
     { id: 'learncpp', title: 'learncpp.com', author: 'Alex', edition: 'site as of 2026-12-20', unit: 'lectures', pageStart: null, pageEnd: null, role: 'primary', verified: true, source: URL.learncpp, topicsSource: URL.learncpp, topicsVerified: true },
     { id: 'stat110', title: 'Harvard Stat 110', author: 'Joe Blitzstein', edition: 'YouTube playlist', unit: 'lectures', pageStart: null, pageEnd: null, role: 'companion', verified: true, source: URL.stat110, topicsSource: URL.stat110, topicsVerified: true },
-    { id: 'bh', title: 'Introduction to Probability', author: 'Blitzstein and Hwang', edition: '2nd', unit: 'chapters', pageStart: null, pageEnd: null, role: 'companion', verified: false, source: 'http://probabilitybook.net/', topicsSource: 'http://probabilitybook.net/', topicsVerified: false },
+    { id: 'pyml', title: 'Kaggle Learn: Pandas and machine learning courses', author: 'Kaggle', edition: 'free micro-courses, titles checked 2026-12-24', unit: 'lectures', pageStart: null, pageEnd: null, role: 'primary', verified: false, source: 'https://www.kaggle.com/learn', topicsSource: 'https://www.kaggle.com/learn', topicsVerified: false, note: 'Block: Python for data and ML. The three course titles were read from their pages; lessons and hours are drawn by JavaScript and could not be read, so the hours are estimates.' },
+    { id: 'sklearn', title: 'scikit-learn user guide (three sections)', author: 'scikit-learn developers', edition: 'version 1.10, checked 2026-12-24', unit: 'lectures', pageStart: null, pageEnd: null, role: 'primary', verified: true, source: 'https://scikit-learn.org/stable/user_guide.html', topicsSource: 'https://scikit-learn.org/stable/user_guide.html', topicsVerified: true, note: 'Block: Python for data and ML. Logistic regression (1.1.11), gradient-boosted trees (1.11.1) and cross validation of time series data (3.1.2.6), read from the guide.' },
+    { id: 'sprint', title: 'Interview sprint (timed sets and mock interviews)', author: 'your plan', edition: 'docs/06', unit: 'exercises', pageStart: null, pageEnd: null, role: 'practice', verified: false, source: URL.cf, topicsSource: URL.cf, topicsVerified: true, note: 'Block: Interview sprint. 8 timed online-assessment sets and 4 mock interviews; the hours are estimates.' },
     { id: 'mit6006', title: 'MIT 6.006 Introduction to Algorithms', author: 'MIT', edition: 'Spring 2020', unit: 'exercises', pageStart: null, pageEnd: null, role: 'practice', verified: true, source: URL.o6006, topicsSource: URL.o6006, topicsVerified: true },
     { id: 'leetcode', title: 'LeetCode interview problems (NeetCode 150)', author: 'LeetCode, NeetCode', edition: 'NeetCode 150', unit: 'problems', pageStart: null, pageEnd: null, role: 'practice', verified: true, source: URL.neetcode, topicsSource: URL.neetcodeData, topicsVerified: true },
     { id: 'codeforces', title: 'Codeforces', author: 'Codeforces', edition: 'ongoing', unit: 'problems', pageStart: null, pageEnd: null, role: 'practice', verified: false, source: URL.cf, topicsSource: URL.cf, topicsVerified: false },
@@ -403,7 +419,7 @@
   ];
 
   // Word for one row in "X of Y ___ done", and a note shown inside the expanded book where it matters.
-  var ROW_WORD = { cses: 'sections', o1801: 'units', o1806: 'units', o1802: 'units', stat110: 'lectures', mit6006: 'problem sets', leetcode: 'patterns', codeforces: 'goals', gateoverflow: 'subjects', pw: 'subjects', quantpz: 'sets', o18650: 'topics' };
+  var ROW_WORD = { cses: 'sections', o1801: 'units', o1806: 'units', o1802: 'units', stat110: 'lectures', pyml: 'courses', sklearn: 'sections', sprint: 'items', mit6006: 'problem sets', leetcode: 'patterns', codeforces: 'goals', gateoverflow: 'subjects', pw: 'subjects', quantpz: 'sets', o18650: 'topics' };
   var CAUTION = {
     ads: 'Added because Rosen 8th has no monoids or groups. Chapters and sections are verified; the hours per chapter are an estimate until you log sessions.',
     pw: 'PW lecture lists were not checked, and no lecture count is assumed. Enter your own number of lectures for each subject; until you do, the plan uses the block\'s planned weeks. The topics are the official GATE 2027 topics.',
@@ -411,11 +427,12 @@
     o18650: 'The OCW course lists 11 problem sets, with no solutions, and no exams. The plan counts the problem sets inside the assumed 4 h per session, so there is no exam to sit.',
     quantpz: 'These sets come from your plan; no source lists their contents. Add the puzzles you solve as topics.',
     gateoverflow: 'One timed past-question set per subject. There is no fixed total, so tick a subject when its set passes.',
-    bh: 'The chapter titles come from your plan and were not checked: the book is a Google Drive PDF the checker could not read. It is only an optional alternative to Ross.',
     mit6006: 'The Spring 2020 OCW page lists Problem Sets 0 to 8. The plan needs about 6 of them: skip the ones your offering lacks.',
-    leetcode: 'The NeetCode 150 list: 18 patterns, 150 problems.',
+    leetcode: 'The NeetCode 150 list: 18 patterns, 150 problems. Optional by default: practise only the patterns you miss, and promote one to Essential (Priority, in its chapter) when a mock shows a gap.',
     codeforces: 'Open-ended: there are no chapters and no total, so tick it when you reach your rating goal.',
-    stat110: 'One row per lecture. The playlist page lists lectures 1 to 34.'
+    pyml: 'Kaggle titles were read from the course pages, but the lessons and course hours load by JavaScript and could not be read. The hours are estimates, and you add the lessons from the course page yourself.',
+    sprint: 'The hours (about 2.5 h per timed set, 1 h per mock interview) are estimates. Log sessions and the plan follows your own pace.',
+    stat110: 'Optional companion, not needed for the plan: free lectures if Ross feels dry; its strategic practice sets are free extra problems. One row per lecture; the playlist page lists lectures 1 to 34.'
   };
   books.forEach(function (b) {
     var its = items.filter(function (i) { return i.book === b.id; });
@@ -428,7 +445,6 @@
   var mappings = [
     { from: 'Stat 110 lectures', to: 'Ross ch 1-9', note: 'Stat 110 runs about ch 1-8 of Ross in a different order (story proofs, Bayes and LOTUS early, Markov chains last). Ross ch 9 (Poisson process) is only partly covered and ch 10 (Simulation) not at all. Use Stat 110 per topic, not per lecture number.', verified: false },
     { from: '18.06SC units', to: 'Strang LAIA ch 1-6', note: 'OCW readings follow the author\'s Introduction to Linear Algebra, whose chapter order differs from LAIA. Unit I is about LAIA ch 1-2, Unit II about ch 3-5, Unit III about ch 5-6 plus FFT and Jordan form in the appendix. LAIA ch 7-8 have no lectures.', verified: false },
-    { from: 'Blitzstein and Hwang', to: 'Ross', note: 'Kept as an optional alternative. Its chapters 1-10 cover similar ground in a different order; the plan tracks Ross.', verified: false },
     { from: 'Wasserman chapters', to: '18.650 sessions', note: '18.650 sessions are the lectures and are counted by the pace engine (4 h per session, problem sets included). Wasserman chapters are reading and exercises inside those hours, so they are tracked but not counted twice. Pairs: ch 5 and 6 with introduction and parametric inference; ch 7 and 10 with goodness of fit and hypothesis testing; ch 9 with maximum likelihood and method of moments; ch 11 with Bayesian statistics; ch 13 with regression and the logistic part of GLMs. Wasserman has no chapter for PCA or Poisson regression.', verified: false },
     { from: 'Rosen ch 6-8', to: 'Ross ch 1-3', note: 'Counting and discrete probability overlap. Do Ross; use Rosen for counting exercises.', verified: false }
   ];
@@ -442,7 +458,7 @@
   var legacyIds = {
     'rosen-logic': ['rosen-1'], 'rosen-structures': ['rosen-2', 'rosen-3', 'rosen-4'], 'rosen-induction': ['rosen-5'], 'rosen-counting': ['rosen-6', 'rosen-7', 'rosen-8'],
     'rosen-graphs': ['rosen-9', 'rosen-10', 'rosen-11'], 'rosen-boolean': ['rosen-12', 'rosen-13'],
-    'stat110-all': Object.keys(TOC.stat110).map(function (k) { return 'stat110-' + k; }), 'bh-all': ['bh-1'],
+    'stat110-all': Object.keys(TOC.stat110).map(function (k) { return 'stat110-' + k; }),
     'mit6006-psets': ['mit6006-ps1', 'mit6006-ps2', 'mit6006-ps3', 'mit6006-ps4', 'mit6006-ps5', 'mit6006-ps6', 'mit6006-ps7', 'mit6006-ps8'],
     'leetcode-150': Object.keys(TOC.leetcode).map(function (k) { return 'leetcode-' + k; }),
     'clrs-1': ['clrs-3', 'clrs-4'], 'clrs-2': ['clrs-6', 'clrs-7', 'clrs-8'], 'clrs-3': ['clrs-15', 'clrs-16'], 'clrs-4': ['clrs-22', 'clrs-23', 'clrs-24', 'clrs-25'],
@@ -479,6 +495,8 @@
     books: ['clrs', 'mano', 'coa', 'ostep', 'korth', 'kurose', 'sipser', 'aho', 'islp', 'harris', 'd2l'],
     blocks: ['M18', 'M19', 'M20'],
     // GATE books whose subject is one PW row: a saved log of such a book moves to that row.
+    // Version 10 removed the optional alternative probability book (id prefix bh). store.js archives its saved progress, topics and log links.
+    v10: { books: ['bh'], blocks: [] },
     pwSubject: { mano: 'pw-DL', coa: 'pw-CO', ostep: 'pw-OS', korth: 'pw-DB', kurose: 'pw-CN', sipser: 'pw-TC', aho: 'pw-CD' }
   };
 

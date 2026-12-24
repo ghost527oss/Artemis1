@@ -33,7 +33,7 @@ At 22 h the example below is lane M 10 h + lane P 8 h + drills about 3 h + revie
 | Sunday review | 1 | Log totals, top 2 mistake tags, opportunity check on clist and job boards |
 | GATE General Aptitude, from 2 Sep 2029 (3 Sep 2028 if GATE 2029 is the main attempt) | 0.75 | One timed GA section from a past paper on Sunday, inside the Lane P hours |
 
-Example (the app's Planner suggests this pattern):
+Example (the pattern the app's "This week, day by day" on Targets follows):
 
 | Day | Lane M | Lane P | Drills |
 |---|---|---|---|
@@ -55,6 +55,12 @@ Example (the app's Planner suggests this pattern):
 | Sunday review | 1 |
 
 Use holidays to finish blocks early or clear the revision queue, not to add a third subject.
+
+In the app: Settings, "Add holiday week" (Monday to Sunday, several allowed, each removable) and "Hours per holiday week" (default 35). Those weeks use that figure in the projection, the weekly targets and the Dashboard chart, and they stay out of your term-week average. An exam week stays drills only.
+
+## How to mark progress
+
+Every done state comes from logged work or one tick, never typed twice. Log session updates targets, chapters and blocks. A study task on Targets opens Log session already filled in and shows done once the logged units cover it. A test score logged in Log session ticks the exit test when it reaches the pass mark (manual tick stays as an override). Numeric year goals take their level from your scores; text goals stay manual.
 
 ## Exam week (0-5 h)
 

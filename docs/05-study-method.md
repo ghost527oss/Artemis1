@@ -74,6 +74,7 @@ Every Sunday: take the top 2 tags from the last 4 weeks and turn them into a pre
 - H-hours: time on problems you cannot yet solve easily, unaided, or under timed test conditions.
 - Total hours are not H-hours. Track both.
 - Trusted metrics: H-hours, unaided solve rate on unseen problems in a fixed difficulty band, retention score, timed test scores, sleep.
+- Marking progress: log the work (Log session) and log test scores in the same place. The app derives chapter, block, exit-test and numeric year-goal status from them; the only hand ticks are the ones you choose to override.
 
 ## Load progression
 

@@ -68,7 +68,9 @@ The Syllabus now has three levels: book, one row per real chapter, topics (secti
 | `cses` | CSES Problem Set | 10 | 258 | yes | yes | [chapters](https://cses.fi/problemset/), [sections](https://cses.fi/problemset/) |
 | `learncpp` | learncpp.com | 31 | 335 | yes | yes | [chapters](https://www.learncpp.com/), [sections](https://www.learncpp.com/) |
 | `stat110` | Harvard Stat 110 | 34 | 0 | yes | yes | [chapters](https://www.youtube.com/playlist?list=PL2SOU6wwxB0uwwH80KTQ6ht66KWxbzTIo), [sections](https://www.youtube.com/playlist?list=PL2SOU6wwxB0uwwH80KTQ6ht66KWxbzTIo) |
-| `bh` | Introduction to Probability | 10 | 0 | no | no | [chapters](http://probabilitybook.net/), [sections](http://probabilitybook.net/) |
+| `pyml` | Kaggle Learn: Pandas and machine learning courses | 3 | 0 | no (lessons and hours not readable) | no | [Kaggle Learn](https://www.kaggle.com/learn) |
+| `sklearn` | scikit-learn user guide (three sections) | 3 | 6 | yes | yes | [user guide](https://scikit-learn.org/stable/user_guide.html) |
+| `sprint` | Interview sprint (timed sets and mock interviews) | 2 | 0 | no (plan rows) | yes | [Codeforces](https://codeforces.com/) |
 | `mit6006` | MIT 6.006 Introduction to Algorithms | 9 | 0 | yes | yes | [chapters](https://ocw.mit.edu/courses/6-006-introduction-to-algorithms-spring-2020/pages/assignments/), [sections](https://ocw.mit.edu/courses/6-006-introduction-to-algorithms-spring-2020/pages/assignments/) |
 | `leetcode` | LeetCode interview problems | 18 | 150 | yes | yes | [chapters](https://neetcode.io/practice), [sections](https://github.com/neetcode-gh/leetcode/blob/main/.problemSiteData.json) |
 | `codeforces` | Codeforces | 1 | 0 | no | no | [chapters](https://codeforces.com/), [sections](https://codeforces.com/) |
@@ -93,7 +95,7 @@ Source notes:
 - **LeetCode.** The NeetCode 150 list: 18 patterns and 150 problems from the `neetcode150` flag in the [neetcode-gh data file](https://github.com/neetcode-gh/leetcode/blob/main/.problemSiteData.json).
 - **Wasserman, All of Statistics.** Chapter titles and printed page ranges of all 24 chapters, from the Springer chapter records (fifth pass). Sections not read, so topics are unverified.
 - **PW lectures.** One row per GATE subject; topics are the official GATE 2027 topics (below). The PW lecture list was not checked (fifth pass).
-- **Not read from any source:** Blitzstein and Hwang (chapter titles come from the plan), Codeforces (open-ended), GATE Overflow subject sets, Brainstellar, Mosteller and Zhou sets, the Wasserman section titles, the PW lecture lists.
+- **Not read from any source:** the Kaggle lesson lists and course hours, the interview-sprint hours, Codeforces (open-ended), GATE Overflow subject sets, Brainstellar, Mosteller and Zhou sets, the Wasserman section titles, the PW lecture lists.
 
 ### GATE syllabus
 
@@ -252,20 +254,32 @@ The five GATE subjects' books were replaced by one study source per subject: PW 
 
 Books: CLRS (`clrs`), Morris Mano (`mano`), Hamacher (`coa`), OSTEP (`ostep`), Korth (`korth`), Kurose and Ross (`kurose`), Sipser (`sipser`), Aho (`aho`), ISLP (`islp`), Dive into Deep Learning (`d2l`), Harris, Trading and Exchanges (`harris`). Blocks: M18 (ML depth), M19 (market microstructure), M20 (deep learning basics). Their chapter lists, section lists and page ranges in the earlier passes no longer apply. Saved progress, logs, topic ticks, skips and your own topics for them are archived, not deleted (store version 6, see README).
 
+## Sixth pass: Python for data and ML basics, interview sprint, removals (24 Dec 2026)
+
+Checked on 24 Dec 2026 with page fetches.
+
+- **Kaggle Learn** ([kaggle.com/learn](https://www.kaggle.com/learn)). All four pages answer. Titles read from the page titles: "Learn Pandas Tutorials" ([pandas](https://www.kaggle.com/learn/pandas), "Solve short hands-on challenges to perfect your data manipulation skills"), "Learn Intro to Machine Learning Tutorials" ([intro-to-machine-learning](https://www.kaggle.com/learn/intro-to-machine-learning), "Learn the core ideas in machine learning, and build your first models") and "Learn Intermediate Machine Learning Tutorials" ([intermediate-machine-learning](https://www.kaggle.com/learn/intermediate-machine-learning), "Handle missing values, non-numeric values, data leakage, and more"). The lesson lists and the hours of each course are drawn by JavaScript and were not in the page the checker received, so those rows are marked unverified and use estimates: Pandas about 11 h (plan range 10-15 h), Intro to Machine Learning about 5 h and Intermediate Machine Learning about 6 h.
+- **scikit-learn user guide** (version 1.10, [scikit-learn.org/stable](https://scikit-learn.org/stable/)). Section numbers and titles read from the pages: 1.1.11 Logistic regression ([linear_model](https://scikit-learn.org/stable/modules/linear_model.html#logistic-regression); 1.1.11.1 Binary Case, 1.1.11.2 Multinomial Case, 1.1.11.3 Solvers), 1.11.1 Gradient-boosted trees ([ensemble](https://scikit-learn.org/stable/modules/ensemble.html#gradient-boosted-trees); 1.11.1.1 Histogram-Based Gradient Boosting, 1.11.1.2 GradientBoostingClassifier and GradientBoostingRegressor) and 3.1.2.6 Cross validation of time series data ([cross_validation](https://scikit-learn.org/stable/modules/cross_validation.html#cross-validation-of-time-series-data); 3.1.2.6.1 Time Series Split). The guide gives no hours: 3 h, 3 h and 2 h are estimates.
+- **Block hours.** The Python for data and ML block is about 33 h: Pandas 11 h, ML basics 19 h (intro 5, intermediate 6, logistic regression 3, gradient boosting 3, time-series split 2) and the 3 h exit test. The plan range is 25-35 h.
+- **Interview sprint.** Timed online-assessment sets (8) at about 2.5 h each and mock interviews (4) at about 1 h each: about 24 h plus the 3 h exit test, so about 27 h. Estimates.
+- **Removed.** The optional alternative probability book (`bh`) left the app. Saved progress for it goes to the archive (Settings shows the count). Harvard Stat 110 stays as an optional companion: every lecture is Optional and the book stays collapsed in the Syllabus.
+
 ## Unverified (flagged `verified: false` or `topicsVerified: false` in the app)
 
-- `bh`: `bh-1`, `bh-2`, `bh-3`, `bh-4`, `bh-5`, `bh-6`, `bh-7`, `bh-8`, `bh-9`, `bh-10`
+- `pyml` (titles checked, lessons and hours not readable): `pyml-pandas`, `pyml-intro-ml`, `pyml-intermediate-ml`
+- `sprint` (plan rows, hours are estimates): `sprint-oa`, `sprint-mock`
 - `codeforces`: `codeforces`
 - `quantpz`: `quantpz-1`, `quantpz-2`, `quantpz-3`, `quantpz-4`
 - `gateoverflow`: `gateoverflow-1`, `gateoverflow-2`, `gateoverflow-3`, `gateoverflow-4`, `gateoverflow-5`, `gateoverflow-6`, `gateoverflow-7`, `gateoverflow-8`, `gateoverflow-9`, `gateoverflow-10`, `gateoverflow-11`, `gateoverflow-12`
 - `pw`: `pw-DL`, `pw-CO`, `pw-PD`, `pw-AL`, `pw-TC`, `pw-CD`, `pw-OS`, `pw-DB`, `pw-CN`, `pw-GA` (the lecture list is unverified; the topics inside are official)
 - `wasser` (chapters verified, sections not read): `wasser-1`, `wasser-2`, `wasser-3`, `wasser-4`, `wasser-5`, `wasser-6`, `wasser-7`, `wasser-8`, `wasser-9`, `wasser-10`, `wasser-11`, `wasser-12`, `wasser-13`, `wasser-14`, `wasser-15`, `wasser-16`, `wasser-17`, `wasser-18`, `wasser-19`, `wasser-20`, `wasser-21`, `wasser-22`, `wasser-23`, `wasser-24`
 
-Books: `bh`, `codeforces`, `pw`, `gateoverflow`, `quantpz`, `wasser`.
+Books: `pyml`, `sprint`, `codeforces`, `pw`, `gateoverflow`, `quantpz`, `wasser`.
 
 | Group | Why unverified |
 |---|---|
-| `bh` | The site redirects to a Google Drive PDF that could not be read. Chapter titles come from the plan. Optional alternative to Ross, listed under Not needed. |
+| `pyml` | The Kaggle Learn pages answer (checked 24 Dec 2026) and carry the course title and a one-line description, but the lesson list and the course hours are drawn by JavaScript, so the checker could not read them. Hours are estimates (Pandas about 11 h, Intro and Intermediate ML about 5 h and 6 h). |
+| `sprint` | The 8 timed online-assessment sets and 4 mock interviews come from the plan (docs/06). About 2.5 h per set and 1 h per mock are estimates. |
 | `codeforces` | Open-ended; no chapters and no total. |
 | `pw` | PW content is paid; its lecture list and counts were not checked. The topics are the official GATE 2027 topics. No lecture count is assumed: you enter it. |
 | `wasser` | Chapter titles and pages read from Springer's chapter records; the section titles inside each chapter were not read. |
@@ -275,13 +289,12 @@ Books: `bh`, `codeforces`, `pw`, `gateoverflow`, `quantpz`, `wasser`.
 ## Editions
 
 - Rosen: you own the 8th edition (McGraw-Hill, ISBN 978-1-259-67651-2), and all Rosen data is for it (fourth pass). A reprint or an international copy may paginate differently: if so, change the first and last page of a chapter in its "Pages, exercises, mastery, dates, notes" editor. Settings has a Rosen edition choice; anything other than 8th only adds a notice that the data is for the 8th.
-- Ross 10th and Strang LAIA 4th: the editions named in your tracker, now verified. Blitzstein and Hwang and Stat 110 are optional companions; Strang's Introduction to Linear Algebra, used by the 18.06SC readings, is a different book from LAIA.
+- Ross 10th and Strang LAIA 4th: the editions named in your tracker, now verified. Stat 110 is an optional companion; Strang's Introduction to Linear Algebra, used by the 18.06SC readings, is a different book from LAIA.
 
 ## Where sources do not line up
 
 - **Stat 110 lectures to Ross ch 1-9.** Stat 110 runs about ch 1-8 of Ross in a different order (story proofs, Bayes and LOTUS early, Markov chains last). Ross ch 9 (Poisson process) is only partly covered and ch 10 (Simulation) not at all. Use Stat 110 per topic, not per lecture number. (unverified)
 - **18.06SC units to Strang LAIA ch 1-6.** OCW readings follow the author's Introduction to Linear Algebra, whose chapter order differs from LAIA. Unit I is about LAIA ch 1-2, Unit II about ch 3-5, Unit III about ch 5-6 plus FFT and Jordan form in the appendix. LAIA ch 7-8 have no lectures. (unverified)
-- **Blitzstein and Hwang to Ross.** Kept as an optional alternative. Its chapters 1-10 cover similar ground in a different order; the plan tracks Ross. (unverified)
 - **Rosen ch 6-8 to Ross ch 1-3.** Counting and discrete probability overlap. Do Ross; use Rosen for counting exercises. (unverified)
 
 ## Reading pace data points (estimates)

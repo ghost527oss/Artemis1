@@ -105,7 +105,7 @@ test('companion rule: hours removed per resource and scope (what the report quot
   };
   assert.deepEqual(removed('essential'), { o1806: 114 });
   assert.deepEqual(removed('core'), { o1806: 151 });
-  assert.deepEqual(removed('all'), { o1806: 151, stat110: 85, bh: 200 });
+  assert.deepEqual(removed('all'), { o1806: 151, stat110: 85 });
 });
 
 test('companion progress still counts: finishing 18.06SC unit 1 drops its kept exam time to zero', () => {
@@ -131,15 +131,16 @@ test('data and docs name Ross and Strang LAIA; B&H and Stat 110 are only optiona
     assert.ok(!/Introduction to Linear Algebra/.test(d), f);
     assert.ok(!/Stat 110 (past|final)/.test(d), f);
   }
-  assert.match(doc('03-resources.md'), /Blitzstein and Hwang, Introduction to Probability, as an alternative/);
+  assert.match(doc('03-resources.md'), /Harvard Stat 110 lectures \(free\), if Ross feels dry/);
 });
 
 /* ---------- 4. Planner reads the Targets function ---------- */
 
-test('the Planner builds its week from PC.weeklyTargets (same function as Targets), not its own suggestions', () => {
+test('the Targets week section (the old Planner) builds its week from PC.weeklyTargets, not its own suggestions', () => {
   const app = fs.readFileSync(path.join(__dirname, '..', 'app', 'js', 'app.js'), 'utf8');
-  const view = app.slice(app.indexOf('function viewPlanner'), app.indexOf('function viewLog'));
-  assert.match(view, /PC\.weeklyTargets\(state, mon, today\)/);
+  const view = app.slice(app.indexOf('function logPrefill'), app.indexOf('function viewLog'));
+  assert.match(app.slice(app.indexOf('function viewTargets'), app.indexOf('function viewTargets') + 600), /PC\.weeklyTargets\(state, mon, today\)/);
+  assert.match(view, /weekPlanSection\(today, mon, wt\)/);
   assert.ok(!/nextItems/.test(app), 'the separate syllabus-based suggestions are gone');
   assert.match(view, /GATE General Aptitude/);
   assert.match(view, /Sunday review/);
@@ -310,7 +311,7 @@ require('../app/js/store.js');
 const store = globalThis.A1.store;
 
 test('store version 9: weak and carry are kept and cleaned; version 8 saves load unchanged', () => {
-  assert.equal(store.VERSION, 9);
+  assert.equal(store.VERSION, 10);
   const raw = JSON.parse(JSON.stringify(store.defaults()));
   raw.progress = {
     'rosen-1': Object.assign({}, pr0, { pagesRead: 5, mastery: 6, weak: 'timed', carry: '2027-02-01' }),
@@ -330,7 +331,7 @@ test('store version 9: weak and carry are kept and cleaned; version 8 saves load
   old.logs = [{ id: 'a', date: '2027-01-05', lane: 'M', topic: 't', hours: 2, hHours: 1, itemId: 'rosen-1', pages: 9 }];
   old.blocksDone = { M1: '2027-02-01' }; old.ticks = { k: true }; old.settings.gateTarget = 2029;
   const m = store.normalize(old);
-  assert.equal(m.version, 9);
+  assert.equal(m.version, 10);
   assert.deepEqual(m.progress['rosen-1'], Object.assign({}, pr0, { pagesRead: 30, mastery: 7, notes: 'n' }));
   assert.equal(m.logs.length, 1); assert.equal(m.blocksDone.M1, '2027-02-01'); assert.equal(m.ticks.k, true); assert.equal(m.settings.gateTarget, 2029);
   assert.equal(P.masteryReport(m, '2027-03-01').byItem['rosen-1'].status, 'low', 'an old score is read as a score');

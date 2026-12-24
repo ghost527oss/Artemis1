@@ -107,13 +107,13 @@
   // (about 1 h exam, 1 h exam review, 1 h for the unit's problem sets); the 3 h timed exit test of the block is separate.
   var COMPANION_KEEP = { o1806: 3 };
   var LANE_OF = {
-    rosen: 'M', ads: 'M', ross: 'M', strang: 'M', o1801: 'M', o1806: 'M', stat110: 'M', bh: 'M',
-    cph: 'P', cses: 'P', learncpp: 'P', mit6006: 'P', leetcode: 'P', codeforces: 'P',
+    rosen: 'M', ads: 'M', ross: 'M', strang: 'M', o1801: 'M', o1806: 'M', stat110: 'M',
+    cph: 'P', cses: 'P', learncpp: 'P', mit6006: 'P', leetcode: 'P', codeforces: 'P', pyml: 'P', sklearn: 'P', sprint: 'P',
     o1802: 'M', o18650: 'M', wasser: 'M', gateoverflow: 'M', quantpz: 'M', pw: 'P'
   };
   var BOOK_LABEL = {
     rosen: 'Rosen', ads: 'Applied Discrete Structures', ross: 'Ross', strang: 'Strang', o1801: '18.01SC', o1806: '18.06SC', stat110: 'Stat 110',
-    bh: 'B&H', cph: 'CPH', cses: 'CSES', learncpp: 'learncpp', mit6006: '6.006', leetcode: 'LeetCode', codeforces: 'Codeforces',
+    pyml: 'Kaggle', sklearn: 'scikit-learn', sprint: 'Sprint', cph: 'CPH', cses: 'CSES', learncpp: 'learncpp', mit6006: '6.006', leetcode: 'LeetCode', codeforces: 'Codeforces',
     o1802: '18.02SC', o18650: '18.650', wasser: 'Wasserman', pw: 'PW lectures', gateoverflow: 'GATE Overflow', quantpz: 'Quant puzzles'
   };
   // Defaults in the item's unit per hour of study (reading plus working through it), and planned
@@ -127,7 +127,6 @@
     o1801: { perHour: 0.15, exPerUnit: 0, minPerEx: 0, basis: 'assumed 6-7 h per OCW part including problem sets' },
     o1806: { perHour: 0.2, exPerUnit: 0, minPerEx: 0, basis: 'assumed 5 h per OCW session including problems' },
     stat110: { perHour: 0.4, exPerUnit: 0, minPerEx: 0, basis: 'assumed 2.5 h per lecture with strategic practice' },
-    bh: { perHour: 0.05, exPerUnit: 0, minPerEx: 0, basis: 'assumed 20 h per chapter' },
     cph: { perHour: 3.5, exPerUnit: 0, minPerEx: 0, basis: 'assumed; dense pages, exercises counted in CSES' },
     cses: { perHour: 0.8, exPerUnit: 0, minPerEx: 0, basis: 'assumed 75 min per problem for a beginner' },
     learncpp: { perHour: 1.2, exPerUnit: 0, minPerEx: 0, basis: 'assumed 50 min per lesson with the quiz' },
@@ -136,6 +135,9 @@
     codeforces: { perHour: 0.5, exPerUnit: 0, minPerEx: 0, basis: 'assumed' },
     o18650: { perHour: 0.25, exPerUnit: 0, minPerEx: 0, basis: 'assumed 4 h per lecture including the problem sets; the paired Wasserman reading and exercises are inside those hours' }
   };
+  ['pyml', 'sklearn', 'sprint'].forEach(function (id) {
+    RATES[id] = { perHour: 1, exPerUnit: 0, minPerEx: 0, basis: 'estimate per row (books.js hoursPer)' };
+  });
   // Topic rows are not counted by the engine; their blocks run on planned weeks. A neutral rate keeps rateFor total.
   ['o1802', 'pw', 'wasser', 'gateoverflow', 'quantpz'].forEach(function (id) {
     RATES[id] = { perHour: 1, exPerUnit: 0, minPerEx: 0, basis: 'not used: the block runs on its planned weeks' };
@@ -148,7 +150,7 @@
     M2: ['o1801-u1', 'o1801-u2'],
     M3: ['o1801-u3', 'o1801-u4'],
     M4: range('rosen-', 2, 8),
-    M5: ['ross-1', 'ross-2', 'ross-3', 'ross-4'].concat(range('stat110-', 1, 34), range('bh-', 1, 10)),
+    M5: ['ross-1', 'ross-2', 'ross-3', 'ross-4'].concat(range('stat110-', 1, 34)),
     M6: ['o1801-u5', 'ross-5', 'ross-6'],
     M7: ['strang-1', 'strang-2', 'strang-3', 'strang-4', 'o1806-u1'],
     M8: ['strang-5', 'strang-6', 'strang-7', 'o1806-u2', 'o1806-u3'],
@@ -160,7 +162,8 @@
     P4: ['cph-7', 'cses-dp'],
     P5: ['cph-11', 'cph-12', 'cph-13', 'cph-21', 'cph-22', 'cph-24', 'cses-graph', 'cses-math'],
     P6: ['cph-9', 'cph-10', 'cph-14', 'cph-15', 'cph-16', 'cph-17', 'cph-18', 'cses-range', 'cses-tree'].concat(range('mit6006-ps', 0, 8)),
-    P10: range('leetcode-', 1, 18).concat(['codeforces']),
+    P10: range('leetcode-', 1, 18).concat(['codeforces', 'sprint-oa', 'sprint-mock']),
+    P16: ['pyml-pandas', 'pyml-intro-ml', 'pyml-intermediate-ml', 'sklearn-logreg', 'sklearn-gbm', 'sklearn-tss'],
     M17: ['o18650-intro', 'o18650-param', 'o18650-mle', 'o18650-mom', 'o18650-ht', 'o18650-gof', 'o18650-reg', 'o18650-bayes', 'o18650-pca', 'o18650-glm']
   };
   // learncpp chapters for the order-book project (Projects, Stage 1). They stay in the Books view for ticking, but their hours
@@ -241,6 +244,182 @@
   B.books.forEach(function (b) { BOOKS[b.id] = b; });
   var BOOKS_BY_ID = BOOKS;
 
+  /* ---------------- your own resources, goals, priorities, holiday weeks, test scores ---------------- */
+
+  // state.customItems: [{id: 'cu1', title, unit: 'pages'|'lectures'|'exercises'|'problems', lane: 'M'|'P', priority, goals: [goal ids],
+  // chapters: [{name, total}]}]. Each resource acts as a book and each chapter as a row, registered here so every engine function sees them.
+  // Rows with no block are scheduled by the existing tail rule (after the lane's last movable block). Rates are assumed per unit.
+  var CUSTOM_UNITS = ['pages', 'lectures', 'exercises', 'problems'];
+  var CUSTOM_RATE = { pages: 3, lectures: 0.5, exercises: 0.4, problems: 0.7 };   // units per hour, assumed (flagged as an estimate)
+  var GOAL_IDS = ['gate', 'quant', 'aiml', 'swe'];
+  var PRIORITY_VALUES = ['essential', 'stretch', 'optional', 'skip'];
+  var CUSTOM_SIG = '[]', CUSTOM = { books: [], items: [] };
+
+  function cleanCustomItem(raw) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+    var id = String(raw.id || ''), title = String(raw.title || '').trim().slice(0, 80);
+    if (!/^cu\d+$/.test(id) || !title || CUSTOM_UNITS.indexOf(raw.unit) < 0) return null;
+    var chapters = (Array.isArray(raw.chapters) ? raw.chapters : []).map(function (c) {
+      var t = Number(c && c.total), n = String((c && c.name) || '').trim().slice(0, 100);
+      return n && isFinite(t) && t > 0 && t <= 100000 ? { name: n, total: t } : null;
+    }).filter(Boolean).slice(0, 60);
+    if (!chapters.length) return null;
+    var goals = (Array.isArray(raw.goals) ? raw.goals : []).filter(function (g, i, a) { return GOAL_IDS.indexOf(g) >= 0 && a.indexOf(g) === i; });
+    return { id: id, title: title, unit: raw.unit, lane: raw.lane === 'P' ? 'P' : 'M', priority: ['essential', 'stretch', 'optional'].indexOf(raw.priority) >= 0 ? raw.priority : 'stretch', goals: goals, chapters: chapters };
+  }
+  function nextCustomId(list) {
+    var n = 0;
+    (list || []).forEach(function (r) { var m = /^cu(\d+)$/.exec(String(r && r.id)); if (m && Number(m[1]) > n) n = Number(m[1]); });
+    return 'cu' + (n + 1);
+  }
+  // Register the user's own resources (idempotent: nothing is rebuilt while customItems is unchanged). Returns {books, items}.
+  function syncCustom(state) {
+    var list = (state && Array.isArray(state.customItems)) ? state.customItems : [];
+    var sig = JSON.stringify(list);
+    if (sig === CUSTOM_SIG) return CUSTOM;
+    CUSTOM.items.forEach(function (i) { delete ITEM_BY_ID[i.id]; });
+    CUSTOM.books.forEach(function (b) { delete BOOKS[b.id]; delete LANE_OF[b.id]; delete BOOK_LABEL[b.id]; delete RATES[b.id]; });
+    var books = [], items = [];
+    list.map(cleanCustomItem).filter(Boolean).forEach(function (r) {
+      var rows = r.chapters.map(function (c, i) {
+        return { id: r.id + '-' + (i + 1), book: r.id, key: String(i + 1), title: c.name, unit: r.unit, total: c.total, pageStart: null, pageEnd: null,
+          tag: r.priority, tagReason: 'Your own resource.', verified: false, source: '', note: 'Added by you. The hours use a plan estimate until you log sessions.', skip: false, track: false,
+          topics: [], topicsVerified: true, atomic: true, topicsSource: '', goals: r.goals.slice(), custom: true };
+      });
+      var b = { id: r.id, title: r.title, author: 'You', edition: 'your own resource', unit: r.unit, pageStart: null, pageEnd: null, role: 'practice', verified: false, source: '', topicsSource: '',
+        topicsVerified: true, note: 'Added by you. Hours use an assumed rate (' + CUSTOM_RATE[r.unit] + ' ' + r.unit + ' per hour) until you log sessions.', caution: '', rowWord: 'chapters', custom: true, lane: r.lane,
+        total: rows.reduce(function (a, x) { return a + x.total; }, 0) };
+      books.push(b); BOOKS[b.id] = b; LANE_OF[b.id] = r.lane; BOOK_LABEL[b.id] = r.title;
+      RATES[b.id] = { perHour: CUSTOM_RATE[r.unit], exPerUnit: 0, minPerEx: 0, basis: 'assumed for your own resource' };
+      rows.forEach(function (x) { items.push(x); ITEM_BY_ID[x.id] = x; });
+    });
+    CUSTOM = { books: books, items: items }; CUSTOM_SIG = sig;
+    return CUSTOM;
+  }
+  // Built-in rows plus the user's own, in plan order (own rows last).
+  function allItems(state) { return B.items.concat(syncCustom(state).items); }
+  function customBooks(state) { return syncCustom(state).books; }
+  // Remove one own resource. Its logs keep their hours (the item link is cleared); its progress, topics and the resource itself go to
+  // state.archived.entries so nothing is lost. Returns a new partial state {customItems, logs, progress, topics, customTopics, priorities, archived}.
+  function removeCustomItem(state, id) {
+    var rec = (state.customItems || []).filter(function (r) { return r.id === id; })[0];
+    if (!rec) return null;
+    var pre = id + '-', arch = { entries: ((state.archived && state.archived.entries) || []).slice(), moved: ((state.archived && state.archived.moved) || []).slice() };
+    function mine(k) { return String(k).indexOf(pre) === 0; }
+    var progress = Object.assign({}, state.progress || {}), topics = Object.assign({}, state.topics || {}), ct = Object.assign({}, state.customTopics || {}), pri = Object.assign({}, state.priorities || {});
+    Object.keys(progress).forEach(function (k) { if (mine(k)) { arch.entries.push({ kind: 'progress', id: k, data: JSON.parse(JSON.stringify(progress[k])) }); delete progress[k]; } });
+    Object.keys(topics).forEach(function (k) { if (mine(k)) { arch.entries.push({ kind: 'topic', id: k, data: JSON.parse(JSON.stringify(topics[k])) }); delete topics[k]; } });
+    Object.keys(ct).forEach(function (k) { if (mine(k)) delete ct[k]; });
+    Object.keys(pri).forEach(function (k) { if (mine(k)) delete pri[k]; });
+    var logs = (state.logs || []).map(function (l) {
+      if (!l || !mine(l.itemId)) return l;
+      var c = Object.assign({}, l); c.fromItem = c.fromItem || c.itemId; delete c.itemId; return c;
+    });
+    arch.entries.push({ kind: 'customItem', id: id, data: JSON.parse(JSON.stringify(rec)) });
+    return { customItems: state.customItems.filter(function (r) { return r.id !== id; }), logs: logs, progress: progress, topics: topics, customTopics: ct, priorities: pri, archived: arch };
+  }
+
+  // Goals: settings.goals {gate, quant, aiml, swe}, all on unless set to false. An item whose goal tags are all off is not needed.
+  function goalsOn(st) {
+    var g = (st && st.goals) || {}, out = {};
+    GOAL_IDS.forEach(function (k) { out[k] = g[k] !== false; });
+    return out;
+  }
+  function goalOffItem(it, on) { return !!it.goals && it.goals.length > 0 && it.goals.every(function (g) { return on[g] === false; }); }
+  function gateOn(st) { return goalsOn(st).gate; }
+  function deadlineGoal(id) { var d = D.deadlines.filter(function (x) { return x.id === id; })[0]; return d && d.goal ? d.goal : ''; }
+  // A fixed deadline tied to a goal that is switched off (data.deadlines[].goal) is hidden from lists, margins and risks.
+  function deadlineHidden(st, id) { var g = deadlineGoal(id); return !!g && goalsOn(st)[g] === false; }
+
+  // Priority overrides: state.priorities {itemId: {tag: 'essential'|'stretch'|'optional'|'skip', reason}}. The original tag stays in books.js.
+  // Setting the original tag again removes the override. Skip needs a short reason. Returns {ok, priorities} or {ok: false, error}.
+  function setPriority(state, itemId, tag, reason) {
+    var it = itemById()[itemId], pri = Object.assign({}, state.priorities || {});
+    if (!it) return { ok: false, error: 'Unknown chapter.' };
+    if (PRIORITY_VALUES.indexOf(tag) < 0) return { ok: false, error: 'Choose Essential, Stretch, Optional or Skip.' };
+    var why = String(reason || '').trim().slice(0, 200);
+    if (tag === 'skip' && !why) return { ok: false, error: 'Say in a few words why you skip it.' };
+    if (tag === it.tag && !(it.skip && tag !== 'skip')) delete pri[itemId];
+    else pri[itemId] = tag === 'skip' ? { tag: tag, reason: why } : { tag: tag, reason: why };
+    return { ok: true, priorities: pri };
+  }
+  function resetPriority(state, itemId) {
+    var pri = Object.assign({}, state.priorities || {});
+    delete pri[itemId];
+    return pri;
+  }
+
+  // Holiday weeks: settings.holidayWeeks [{start: Monday iso, label}], Monday to Sunday. They use settings.capacity.holiday hours (default 35).
+  function holidayHours(st) {
+    var n = Number(st && st.capacity ? st.capacity.holiday : NaN);
+    return isFinite(n) && n > 0 ? n : 35;
+  }
+  function weekIsHoliday(settings, mon) {
+    return !weekIsExam(settings, mon) && ((settings && settings.holidayWeeks) || []).some(function (w) { return w && w.start === mon; });
+  }
+  function addHolidayWeek(list, iso, opts) {
+    if (!S.isISO(iso)) return (list || []).slice();
+    var start = mondayOf(iso), out = (list || []).filter(function (w) { return w.start !== start; });
+    out.push({ start: start, label: String((opts && opts.label) || '') });
+    out.sort(function (a, b) { return a.start < b.start ? -1 : 1; });
+    return out;
+  }
+  function removeHolidayWeek(list, start) { return (list || []).filter(function (w) { return w.start !== start; }); }
+  // Exam weeks and holiday weeks are not term weeks: they stay out of the weekly-hours average.
+  function weekIsOff(settings, mon) { return weekIsExam(settings, mon) || weekIsHoliday(settings, mon); }
+
+  // Test scores: state.testScores [{id, date, kind: 'exit'|'mock', blockId (exit), label (mock), score 0-100, note}]. A score at or above the block's
+  // exitMin (data.js) ticks its exit test by itself; the manual tick stays as an override. Mock scores also feed the mock % chart.
+  function exitMinOf(blockId) {
+    var b = D.blocks.filter(function (x) { return x.id === blockId; })[0];
+    return b && typeof b.exitMin === 'number' ? b.exitMin : null;
+  }
+  function testScoresOf(state) {
+    return ((state && state.testScores) || []).filter(function (t) { return t && S.isISO(t.date) && isFinite(Number(t.score)); });
+  }
+  function bestScore(state, blockId) {
+    var v = testScoresOf(state).filter(function (t) { return t.kind === 'exit' && t.blockId === blockId; }).map(function (t) { return Number(t.score); });
+    return v.length ? Math.max.apply(null, v) : null;
+  }
+  function scorePassed(state, blockId) {
+    var min = exitMinOf(blockId), best = bestScore(state, blockId);
+    return min !== null && best !== null && best >= min;
+  }
+  // Newest score for a block (by date), or null.
+  function latestScore(state, blockId) {
+    var l = testScoresOf(state).filter(function (t) { return t.kind === 'exit' && t.blockId === blockId; }).sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; }).pop();
+    return l ? Number(l.score) : null;
+  }
+  function addTestScore(state, input) {
+    var e = input || {}, score = Number(e.score);
+    if (!S.isISO(e.date)) return { ok: false, error: 'Enter a valid date.' };
+    if (e.score === '' || e.score === null || e.score === undefined || !isFinite(score) || score < 0 || score > 100) return { ok: false, error: 'The score is a percentage from 0 to 100.' };
+    var entry = { id: '', date: e.date, kind: e.kind === 'mock' ? 'mock' : 'exit', score: score, note: String(e.note || '').trim().slice(0, 200) };
+    if (entry.kind === 'exit') {
+      if (exitMinOf(String(e.blockId)) === null) return { ok: false, error: 'Choose a test from the list.' };
+      entry.blockId = String(e.blockId);
+    } else entry.label = String(e.label || 'Mock test').trim().slice(0, 80) || 'Mock test';
+    var list = (state.testScores || []).slice(), n = list.length + 1, ids = {};
+    list.forEach(function (t) { ids[t.id] = true; });
+    entry.id = 'T' + e.date + '-' + n; while (ids[entry.id]) entry.id = 'T' + e.date + '-' + (++n);
+    return { ok: true, entry: entry, state: Object.assign({}, state, { testScores: list.concat([entry]) }), passed: entry.kind === 'exit' ? entry.score >= exitMinOf(entry.blockId) : null };
+  }
+  // The Metrics series of one kind ('cf', 'zetamac', 'mock') sorted by date. Mock includes the mock tests logged in Log session.
+  function metricSeries(state, kind) {
+    var out = ((state && state.metrics) || []).filter(function (x) { return x && x.kind === kind && S.isISO(x.date) && isFinite(Number(x.value)); })
+      .map(function (x) { return { id: x.id, date: x.date, value: Number(x.value), note: x.note || '', source: 'metric', ref: x }; });
+    if (kind === 'mock') testScoresOf(state).filter(function (t) { return t.kind === 'mock'; }).forEach(function (t) {
+      out.push({ id: t.id, date: t.date, value: Number(t.score), note: (t.label || 'Mock test') + (t.note ? ': ' + t.note : ''), source: 'test', ref: t });
+    });
+    return out.sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
+  }
+
+  // The estimate that replaces the book rate for a row with a fixed hours-per-unit (books.js hoursPer).
+  function fixedRate(it) {
+    return { book: it.book, perHour: 1 / it.hoursPer, defaultRate: 1 / it.hoursPer, logRate: null, sessions: 0, weight: 0, estimate: true, exPerUnit: 0, minPerEx: 0, basis: 'estimate: ' + it.hoursPer + ' h per ' + String(it.unit).replace(/s$/, '') };
+  }
+  function rateOfItem(state, it, today) { return it.hoursPer ? fixedRate(it) : rateFor(state, it.book, today); }
+
   /* ---------------- exam weeks ---------------- */
 
   function mondayOf(iso) { return S.weekStart(iso); }
@@ -303,8 +482,8 @@
   // Effective total: your edit, else the verified total, else an equal share of what the book total
   // leaves after the known chapters (flagged assumed), else null (excluded from projections).
   function totalsFor(state) {
-    var prog = state.progress || {}, out = {}, byBook = {};
-    B.items.forEach(function (it) {
+    var prog = state.progress || {}, out = {}, byBook = {}, all = allItems(state);
+    all.forEach(function (it) {
       var p = prog[it.id] || {}, t = null, assumed = false, ps = it.pageStart, pe = it.pageEnd;
       if (it.unit === 'pages' && num(p.pageStart, null) !== null && num(p.pageEnd, null) !== null && p.pageEnd >= p.pageStart) {
         ps = p.pageStart; pe = p.pageEnd; t = pe - ps + 1;
@@ -317,7 +496,7 @@
       var b = BOOKS[book], ids = byBook[book];
       if (!b || b.total === null || b.unit !== 'pages') return;
       var known = 0;
-      B.items.forEach(function (it) { if (it.book === book && out[it.id].total !== null) known += out[it.id].total; });
+      all.forEach(function (it) { if (it.book === book && out[it.id].total !== null) known += out[it.id].total; });
       var share = Math.max(0, b.total - known) / ids.length;
       ids.forEach(function (id) { out[id].total = Math.round(share * 10) / 10; out[id].assumed = true; });
     });
@@ -328,7 +507,7 @@
   function rateFor(state, book, today) {
     var r = RATES[book] || { perHour: 1, exPerUnit: 0, minPerEx: 0, basis: 'generic' };
     var def = r.perHour, units = 0, hours = 0, sessions = 0;
-    var its = B.items.filter(function (i) { return i.book === book; });
+    var its = allItems(state).filter(function (i) { return i.book === book; });
     (state.logs || []).forEach(function (l) {
       if (!l || !S.isISO(l.date) || l.date > today || !(num(l.hours, 0) > 0)) return;
       var it = its.filter(function (i) { return i.id === l.itemId; })[0];
@@ -353,6 +532,7 @@
   // A chapter marked finished (progress.doneDate) counts every topic as ticked. state.topics[id] = {done: iso, skip: bool, reason}.
   // Returns [{id, key, title, tag, priority, official, skip, reason, done, doneDate}].
   function topicList(state, itemId) {
+    syncCustom(state);
     var it = itemById()[itemId], st = (state && state.topics) || {}, p = ((state && state.progress) || {})[itemId] || {};
     var marked = !!p.doneDate, out = [];
     function row(t, official) {
@@ -387,9 +567,12 @@
     var tags = SCOPES[scope], excl = o.exclude || {};
     var totals = totalsFor(state), prog = state.progress || {}, rates = {}, logsOf = {};
     (state.logs || []).forEach(function (l) { if (l && l.itemId) (logsOf[l.itemId] = logsOf[l.itemId] || []).push(l); });
-    return B.items.map(function (it) {
+    var on = goalsOn(st), pri = state.priorities || {};
+    return allItems(state).map(function (it) {
       var tt = totals[it.id], p = prog[it.id] || {};
-      var rate = rates[it.book] || (rates[it.book] = rateFor(state, it.book, today));
+      var rate = it.hoursPer ? fixedRate(it) : (rates[it.book] || (rates[it.book] = rateFor(state, it.book, today)));
+      var ov = pri[it.id] && PRIORITY_VALUES.indexOf(pri[it.id].tag) >= 0 ? pri[it.id] : null;
+      var userSkip = !!ov && ov.tag === 'skip', effTag = ov && !userSkip ? ov.tag : it.tag, goalOff = goalOffItem(it, on);
       var ppc = pagesPerChapter(it, p);
       var base = it.unit === 'pages' ? num(p.pagesRead, 0) : num(p.unitsDone, 0);
       var logged = 0, exLogged = 0, loggedPages = 0;
@@ -414,18 +597,18 @@
         var keepAll = total === null ? 0 : (COMPANION_KEEP[it.book] || 0);
         effort = keepAll * (1 - frac2); effortTotal = keepAll; removed = Math.max(0, fullEffort - effort);
       }
-      var inc = !it.track && !PROJECT_ITEMS[it.id] && tags.indexOf(it.tag) >= 0 && !excl[it.id] && total !== null;
+      var inc = !it.track && !PROJECT_ITEMS[it.id] && tags.indexOf(effTag) >= 0 && !excl[it.id] && total !== null && !goalOff && !userSkip;
       var score = num(p.mastery, null), carried = S.isISO(p.carry);
       var low = score !== null && score < D.masteryThresholds.revise;
       return {
-        id: it.id, book: it.book, lane: LANE_OF[it.book], title: it.title, unit: it.unit, tag: it.tag,
+        id: it.id, book: it.book, lane: LANE_OF[it.book], title: it.title, unit: it.unit, tag: effTag, defaultTag: it.tag, override: ov ? ov.tag : '', overrideReason: ov ? (ov.reason || '') : '', goalOff: goalOff, userSkip: userSkip,
         verified: it.verified, total: total, assumedTotal: tt.assumed, pageStart: tt.pageStart, pageEnd: tt.pageEnd,
         done: done, remaining: remaining, exPlanned: exPlanned, exRemaining: exRem, perHour: rate.perHour,
         rateEstimate: rate.estimate, effortHours: effort, effortTotal: effortTotal, fullEffortHours: fullEffort, companion: companion, removedHours: removed,
         mastery: score, weak: typeof p.weak === 'string' ? p.weak : '', carried: carried, carryDate: carried ? p.carry : '',
         revisionHours: inc && low && !carried ? K.revisionShare * effortTotal : 0,
-        included: inc, excludedUnknown: total === null && !it.track && !PROJECT_ITEMS[it.id], project: !!PROJECT_ITEMS[it.id],
-        goals: it.goals || [], skip: !!it.skip, track: !!it.track, finished: finished,
+        included: inc, excludedUnknown: total === null && !it.track && !PROJECT_ITEMS[it.id] && !goalOff && !userSkip, project: !!PROJECT_ITEMS[it.id],
+        goals: it.goals || [], skip: ov ? userSkip : !!it.skip, track: !!it.track, finished: finished, custom: !!it.custom,
         frac: frac2, pct: Math.round(100 * frac2),
         workFrac: cf.workFrac, topicFrac: cf.topicFrac, topicsNeeded: cf.topicsNeeded, topicsDone: cf.topicsDone, marked: marked,
         entered: base, logged: logged, loggedPages: loggedPages, exDone: exDone, exEntered: num(p.exercisesDone, 0), pagesPerChapter: it.unit === 'chapters' ? ppc : null
@@ -575,7 +758,7 @@
     if (first) {
       var mon = S.addDays(cur, -7), floor = mondayOf(first);
       for (var guard = 0; mon >= floor && weeks.length < K.recentWeeks && guard < 60; guard++) {
-        if (!weekIsExam(st, mon)) weeks.push(weekStats(state, mon));
+        if (!weekIsOff(st, mon)) weeks.push(weekStats(state, mon));
         mon = S.addDays(mon, -7);
       }
     }
@@ -598,7 +781,20 @@
 
   /* ---------------- projection ---------------- */
 
+  // Every row that feeds a block: counted items plus tracked rows (PW lectures, GATE Overflow, quant sets, 18.02SC, Wasserman).
+  function blockRows(b) {
+    var ids = (BLOCK_ITEMS[b.id] || []).slice();
+    Object.keys(TRACK_BLOCK).forEach(function (id) { if (TRACK_BLOCK[id] === b.id) ids.push(id); });
+    return ids;
+  }
+  // A block whose rows are all switched off by goals (or, with no rows, whose own goals are all off) has no work: "skipped (goals)".
+  function blockSkipped(b, ctx) {
+    var on = goalsOn(ctx.state.settings), ids = blockRows(b);
+    if (ids.length) return ids.every(function (id) { var it = ctx.byId[id]; return !it || it.goalOff; }) && ids.some(function (id) { return !!ctx.byId[id]; });
+    return !!(b.goals && b.goals.length) && b.goals.every(function (g) { return on[g] === false; });
+  }
   function blockHours(b, ctx) {
+    if (blockSkipped(b, ctx)) return 0;
     var ids = BLOCK_ITEMS[b.id];
     if (!ids) {
       // Planned weeks are the fallback only: weeks of a plan week's lane hours (the plan hours minus drills and review).
@@ -643,10 +839,10 @@
     }
     ctx.blocks.filter(function (b) { return b.lane === lane; }).forEach(function (b) {
       if (b.notBefore) pushTail();
-      var doneIso = ctx.state.blocksDone && ctx.state.blocksDone[b.id], done = !!doneIso;
+      var doneIso = ctx.state.blocksDone && ctx.state.blocksDone[b.id], done = !!doneIso, skipped = !done && blockSkipped(b, ctx);
       var ids = (BLOCK_ITEMS[b.id] || []).filter(function (id) { return ctx.byId[id] && ctx.byId[id].included; });
-      seq.push({ id: b.id, lane: lane, hours: done ? 0 : blockHours(b, ctx), rev: blockRevision(ctx, ids, done ? doneIso : ''), notBefore: b.notBefore, dependsDeadline: b.dependsDeadline || [],
-        itemIds: ids, done: done });
+      seq.push({ id: b.id, lane: lane, hours: done || skipped ? 0 : blockHours(b, ctx), rev: skipped ? 0 : blockRevision(ctx, ids, done ? doneIso : ''), notBefore: b.notBefore, dependsDeadline: b.dependsDeadline || [],
+        itemIds: skipped ? [] : ids, done: done, skipped: skipped });
     });
     pushTail();
     return seq;
@@ -670,6 +866,9 @@
   // are added to their block, capped at K.revisionCapWeeks weeks of the lane's nominal content hours.
   function runScenario(ctx, hours) {
     var content = Math.max(contentHours(hours), 0.01), perDay = content / 7;
+    var hst = ctx.state.settings || {}, perDayHol = Math.max(contentHours(holidayHours(hst)), 0.01) / 7;
+    var hol = (hst.holidayWeeks || []).filter(function (w) { return w && S.isISO(w.start); }).map(function (w) { return [S.parseISO(w.start), S.parseISO(S.addDays(w.start, 6))]; });
+    function isHol(d) { for (var i = 0; i < hol.length; i++) if (hol[i][0] <= d && d <= hol[i][1]) return true; return false; }
     var res = { lanes: {}, full: {}, blocks: {} }, L = {};
     var busy = S.mergePeriods(ctx.busy).map(function (p) { return [S.parseISO(p.start), S.parseISO(p.end)]; });
     function isBusy(d) { for (var i = 0; i < busy.length; i++) { if (busy[i][0] > d) return false; if (d <= busy[i][1]) return true; } return false; }
@@ -677,6 +876,7 @@
       var seq = laneSequence(ctx, lane), cap = K.revisionCapWeeks * Math.max(content * LANE_SHARE[lane], 0.01), live = [];
       seq.forEach(function (b) {
         var rev = Math.min(b.rev || 0, cap);
+        if (b.skipped) return;
         if (b.done) { if (rev > 0) live.push({ id: b.id + ':rev', ghost: true, hours: rev, rev: rev, nb: null, got: 0, days: 0 }); return; }
         live.push({ id: b.id, hours: b.hours + rev, rev: rev, nb: b.notBefore ? S.parseISO(b.notBefore) : null, post: !!ctx.post[b.id], got: 0, days: 0 });
       });
@@ -698,7 +898,7 @@
       var sh = laneShares(act.M, act.P);
       ['M', 'P'].forEach(function (lane) {
         if (!act[lane]) return;
-        var q = L[lane], blk = q.live[q.i], r = perDay * sh[lane];
+        var q = L[lane], blk = q.live[q.i], r = (isHol(d) ? perDayHol : perDay) * sh[lane];
         if (blk.start === undefined) blk.start = S.toISO(d);
         blk.got += r; blk.days++;
         if (blk.got > blk.hours - 0.5 * r + 1e-9) { blk.end = S.toISO(d); q.i++; }
@@ -711,7 +911,7 @@
       q.live.forEach(function (blk) { if (blk.start === undefined) { blk.start = capIso; } if (blk.end === undefined) blk.end = capIso; byId[blk.id] = blk; });
       q.seq.forEach(function (b) {
         var e = byId[b.id], done = ctx.state.blocksDone && ctx.state.blocksDone[b.id];
-        res.blocks[b.id] = { seq: b, start: e ? e.start : done, end: e ? e.end : done, rev: e ? e.rev : 0, days: e ? e.days : 0 };
+        res.blocks[b.id] = { seq: b, start: e ? e.start : (b.skipped ? ctx.start : done), end: e ? e.end : (b.skipped ? ctx.start : done), rev: e ? e.rev : 0, days: e ? e.days : 0 };
       });
       // The lane end is the end of the last block before the post-GATE blocks, so exam allowances and the GATE
       // checkpoint keep their meaning. full covers every block.
@@ -760,7 +960,7 @@
     ['M', 'P'].forEach(function (lane) {
       laneSequence(ctx, lane).forEach(function (b) {
         var lk = runs.likely.blocks[b.id];
-        var rec = { id: b.id, lane: lane, hours: round1(b.hours + lk.rev), revisionHours: round1(lk.rev), workDays: lk.days, done: b.done, items: [] };
+        var rec = { id: b.id, lane: lane, hours: round1(b.hours + lk.rev), revisionHours: round1(lk.rev), workDays: lk.days, done: b.done, skipped: !!b.skipped, items: [] };
         names.forEach(function (n) { rec[n] = { start: runs[n].blocks[b.id].start, end: runs[n].blocks[b.id].end }; });
         var total = sum(b.itemIds.map(function (id) { return ctx.byId[id].effortHours; })) || 1, cum = 0;
         b.itemIds.forEach(function (id) {
@@ -789,7 +989,7 @@
       var prev = null;
       blocks.filter(function (b) { return b.lane === lane; }).forEach(function (b) {
         var def = blockDef[b.id];
-        if (b.done) shift[b.id] = 0;
+        if (b.done || b.skipped) shift[b.id] = 0;
         else if (!def || !def.notBefore) shift[b.id] = typicalExamDays(b.likely.end, today, lastExam);
         else {
           var slack = Math.max(0, S.diffDays(b.likely.start, prev ? prev.likely.end : today) - 1);
@@ -803,7 +1003,7 @@
     ctx.blocks.forEach(function (b) {
       (b.dependsDeadline || []).forEach(function (id) {
         var d = deadlineOf(state, id, ctx.target), r = byBlock[b.id];
-        if (!d || !S.isISO(d.date) || !r) return;
+        if (!d || !S.isISO(d.date) || !r || r.skipped || deadlineHidden(st, id)) return;
         var end = {}, margin = {};
         names.forEach(function (n) { end[n] = r[n].end; margin[n] = S.diffDays(d.date, r[n].end); });
         deadlines.push({
@@ -813,7 +1013,7 @@
       });
     });
     // The banner figure: the allowance on the last block of lane M that can move (the GATE content), since the fixed final revision after it absorbs it.
-    var coreM = blocks.filter(function (b) { return b.lane === 'M' && !ctx.post[b.id] && !(blockDef[b.id] && blockDef[b.id].notBefore); }).pop();
+    var coreM = blocks.filter(function (b) { return b.lane === 'M' && !b.skipped && !ctx.post[b.id] && !(blockDef[b.id] && blockDef[b.id].notBefore); }).pop();
     var exam = { entered: !noExams, count: (st.examWeeks || []).length, typicalAddedDays: coreM ? added(coreM.id) : 0, coveredUntil: lastExam };
     return {
       today: today, start: ctx.start, scope: SCOPES[o.scope || st.scope] ? (o.scope || st.scope) : 'core', gateTarget: ctx.target,
@@ -978,7 +1178,7 @@
       var r = by[b.id];
       return {
         id: b.id, lane: b.lane, hours: r.hours, weeks: round1(r.workDays / 7), revisionHours: r.revisionHours, notBefore: b.notBefore || null, dependsDeadline: b.dependsDeadline || [],
-        done: !!r.done, doneDate: done[b.id] || '', projectedStart: r.likely.start, projectedEnd: r.likely.end, optimistic: r.optimistic, pessimistic: r.pessimistic,
+        done: !!r.done, skipped: !!r.skipped, doneDate: done[b.id] || '', projectedStart: r.likely.start, projectedEnd: r.likely.end, optimistic: r.optimistic, pessimistic: r.pessimistic,
         busyDays: 0, shiftDays: 0, lateDays: 0
       };
     });
@@ -1090,6 +1290,7 @@
   // Has the user ticked the exit test of this block (weekly Targets tick or monthly milestone tick)?
   function exitTestPassed(state, blockId) {
     var t = (state && state.ticks) || {}, a = '|test:' + blockId, b = '|exit:' + blockId;
+    if (scorePassed(state, blockId)) return true;
     return Object.keys(t).some(function (k) { return t[k] && (k.slice(-a.length) === a || k.slice(-b.length) === b); });
   }
   // Everything the soft gate shows, from one pass over the chapter list. opts.items reuses an itemList (project().items).
@@ -1124,7 +1325,7 @@
     var byBlock = {};
     Object.keys(BLOCK_ITEMS).forEach(function (bid) {
       var ess = BLOCK_ITEMS[bid].map(function (id) { return rowOf[id]; })
-        .filter(function (x) { return x && x.tag === 'essential' && !x.skip; });
+        .filter(function (x) { return x && x.tag === 'essential' && !x.skip && !x.goalOff; });
       var scored = ess.filter(function (x) { return x.mastery !== null; }), low = scored.filter(function (x) { return x.mastery < D.masteryThresholds.revise; }).length;
       var rev = scored.filter(function (x) { return x.mastery >= D.masteryThresholds.revise && x.mastery < D.masteryThresholds.advance; }).length;
       var min = scored.length ? Math.min.apply(null, scored.map(function (x) { return x.mastery; })) : null, st = masteryClass(min);
@@ -1197,13 +1398,13 @@
     });
     // GATE 2029 as the main attempt: the old rule asks whether to fall back to 2030.
     var cp = gate2030Checkpoint(state, today, { projection: p });
-    if (cp.applies && (cp.tripped || cp.trippedPessimistic || (cp.marginDays !== null && cp.marginDays < 14))) {
+    if (gateOn(st) && cp.applies && (cp.tripped || cp.trippedPessimistic || (cp.marginDays !== null && cp.marginDays < 14))) {
       add('gate2030-checkpoint', cp.tripped ? 'high' : 'medium', 'GATE 2030 checkpoint (docs/06)',
         (cp.reasons.length ? cp.reasons.join('; ') : 'M15 or P12 within ' + cp.marginDays + ' days of the checkpoint') + '. Checkpoint date ' + cp.date + ' (' + cp.source + '), reviewed ' + cp.review,
         cp.marginDays, cp.tripped ? 'Rule: switch the main attempt to GATE 2030 (Settings) and sit GATE 2029 as practice, or close the gap with more hours or fewer stretch items.' : 'Watch it at the ' + cp.review + ' review.');
     }
     // GATE 2030 as the main attempt: GATE 2029 is practice, so it is a note, never a risk. Two informational checkpoints, shown within 30 days.
-    if (p.gateTarget === 2030) {
+    if (gateOn(st) && p.gateTarget === 2030) {
       var gm = gateMargins(state, today, { projection: p });
       if (gm.practice) {
         add('gate-practice', 'info', 'GATE 2029 is a practice attempt',
@@ -1226,7 +1427,7 @@
     }
     // Pace falling: last 2 vs previous 2 completed non-exam weeks.
     var wk = [], m = S.addDays(cur, -7);
-    for (var g = 0; g < 12 && wk.length < 4; g++) { if (!weekIsExam(st, m)) wk.push(weekStats(state, m)); m = S.addDays(m, -7); }
+    for (var g = 0; g < 12 && wk.length < 4; g++) { if (!weekIsOff(st, m)) wk.push(weekStats(state, m)); m = S.addDays(m, -7); }
     if (wk.length === 4) {
       var recent = (wk[0].hours + wk[1].hours) / 2, prior = (wk[2].hours + wk[3].hours) / 2;
       if (prior > 0 && recent < 0.75 * prior) {
@@ -1313,7 +1514,7 @@
     if (begin < startMon) begin = startMon;
     var target = base, streak = 0, held = false, failed = false, reasons = [];
     for (var w = begin; w < mon; w = S.addDays(w, 7)) {
-      if (weekIsExam(st, w)) continue;
+      if (weekIsOff(st, w)) continue;
       var ws = weekStats(state, w), why = weekPass(state, ws, target);
       if (w >= S.addDays(mondayOf(today), 0)) break;
       if (!why.length) { streak++; reasons = []; } else { streak = 0; reasons = why; failed = true; }
@@ -1344,9 +1545,10 @@
     }
     // The week the plan starts in may be partial (start mid-week): target and pro-rata run from the start day.
     var from = mon > start ? mon : start, span = S.diffDays(end, from) + 1;
-    var hours = exam ? 0 : round1(prog.hours * span / 7);
+    var hol = weekIsHoliday(st, mon), wkHours = hol ? holidayHours(st) : prog.hours;
+    var hours = exam ? 0 : round1(wkHours * span / 7);
     // Lane targets use the content hours: the total minus drills and review (exam weeks are drills only: 0).
-    var laneTotal = exam ? 0 : contentHours(prog.hours) * span / 7;
+    var laneTotal = exam ? 0 : contentHours(wkHours) * span / 7;
     var beforeWeek = S.addDays(mon, -1);
     // Remaining effort at the start of the week, so the target stays fixed while you work.
     var ctx = makeCtx(state, beforeWeek, {});
@@ -1367,7 +1569,7 @@
         blk.itemIds.forEach(function (id) {
           var it = ctx.byId[id];
           if (left < 0.25 || !it || it.remaining === null || it.remaining <= 0 || blk.done) return;
-          var rate = rateFor(state, it.book, beforeWeek);
+          var rate = rateOfItem(state, it, beforeWeek);
           var perUnit = 1 / rate.perHour + (it.total ? it.exPlanned / it.total : 0) * rate.minPerEx / 60;
           var n = Math.min(it.remaining, left / perUnit);
           if (n <= 0) return;
@@ -1400,9 +1602,9 @@
     var tests = [];
     var proj = project(state, beforeWeek, {});
     proj.blocks.forEach(function (b) {
-      if (!b.done && b.likely.end >= mon && b.likely.end <= end && BLOCK_ITEMS[b.id]) {
+      if (!b.done && !b.skipped && b.likely.end >= mon && b.likely.end <= end && BLOCK_ITEMS[b.id]) {
         var key = mon + '|test:' + b.id, blk = D.blocks.filter(function (x) { return x.id === b.id; })[0];
-        tests.push({ key: key, blockId: b.id, text: 'Exit test ' + blockName(b.id) + ': ' + (blk ? blk.exitTest : ''), done: !!(state.ticks && state.ticks[key]), manual: true });
+        tests.push({ key: key, blockId: b.id, text: 'Exit test ' + blockName(b.id) + ': ' + (blk ? blk.exitTest : ''), done: !!(state.ticks && state.ticks[key]) || scorePassed(state, b.id), byScore: scorePassed(state, b.id), score: bestScore(state, b.id), min: exitMinOf(b.id), manual: true });
       }
     });
     var open = targets.length ? targets : [];
@@ -1410,7 +1612,7 @@
     var status = exam ? 'exam week' : !open.length ? 'no targets' : past ? (pct >= 1 ? 'done' : 'behind') : grade(pct);
     var hoursPct = hours > 0 ? weekStats(state, mon).hours / hours : null;
     if (!past && !exam && open.length && hoursPct !== null) status = statusFor(Math.max(pct, 0), elapsed, false) === 'done' ? 'done' : status;
-    return { week: mon, exam: exam, hours: hours, laneHours: { M: round1(laneTotal * shares.M), P: round1(laneTotal * shares.P) }, shares: shares, split: hoursSplit(prog.hours), load: prog, targets: targets, tests: tests, status: status };
+    return { week: mon, exam: exam, holiday: hol, hours: hours, laneHours: { M: round1(laneTotal * shares.M), P: round1(laneTotal * shares.P) }, shares: shares, split: hoursSplit(wkHours), load: prog, targets: targets, tests: tests, status: status };
   }
 
   /* ---------------- monthly milestones ---------------- */
@@ -1449,10 +1651,10 @@
     var elapsedFrac = today >= mfrom && today <= to ? (S.diffDays(today, mfrom) + 1) / (S.diffDays(to, mfrom) + 1) : 1;
     var p = project(state, today, {});
     p.blocks.forEach(function (b) {
-      if (!BLOCK_ITEMS[b.id] || b.done) return;
+      if (!BLOCK_ITEMS[b.id] || b.done || b.skipped) return;
       if (b.likely.end >= from && b.likely.end <= to) {
         var key = month + '|exit:' + b.id, blk = D.blocks.filter(function (x) { return x.id === b.id; })[0];
-        out.push({ key: key, text: 'Finish ' + b.id + ' and pass its exit test: ' + blk.exitTest, actual: !!(state.ticks && state.ticks[key]), target: true, status: state.ticks && state.ticks[key] ? 'done' : (to < today ? 'behind' : 'open'), manual: true });
+        out.push({ key: key, text: 'Finish ' + b.id + ' and pass its exit test: ' + blk.exitTest, actual: !!(state.ticks && state.ticks[key]) || scorePassed(state, b.id), byScore: scorePassed(state, b.id), target: true, status: (state.ticks && state.ticks[key]) || scorePassed(state, b.id) ? 'done' : (to < today ? 'behind' : 'open'), manual: true });
       }
     });
     var cses = B.items.filter(function (i) { return i.book === 'cses'; });
@@ -1520,8 +1722,8 @@
   var GOAL_NAME = { gate: 'GATE', quant: 'Quant', aiml: 'AI/ML', swe: 'SWE' };
   var PRIORITY_NAME = { essential: 'Essential', stretch: 'Stretch', optional: 'Optional' };
   // Order of the book rows: your main books first, then GATE subject books, then the later resources.
-  var BOOK_ORDER = ['rosen', 'ads', 'ross', 'strang', 'o1801', 'o1806', 'o1802', 'cph', 'cses', 'learncpp', 'stat110', 'mit6006', 'leetcode', 'codeforces',
-    'pw', 'gateoverflow', 'quantpz', 'o18650', 'wasser', 'bh'];
+  var BOOK_ORDER = ['rosen', 'ads', 'ross', 'strang', 'o1801', 'o1806', 'o1802', 'cph', 'cses', 'learncpp', 'pyml', 'sklearn', 'stat110', 'mit6006', 'leetcode', 'sprint', 'codeforces',
+    'pw', 'gateoverflow', 'quantpz', 'o18650', 'wasser'];
   var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   // '2027-02-14' -> 'Feb 2027'.
   function monthYear(iso) {
@@ -1549,12 +1751,12 @@
       if (block === 'PROJECT') when = 'Projects, Stage 1 (project hours)';
       else if (r) {
         whenISO = endOf[i.id] || r.likely.end;
-        when = blockName(block) + (r.done ? ', done' : ', by ' + monthYear(whenISO));
+        when = blockName(block) + (r.done ? ', done' : r.skipped ? ', skipped (goals)' : ', by ' + monthYear(whenISO));
       } else when = blockName(block) + ', if time allows';
       var meta = itemById()[i.id];
       var row = {
         id: i.id, book: i.book, title: i.title, tag: i.tag, priority: PRIORITY_NAME[i.tag], goals: i.goals.slice(), goalNames: i.goals.map(function (g) { return GOAL_NAME[g]; }),
-        skip: i.skip, track: i.track, block: block, blockName: blockName(block), when: when, whenISO: whenISO, finished: i.finished, pct: i.pct,
+        skip: i.skip, goalOff: i.goalOff, override: i.override, overrideReason: i.overrideReason, defaultTag: i.defaultTag, defaultPriority: PRIORITY_NAME[i.defaultTag], custom: i.custom, track: i.track, block: block, blockName: blockName(block), when: when, whenISO: whenISO, finished: i.finished, pct: i.pct,
         status: i.finished ? 'Done' : (i.frac > 0 || i.logged > 0 || i.entered > 0 ? 'In progress' : 'Not started'),
         total: i.total, unit: i.unit, verified: i.verified, pagesAssumed: i.assumedTotal || (i.unit === 'chapters' && !i.track && i.total !== null && !!(RATES[i.book] && RATES[i.book].pagesPerUnit)),
         topicsNeeded: i.topicsNeeded, topicsDone: i.topicsDone, topicsVerified: !!(meta && meta.topicsVerified), item: i
@@ -1563,12 +1765,14 @@
     });
     var ids = BOOK_ORDER.filter(function (id) { return byBook[id]; }).concat(Object.keys(byBook).filter(function (id) { return BOOK_ORDER.indexOf(id) < 0; }));
     return ids.map(function (id) {
-      var b = BOOKS[id], all = byBook[id], needed = all.filter(function (r) { return !r.skip; });
+      var b = BOOKS[id], all = byBook[id], off = all.filter(function (r) { return r.goalOff; });
+      all = all.filter(function (r) { return !r.goalOff; });
+      var needed = all.filter(function (r) { return !r.skip; });
       var done = needed.filter(function (r) { return r.finished; }).length;
       return {
         id: id, title: b.title, author: b.author, edition: b.edition, source: b.source, verified: b.verified, note: b.note || '', caution: b.caution || '', rowWord: b.rowWord || 'chapters',
-        rows: needed, skipped: all.filter(function (r) { return r.skip; }),
-        counts: { needed: needed.length, done: done, essential: needed.filter(function (r) { return r.tag === 'essential'; }).length, skipped: all.length - needed.length },
+        rows: needed, skipped: all.filter(function (r) { return r.skip; }), goalOff: off, custom: !!b.custom,
+        counts: { needed: needed.length, done: done, essential: needed.filter(function (r) { return r.tag === 'essential'; }).length, skipped: all.length - needed.length, goalOff: off.length },
         pct: needed.length ? Math.round(needed.reduce(function (a, r) { return a + r.pct; }, 0) / needed.length) : 0
       };
     });
@@ -1619,7 +1823,7 @@
     if (!ids) return false;
     var items = itemList(state, today, {}), byId = {};
     items.forEach(function (i) { byId[i.id] = i; });
-    var ess = ids.map(function (id) { return byId[id]; }).filter(function (i) { return i && i.tag === 'essential'; });
+    var ess = ids.map(function (id) { return byId[id]; }).filter(function (i) { return i && i.tag === 'essential' && !i.goalOff && !i.userSkip; });
     if (!ess.length) return false;
     return ess.every(function (i) { return i.total !== null && i.remaining === 0; });
   }
@@ -1642,7 +1846,7 @@
     var items = itemList(state, today, {}), byId = {};
     items.forEach(function (i) { byId[i.id] = i; });
     Object.keys(BLOCK_ITEMS).forEach(function (id) {
-      var ess = BLOCK_ITEMS[id].map(function (x) { return byId[x]; }).filter(function (i) { return i && i.tag === 'essential'; });
+      var ess = BLOCK_ITEMS[id].map(function (x) { return byId[x]; }).filter(function (i) { return i && i.tag === 'essential' && !i.goalOff && !i.userSkip; });
       var auto_ = ess.length > 0 && ess.every(function (i) { return i.total !== null && i.remaining === 0; });
       // Done date = last log that contributed to this block's items. Blocks finished by baseline progress alone
       // get no done date: stamping today would move projections without any logging.
@@ -1668,6 +1872,7 @@
   // entry updates them; blocks whose essential items are now finished are marked done (see syncBlocks).
   // Returns {ok: true, state, entry, newlyDone} with a new state object (input untouched) or {ok: false, error}.
   function logSession(state, input, today) {
+    syncCustom(state);
     var e = input || {}, it = e.itemId ? itemById()[e.itemId] : null;
     if (!S.isISO(e.date)) return { ok: false, error: 'Enter a valid date.' };
     if (e.itemId && !it) return { ok: false, error: 'Unknown item: ' + e.itemId };
@@ -1748,11 +1953,32 @@
       var z = last('zetamac', 10).sort(function (a, b) { return a - b; });
       return z.length ? (z.length % 2 ? z[(z.length - 1) / 2] : (z[z.length / 2 - 1] + z[z.length / 2]) / 2) : null;
     }
+    var SC = { '18.01SC final exam': 'M6', 'Ross ch 1-4 self-test problems': 'M5' };
+    if (SC[m]) return latestScore(state, SC[m]);
     if (m === 'CSES solved') {
       var t = 0; itemList(state, today, { scope: 'all' }).forEach(function (i) { if (i.book === 'cses') t += i.done; });
       return Math.round(t);
     }
     return null;
+  }
+
+
+  // The date the Dashboard status line is about: the GATE main attempt while GATE is on; else the HFT postings date while Quant is on;
+  // else the projected end of the plan. Returns {kind: 'gate'|'hft'|'plan', id?, title?, date, daysLeft?}.
+  function statusAnchor(state, today, projection) {
+    var st = state.settings || {};
+    if (gateOn(st)) { var id = gateIds(st).main, d = deadlineOf(state, id, gateTarget(st)); return { kind: 'gate', id: id, title: d ? d.title : id, date: d ? d.date : null, daysLeft: d && S.isISO(d.date) ? S.diffDays(d.date, today) : null }; }
+    if (goalsOn(st).quant) { var h = deadlineOf(state, 'HFT28', gateTarget(st)); if (h && S.isISO(h.date)) return { kind: 'hft', id: 'HFT28', title: h.title, date: h.date, daysLeft: S.diffDays(h.date, today) }; }
+    var p = projection || project(state, today, {}), end = p.lanes.M.fullEnd.likely > p.lanes.P.fullEnd.likely ? p.lanes.M.fullEnd.likely : p.lanes.P.fullEnd.likely;
+    return { kind: 'plan', date: end, daysLeft: S.diffDays(end, today) };
+  }
+  // Year milestone status. Numeric rows (with a value the app can read) are worked out from it: 'not set', 'min', 'ambitious' or 'exceptional'.
+  // override is what the user chose by hand ('' = automatic). Returns {numeric, auto, override, status, manual}.
+  function milestoneStatus(state, today, row, override) {
+    var cur = milestoneCurrent(state, today, row.metric), info = milestoneLevels(row, cur), ov = override || '';
+    if (!info.numeric) return { numeric: false, current: cur, auto: '', override: ov, status: ov || 'not set', manual: true };
+    var auto = info.reachedName || 'not set';
+    return { numeric: true, current: cur, info: info, auto: auto, override: ov, status: ov || auto, manual: !!ov };
   }
 
   var pace = {
@@ -1767,7 +1993,12 @@
     setMastery: setMastery, carryForward: carryForward, setWeakCheck: setWeakCheck, CHECKS: CHECKS, laneShares: laneShares, COMPANION_KEEP: COMPANION_KEEP, COMPANION_SOLE: COMPANION_SOLE, isCompanion: isCompanion,
     syllabusBooks: syllabusBooks, blockOfItem: blockOfItem, topicList: topicList, chapterFraction: chapterFraction, gateTopics: gateTopics, setTopicDone: setTopicDone, setTopicSkip: setTopicSkip, addCustomTopic: addCustomTopic, renameCustomTopic: renameCustomTopic, removeCustomTopic: removeCustomTopic, pagesPerChapter: pagesPerChapter, monthYear: monthYear, GOAL_NAME: GOAL_NAME, PRIORITY_NAME: PRIORITY_NAME, TRACK_BLOCK: TRACK_BLOCK,
     milestoneLevels: milestoneLevels, milestoneCurrent: milestoneCurrent, milestoneNumber: milestoneNumber, laneName: laneName, blockName: blockName, shortBlockTitle: shortBlockTitle, plainNames: plainNames, scopeName: scopeName, marginText: marginText, itemLabel: itemLabel, itemLabels: itemLabels, weeklyReport: weeklyReport, monthlyReport: monthlyReport, loadProgression: loadProgression,
-    weeklyTargets: weeklyTargets, monthlyMilestones: monthlyMilestones, monthEnd: monthEnd
+    weeklyTargets: weeklyTargets, monthlyMilestones: monthlyMilestones, monthEnd: monthEnd,
+    syncCustom: syncCustom, allItems: allItems, customBooks: customBooks, cleanCustomItem: cleanCustomItem, nextCustomId: nextCustomId, removeCustomItem: removeCustomItem, CUSTOM_UNITS: CUSTOM_UNITS, CUSTOM_RATE: CUSTOM_RATE,
+    goalsOn: goalsOn, gateOn: gateOn, GOAL_IDS: GOAL_IDS, GOAL_NAME: GOAL_NAME, deadlineHidden: deadlineHidden, setPriority: setPriority, resetPriority: resetPriority, PRIORITY_VALUES: PRIORITY_VALUES,
+    holidayHours: holidayHours, weekIsHoliday: weekIsHoliday, weekIsExam: weekIsExam, addHolidayWeek: addHolidayWeek, removeHolidayWeek: removeHolidayWeek,
+    exitMinOf: exitMinOf, testScoresOf: testScoresOf, bestScore: bestScore, latestScore: latestScore, scorePassed: scorePassed, addTestScore: addTestScore, metricSeries: metricSeries,
+    rateOfItem: rateOfItem, statusAnchor: statusAnchor, milestoneStatus: milestoneStatus
   };
 
   A1.pace = pace;

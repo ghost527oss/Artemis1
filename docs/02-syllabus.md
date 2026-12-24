@@ -8,7 +8,7 @@ Subject -> block -> sections. Block dates and exit tests: [01-roadmap-timeline.m
 |---|---|
 | Rosen | Exercise numbers differ by edition, so pick by type. Per section: do the first odd exercise of each family (same skill, rising difficulty). Solved fast: skip the rest of that family. Slow or wrong: do the next odd one. Starred exercises in focus families, 20-min cap each. Usually about 1/3 of a section, 10-15 problems. Chapter Review Questions closed-book. Supplementary Exercises as a timed chapter test. |
 | MIT OCW Scholar (18.01SC, 18.06SC, 18.02SC) | Every problem set in the unit. Then the unit exam timed and closed-book, before looking at solutions. |
-| Ross (probability) | Self-test problems and exercises for the chapter, then a timed set. Stat 110 strategic practice and exams, and Blitzstein and Hwang, are optional extra question sources. |
+| Ross (probability) | Self-test problems and exercises for the chapter, then a timed set. Stat 110 strategic practice sets are optional free extra problems. |
 | CPH + CSES | Read the chapter, then the matching CSES problems in list order. Stuck rule from [05-study-method.md](05-study-method.md). |
 | GATE subjects | PW lectures for concepts, then GATE Overflow PYQs topic-wise, then a timed subject set (the exit test). |
 | 18.650 + Wasserman | Each week: the 18.650 sessions, the paired Wasserman chapter and its exercises, then the 18.650 problem set. The 18.650 hours include the Wasserman work, so the pace engine counts them once. |
@@ -84,10 +84,11 @@ Watch 3Blue1Brown "Essence of Linear Algebra" in week 1 of M7 if vectors feel ab
 | P3 | CPH ch 5 Complete search, 6 Greedy, 3.3 Binary search, 8.1 Two pointers, 9.1 Static array queries (prefix sums) | CSES Sorting and Searching to ~20; CF weekly |
 | P4 | CPH 5.3 Backtracking (revisit), ch 7 Dynamic programming | CSES Dynamic Programming, 8 |
 | P5 | CPH ch 11 Basics of graphs, 12 Graph traversal, 13 Shortest paths; ch 21 Number theory | CSES Graph Algorithms 10, CSES Mathematics 6; AtCoder ABC weekly |
+| P16 | Kaggle Learn: Pandas (about 11 h); Intro to Machine Learning and Intermediate Machine Learning (about 5 h and 6 h); scikit-learn user guide: logistic regression (1.1.11), gradient-boosted trees (1.11.1), cross validation of time series data (3.1.2.6) | Logistic regression and gradient boosting fitted with TimeSeriesSplit on a public dataset, one-page write-up. About 33 h with the exit test; every hour is an estimate |
 | P6 | Wk 1-7: PW lectures (Programming and DS, Algorithms): asymptotics, recurrences, sorting, heaps, DP, greedy, graph algorithms. Wk 11-14: CPH ch 14 Tree algorithms, 15 Spanning trees (union-find), 9.2-9.3 BIT and segment tree | Wk 8-10: GATE PYQs, Programming and DS, Algorithms. Wk 11-14: CF Div 2 |
 | P8 | PW lectures (Digital Logic) | GATE PYQs |
 | P9 | PW lectures (Computer Organization and Architecture) | GATE PYQs |
-| P10 | NeetCode 150 (only patterns you miss); learncpp for C++ questions | 8 timed OA-style sets (CF Div 2 virtuals); 4 mock interviews |
+| P10 | NeetCode 150 (Optional by default: only the patterns you miss; promote one to Essential in the Syllabus when a mock shows a gap); learncpp for C++ questions | 8 timed OA-style sets (CF Div 2 virtuals, about 2.5 h each); 4 mock interviews (about 1 h each). Both are tracked rows: about 27 h with the exit test, estimates |
 | P11 | Wk 1-5: PW lectures (Operating System) | GATE OS PYQs |
 | P12 | Wk 1-4: PW lectures (Databases). Wk 5-9: PW lectures (Computer Networks) | GATE PYQs |
 | P13 | Own error log | 8 full mocks (2 per week), each reviewed the next day |
@@ -112,8 +113,7 @@ A resource with the role "companion" (books.js) tracks your progress but adds no
 | Strang, Linear Algebra and Its Applications | primary | all its reading and exercises (about 153 h in "all tags") | The linear algebra book. |
 | MIT 18.06SC | companion to Strang | 3 h per unit (unit exam, its review and the unit's problem sets); the lectures add none. 160 h removed in "all tags" except 9 h kept (151 h removed; 114 h at essential only) | Same topics as Strang ch 1-6. The block exit test (3 h) is separate. |
 | Ross | primary | all | The probability book. |
-| Harvard Stat 110 | optional companion to Ross | none (85 h removed, "all tags" only) | Same topics as Ross ch 1-9. Its strategic practice and exams are an optional extra question source. It adds no exit-test time because Ross self-test problems are the exit tests. |
-| Blitzstein and Hwang | optional alternative to Ross | none (200 h removed, "all tags" only) | Same topics as Ross. |
+| Harvard Stat 110 | optional companion to Ross | none (85 h removed, "all tags" only) | Same topics as Ross ch 1-9. Free lectures if Ross feels dry; its strategic practice sets are free extra problems. Every lecture is Optional and the book stays collapsed in the Syllabus. It adds no exit-test time because Ross self-test problems are the exit tests. |
 | Applied Discrete Structures ch 11 and 15 | companion, only source | kept (16 h) | Only source for monoids and groups; Rosen 8th has none. |
 | MIT 18.02SC units 2 and 3 Part A | companion, only source | kept (the block runs on its planned weeks) | Only source for multivariable calculus. |
 | Wasserman | companion to 18.650 | none of its own (already inside the 18.650 hours) | A tracked row; its work is counted once, in 18.650. |
@@ -161,18 +161,20 @@ The Syllabus view has three levels for every subject: book, then one row per rea
 | Competitive Programmer's Handbook | 27 chapters | 20 | 7 | 0 | 3 | 108 | P2, P3, P4, P6, P5, P-extra |
 | CSES Problem Set (first 10 sections) | 9 sections | 7 | 2 | 0 | 1 | 242 | P1, P2, P4, P5, P6, P-extra |
 | learncpp.com | 20 chapters | 11 | 9 | 0 | 11 | 238 | P1, Projects |
+| Kaggle Learn: Pandas and machine learning courses | 3 courses | 3 | 0 | 0 | 0 | unverified | P16 |
+| scikit-learn user guide (three sections) | 3 sections | 3 | 0 | 0 | 0 | 6 | P16 |
 | Harvard Stat 110 | 34 lectures | 0 | 0 | 34 | 0 | 0 | M5 |
 | MIT 6.006 Introduction to Algorithms | 8 problem sets | 8 | 0 | 0 | 1 | 0 | P6 |
-| LeetCode interview problems (NeetCode 150) | 18 patterns | 0 | 18 | 0 | 0 | 150 | P10 |
+| LeetCode interview problems (NeetCode 150) | 18 patterns | 0 | 0 | 18 | 0 | 150 | P10 |
+| Interview sprint (timed sets and mock interviews) | 2 items | 2 | 0 | 0 | 0 | 0 | P10 |
 | Codeforces | 1 goals | 1 | 0 | 0 | 0 | 0 | P10 |
 | PW lectures (Physics Wallah GATE CS) | 10 subjects | 10 | 0 | 0 | 0 | 52 | P8, P9, P6, M13, M15, P11, P12, M16 |
 | GATE Overflow past questions | 12 subjects | 12 | 0 | 0 | 0 | unverified | P6, M10, M11, M13, M15, P8, P9, P11, P12, M16 |
 | Quant interview puzzles (Brainstellar, Mosteller, Zhou) | 4 sets | 4 | 0 | 0 | 0 | unverified | M12, M14 |
 | MIT OCW 18.650 Statistics for Applications | 10 topics | 6 | 4 | 0 | 0 | 24 | M17 |
 | All of Statistics: A Concise Course in Statistical Inference | 12 chapters | 4 | 3 | 5 | 12 | unverified | M17 |
-| Introduction to Probability | 0 chapters | 0 | 0 | 0 | 10 | unverified |  |
 
-Total: 207 chapter rows the plan needs across 19 books and sets, with 1046 topics. Rows with block id `M-extra` or `P-extra` run in the extras slot before the GATE revision blocks.
+Total: 215 chapter rows the plan needs across 22 books and sets, with 1052 topics. Rows with block id `M-extra` or `P-extra` run in the extras slot before the GATE revision blocks.
 
 ## GATE subjects: PW lectures
 
