@@ -171,7 +171,7 @@ test('migration from 7th-edition ids keeps progress, ticks, logs and notes (v4 -
   old.syllabus = { 'rosen-g12': { status: 'doing', doneDate: '', mastery: '' } };
   old.blocksDone = { M1: '2027-01-30' }; old.ticks = { k: true };
   const st = store.normalize(JSON.parse(JSON.stringify(old)));
-  assert.equal(st.version, 8);
+  assert.equal(st.version, 9);
   assert.equal(st.settings.rosenEdition, '8');
   // Chapters become pages: half of ch 3 (pp 201-250) is 25, all of ch 1 is 120, a quarter of ch 4 uses your own 90-page range (23).
   assert.equal(st.progress['rosen-3'].pagesRead, 25);

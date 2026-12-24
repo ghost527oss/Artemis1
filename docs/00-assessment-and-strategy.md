@@ -9,7 +9,7 @@ As of 19 Dec 2026. Links checked that day; "unverified" means the page blocked t
 | Calculus | High-school only | From scratch: M2, M3, M6 (single variable), M11 (multivariable) |
 | Linear algebra | High-school only | From scratch: M7, M8 |
 | Discrete maths | Rosen 1.1-1.5 read, no proofs | M1 (proofs), M4, M10 |
-| Probability, statistics | School only | M5, M6, M9 (Stat 110), M12; statistics after GATE in M17 (18.650 with Wasserman, All of Statistics) |
+| Probability, statistics | School only | M5, M6, M9 (Ross; Stat 110 lectures optional), M12; statistics after GATE in M17 (18.650 with Wasserman, All of Statistics) |
 | Python | Fundamentals, OOP, NumPy, MIT 6.0001 to about PS4 | Enough for IMC Prosperity 2027 as practice |
 | C | Pointers, structs, dynamic memory | Fast start on C++ (P1) |
 | DSA / CP | Arrays only, no rating | P1-P6 |

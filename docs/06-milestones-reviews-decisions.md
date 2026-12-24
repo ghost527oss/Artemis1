@@ -10,7 +10,7 @@ Targets, not guarantees. Min = on track for route A. Ambitious = route B is live
 | End Y1 | CSES solved | 60 | 100 | 150 |
 | End Y1 | Rosen ch 1, 2, 5, 6 mastery | each >=9/12 | each >=10/12 | each 12/12 |
 | End Y1 | 18.01SC final exam | >=70% | >=80% | >=90% |
-| End Y1 | B&H ch 1-4 exam questions | >=70% | >=80% | >=90% |
+| End Y1 | Ross ch 1-4 self-test problems | >=70% | >=80% | >=90% |
 | End Y1 | Zetamac score (community benchmarks, not official) | 25 | 35 | 45 |
 | End Y1 | Competitions | Prosperity 2027 and CodeFest 2027 entered | | |
 | End Y2 (Aug 2028) | Codeforces rating | 1500 | 1800 | 2000 |
@@ -34,7 +34,7 @@ The two checkpoints below replace the old rule "1 Sep 2028: make GATE 2030 the m
 | Checkpoint (estimate) | Date | What to do | Margin of the GATE content (22 h, no exam weeks) |
 |---|---|---|---|
 | Full-length GATE mock: decide whether to sit GATE 2029 as a real attempt | 15 Oct 2028 | If the score is in your target band, switch Main GATE attempt to 2029 in Settings. If not, keep GATE 2029 as practice. |  |
-| Check the essential GATE content is done before the final year | 1 Sep 2029 | If it is not, trim stretch items or accept the margin shown before GATE 2030. | 86 days of margin |
+| Check the essential GATE content is done before the final year | 1 Sep 2029 | If it is not, trim stretch items or accept the margin shown before GATE 2030. | 192 days of margin |
 <!-- /gen:checkpoints -->
 
 ## Quarterly review (end of Mar, Jun, Sep, Dec)
@@ -57,7 +57,7 @@ The two checkpoints below replace the old rule "1 Sep 2028: make GATE 2030 the m
 |---|---|
 | An application opens and you are eligible | Apply within 72 h (Graviton's 2026 intern posting was open 9 days) |
 | Interview invite | 1-2 week sprint; about 70% of study time on it |
-| Probability weak | No quant interview prep until Stat 110 topics score >=9/12 |
+| Probability weak | No quant interview prep until Ross ch 1-9 score >=9/12 |
 | CF rating flat for 2 quarters | Change the practice method first (problem band, upsolving, timing), not the hours |
 | College exams | Drills only (Anki + mental maths) from 1 week before mid-sems and 2 weeks before end-sems until the last paper. Add the real exam weeks in the app |
 | Checkpoint 1, about Oct 2028 (estimate) | Sit a full-length GATE mock. If the score is in your target band, sit GATE 2029 as a real attempt (Settings, Main GATE attempt: 2029). If not, keep GATE 2029 as practice and aim at GATE 2030 |

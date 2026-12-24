@@ -8,7 +8,7 @@ Subject -> block -> sections. Block dates and exit tests: [01-roadmap-timeline.m
 |---|---|
 | Rosen | Exercise numbers differ by edition, so pick by type. Per section: do the first odd exercise of each family (same skill, rising difficulty). Solved fast: skip the rest of that family. Slow or wrong: do the next odd one. Starred exercises in focus families, 20-min cap each. Usually about 1/3 of a section, 10-15 problems. Chapter Review Questions closed-book. Supplementary Exercises as a timed chapter test. |
 | MIT OCW Scholar (18.01SC, 18.06SC, 18.02SC) | Every problem set in the unit. Then the unit exam timed and closed-book, before looking at solutions. |
-| Stat 110 / B&H | Strategic practice + homework for the chapter, then past exam questions timed. |
+| Ross (probability) | Self-test problems and exercises for the chapter, then a timed set. Stat 110 strategic practice and exams, and Blitzstein and Hwang, are optional extra question sources. |
 | CPH + CSES | Read the chapter, then the matching CSES problems in list order. Stuck rule from [05-study-method.md](05-study-method.md). |
 | GATE subjects | PW lectures for concepts, then GATE Overflow PYQs topic-wise, then a timed subject set (the exit test). |
 | 18.650 + Wasserman | Each week: the 18.650 sessions, the paired Wasserman chapter and its exercises, then the 18.650 problem set. The 18.650 hours include the Wasserman work, so the pace engine counts them once. |
@@ -52,24 +52,24 @@ Prerequisite: high-school algebra and trigonometry (18.01SC states this). In wee
 | M6 (first 2 wk) | Unit 5 Exploring the Infinite | A L'Hospital's rule and improper integrals; B Taylor series; final exam (3 h) |
 | M11 (first 2 wk) | 18.02SC Unit 2 Partial Derivatives; Unit 3 Part A double integrals | Partial derivatives, gradient, Lagrange multipliers, double integrals only. Skip line/surface integrals. Then 2 wk of GATE engineering maths PYQs. |
 
-Note: B&H ch 7 (continuous joint distributions, in M6) uses double integrals before M11. Learn just enough from 18.02SC Unit 3 Part A when you reach it, or do the discrete parts of ch 7 first and revisit the continuous parts after M11.
+Note: Ross ch 6 (jointly distributed random variables, in M6) uses double integrals before M11. Learn just enough from 18.02SC Unit 3 Part A when you reach it, or do the discrete parts of ch 6 first and revisit the continuous parts after M11.
 
 ## Linear algebra (from scratch)
 
-| Block | Strang chapters (5th ed titles; verify in your edition) | 18.06SC |
+| Block | Strang, Linear Algebra and Its Applications, 4th ed. | 18.06SC (the lectures) |
 |---|---|---|
-| M7 | 1 Introduction to vectors, 2 Solving linear equations, 3 Vector spaces and subspaces, 4 Orthogonality | Unit I Ax = b and the Four Subspaces; start of Unit II (projections, least squares) |
-| M8 | 5 Determinants, 6 Eigenvalues and eigenvectors, 7 The singular value decomposition | Rest of Unit II (determinants, eigenvalues); Unit III Positive Definite Matrices and Applications (symmetric and positive definite matrices, SVD) |
+| M7 | 1 Matrices and Gaussian Elimination, 2 Vector Spaces, 3 Orthogonality, 4 Determinants | Unit I Ax = b and the Four Subspaces; start of Unit II (projections, least squares) |
+| M8 | 5 Eigenvalues and Eigenvectors, 6 Positive Definite Matrices, 7 Computations with Matrices | Rest of Unit II (determinants, eigenvalues); Unit III Positive Definite Matrices and Applications (symmetric and positive definite matrices, SVD) |
 
 Watch 3Blue1Brown "Essence of Linear Algebra" in week 1 of M7 if vectors feel abstract (optional).
 
 ## Probability and statistics
 
-| Block | Source | Chapters (B&H 2nd ed; verify in your edition) |
+| Block | Source | Chapters (Ross, A First Course in Probability, 10th ed.) |
 |---|---|---|
-| M5 | B&H + Stat 110 lectures | 1 Probability and counting, 2 Conditional probability, 3 Random variables and their distributions, 4 Expectation (indicators, linearity) |
-| M6 | B&H + Stat 110 | 5 Continuous random variables, 6 Moments, 7 Joint distributions |
-| M9 | B&H + Stat 110 | 8 Transformations, 9 Conditional expectation, 10 Inequalities and limit theorems |
+| M5 | Ross; Stat 110 lectures optional | 1 Combinatorial Analysis, 2 Axioms of Probability, 3 Conditional Probability and Independence, 4 Random Variables |
+| M6 | Ross; Stat 110 optional | 5 Continuous Random Variables, 6 Jointly Distributed Random Variables |
+| M9 | Ross; Stat 110 optional | 7 Properties of Expectation, 8 Limit Theorems, 9 Additional Topics in Probability |
 | M12 | Brainstellar, Mosteller | Brainstellar Easy then Medium and Probability albums; Mosteller, 30 problems unaided |
 | M14 (wk 1-3) | Zhou | Brain teaser and probability chapters (verify chapter titles in your edition). Entry: M12 exit test passed |
 | M14 (wk 4-5) | Brainstellar, Zetamac | Hard problems, solved aloud as in an interview; timed mental maths to >=40 |
@@ -103,6 +103,23 @@ The order-book project is not a study block. Its stages, deliverables and checkl
 | M16 | Revision | Before the final window (slack): first pass, mixed timed PYQ sets in every GATE subject. Wk 1-3: second pass, engineering maths, DM, TOC, compilers. Wk 4: General Aptitude and weak topics |
 | Sundays from 2 Sep 2029 (3 Sep 2028 if GATE 2029 is the main attempt), M16, P13 | General Aptitude (15 marks) | One timed GA section from a past paper per week (45 min); GA in every full mock. Target >=11/15 |
 
+## Companion resources: counted once
+
+A resource with the role "companion" (books.js) tracks your progress but adds no study hours of its own, because the primary book or course already covers the same topics and counting both counted the work twice. The exceptions are its problem sets and unit exams, which stay as exit-test time, and a companion that is the only source of a GATE or plan topic, which keeps its hours.
+
+| Resource | Role | Hours in the plan | Why |
+|---|---|---|---|
+| Strang, Linear Algebra and Its Applications | primary | all its reading and exercises (about 153 h in "all tags") | The linear algebra book. |
+| MIT 18.06SC | companion to Strang | 3 h per unit (unit exam, its review and the unit's problem sets); the lectures add none. 160 h removed in "all tags" except 9 h kept (151 h removed; 114 h at essential only) | Same topics as Strang ch 1-6. The block exit test (3 h) is separate. |
+| Ross | primary | all | The probability book. |
+| Harvard Stat 110 | optional companion to Ross | none (85 h removed, "all tags" only) | Same topics as Ross ch 1-9. Its strategic practice and exams are an optional extra question source. It adds no exit-test time because Ross self-test problems are the exit tests. |
+| Blitzstein and Hwang | optional alternative to Ross | none (200 h removed, "all tags" only) | Same topics as Ross. |
+| Applied Discrete Structures ch 11 and 15 | companion, only source | kept (16 h) | Only source for monoids and groups; Rosen 8th has none. |
+| MIT 18.02SC units 2 and 3 Part A | companion, only source | kept (the block runs on its planned weeks) | Only source for multivariable calculus. |
+| Wasserman | companion to 18.650 | none of its own (already inside the 18.650 hours) | A tracked row; its work is counted once, in 18.650. |
+
+The kept 3 h per 18.06SC unit is an assumption (about 1 h exam, 1 h exam review, 1 h for the unit's problem sets).
+
 ## Target counts
 
 | Item | End Y1 (Aug 2027) min / ambitious | End Y2 (Aug 2028) min / ambitious |
@@ -111,7 +128,7 @@ The order-book project is not a study block. Its stages, deliverables and checkl
 | CSES cumulative by block end (min path) | P1 10, P2 34, P3 44, P4 52, P5 68 | |
 | Rosen per section | 10-15 problems (family rule) | |
 | OCW units | All problem sets + timed unit exam | |
-| Stat 110 per chapter | Strategic practice + HW + exam questions | |
+| Ross per chapter | Self-test problems + exercises, timed | |
 
 Other milestone numbers: [06-milestones-reviews-decisions.md](06-milestones-reviews-decisions.md).
 
@@ -121,7 +138,7 @@ Other milestone numbers: [06-milestones-reviews-decisions.md](06-milestones-revi
 |---|---|---|
 | Rosen chapter | Supplementary Exercises, timed, closed-book, unseen | >=70% and mastery >=9/12 |
 | OCW unit | Unit exam, 1 h (final 3 h), closed-book | >=70% |
-| Probability | Stat 110 past exam questions, timed | >=70% (M5), >=65% (M6, M9) |
+| Probability | Ross chapter self-test problems and exercises, timed | >=70% (M5), >=65% (M6, M9) |
 | CP | Unseen problems at block level, timed | As listed in 01 |
 | GATE subject | PYQ set, timed, unseen years | >=70% |
 | GATE revision (M16) | Mixed PYQ sets, timed | >=75% |

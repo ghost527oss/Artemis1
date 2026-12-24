@@ -277,24 +277,28 @@
     });
     var body = plan.reduce(function (a, p) { return a + (p.head ? GH : p.h); }, 0);
     var mEnd = [], mPos = [];
-    marks.slice().sort(function (a, b) { return a.date < b.date ? -1 : 1; }).forEach(function (m) {
-      var xx = x(m.date), wpx = m.label.length * 6.4 + 6, right = xx + wpx > W - 4, x0 = right ? xx - wpx : xx, row = 0;
+    var sortedMarks = marks.slice().sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+    sortedMarks.forEach(function (m, i) {
+      // A label that would run across the next mark's line is written to the left of its own line instead.
+      var xx = x(m.date), wpx = m.label.length * 6.4 + 6, nx = i + 1 < sortedMarks.length ? x(sortedMarks[i + 1].date) : null;
+      var right = xx + wpx > W - 4 || (nx !== null && nx - xx < wpx + 4), x0 = right ? xx - wpx : xx, row = 0;
       while (mEnd[row] !== undefined && mEnd[row] > x0) row++;
       mEnd[row] = right ? xx : x0 + wpx;
       mPos.push({ m: m, x: xx, row: row, right: right });
     });
-    var H = T + body + 8 + Math.max(1, mEnd.length) * 13 + 6;
+    var H = T + body + 12 + Math.max(1, mEnd.length) * 13 + 6;
     var s = svg('svg', { viewBox: '0 0 ' + W + ' ' + H, 'class': 'chart gantt', role: 'img', focusable: 'false',
       'aria-label': (o.label || 'Timeline') + ': ' + rows.length + ' bars from ' + from + ' to ' + to });
     s.style.minWidth = '0';
-    // Year and half-year gridlines.
+    // Year and half-year gridlines. The year labels are added last, with a halo, so a mark line never strikes through them.
+    var axisTexts = [];
     for (var y = Number(from.slice(0, 4)); y <= Number(to.slice(0, 4)); y++) {
       ['01-01', '07-01'].forEach(function (md) {
         var d = y + '-' + md;
         if (d < from || d > to) return;
         var xx = x(d);
         s.appendChild(svg('line', { x1: xx, x2: xx, y1: T - 2, y2: T + body, 'class': 'grid' }));
-        s.appendChild(svg('text', { x: xx + 2, y: T + body + 9, 'class': 'axis' }, md === '01-01' ? String(y) : (narrow ? 'Jul' : 'Jul ' + y)));
+        if (md === '01-01' || !narrow) axisTexts.push(svg('text', { x: xx + 2, y: T + body + 9, 'class': 'axis' }, md === '01-01' ? String(y) : 'Jul ' + y));   // narrow: years only, so labels never touch
       });
     }
     var yy = T;
@@ -326,10 +330,11 @@
       s.appendChild(t);
     });
     mPos.forEach(function (p) {
-      var ty = T + body + 22 + p.row * 13;
+      var ty = T + body + 26 + p.row * 13;
       s.appendChild(svg('line', { x1: p.x, x2: p.x, y1: T - 2, y2: ty - 10, 'class': 'mark' }));
       s.appendChild(svg('text', { x: p.x + (p.right ? -3 : 3), y: ty, 'text-anchor': p.right ? 'end' : 'start', 'class': 'marklabel' }, p.m.label));
     });
+    axisTexts.forEach(function (t) { s.appendChild(t); });
     return s;
   }
 

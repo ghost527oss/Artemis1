@@ -18,7 +18,8 @@
  *   hoursBand(state, today) -> {planned, likely, optimistic, pessimistic, weeksLogged, usingPlan, sd, source}
  *       Same blend as the study pace: your setting until two completed active weeks are logged, then a mix with your real weeks.
  *   project(state, today) -> {today, hours: band, stages: [record], progress, risksFor...}
- *       record: {id, stage, done, status: 'done'|'current'|'upcoming'|'overdue', logged, hoursMin, hoursMax, remaining: {optimistic, likely, pessimistic},
+ *       record (Stage 1 also has reading: {hours, remaining, done, ...} = the learncpp chapters 9-18 and budgetMin/budgetMax/used including it):
+ *              {id, stage, done, status: 'done'|'current'|'upcoming'|'overdue', logged, hoursMin, hoursMax, remaining: {optimistic, likely, pessimistic},
  *                items: [{key, text, ticked}], itemsDone, itemsTotal, projected: {optimistic, likely, pessimistic: {start, end}}, lateDays, frac}
  *       progress: {frac, stagesDone, hoursLogged, hoursPlanned, itemsDone, itemsTotal}
  *   risks(state, today) -> risk rows in the same shape as pace.risks (HFT28 vs Stage 2)
@@ -37,6 +38,7 @@
 
   var PR = D.projects;
   var K = { minWeeks: 2, recentWeeks: 4, minHours: 0.5 };
+  var READING_STAGE = 'S1';   // the learncpp chapters 9-18 are Stage 1 reading (data.projects.learnItems)
 
   function num(v, d) { var n = Number(v); return v !== '' && v !== null && v !== undefined && isFinite(n) ? n : d; }
   function sum(a) { var t = 0; a.forEach(function (x) { t += x; }); return t; }
@@ -126,14 +128,17 @@
   function project(state, today) {
     var P = pj(state), band = hoursBand(state, today), busy = PC.allBusy(state.settings || {});
     var names = ['optimistic', 'likely', 'pessimistic'];
+    var reading = PC.projectReading(state, today);   // learncpp chapters 9-18: Stage 1 reading hours, on top of the 60-80 h of building
     var recs = PR.stages.map(function (s) {
       var logged = loggedHours(state, s.id, today), done = P.done[s.id] || '';
       var items = s.items.map(function (i) { return { key: i.key, text: i.text, ticked: !!P.ticks[s.id + ':' + i.key] }; });
       var itemsDone = items.filter(function (i) { return i.ticked; }).length;
-      var mid = (s.hoursMin + s.hoursMax) / 2;
-      function rem(h) { return done ? 0 : Math.max(K.minHours, h - logged); }
+      var mid = (s.hoursMin + s.hoursMax) / 2, rd = s.id === READING_STAGE ? reading : null;
+      // Reading is counted by lessons done, not by logged hours, so logged project hours reduce only the building budget.
+      function rem(h) { return done ? 0 : Math.max(K.minHours, h - logged) + (rd ? rd.remaining : 0); }
       return {
         id: s.id, stage: s, done: done, status: statusOf(state, s, today, logged), logged: round1(logged), hoursMin: s.hoursMin, hoursMax: s.hoursMax,
+        reading: rd, budgetMin: s.hoursMin + (rd ? rd.hours : 0), budgetMax: s.hoursMax + (rd ? rd.hours : 0), used: round1(logged + (rd ? rd.done : 0)),
         remaining: { optimistic: rem(s.hoursMin), likely: rem(mid), pessimistic: rem(s.hoursMax) },
         items: items, itemsDone: itemsDone, itemsTotal: items.length,
         frac: done ? 1 : items.length ? Math.min(0.99, itemsDone / items.length) : 0,
@@ -151,13 +156,13 @@
       });
     });
     recs.forEach(function (r) { r.lateDays = r.done ? Math.max(0, S.diffDays(r.done, r.stage.end)) : Math.max(0, S.diffDays(r.projected.likely.end, r.stage.end)); });
-    var wsum = sum(PR.stages.map(function (s) { return (s.hoursMin + s.hoursMax) / 2; }));
-    var frac = sum(recs.map(function (r) { return r.frac * (r.stage.hoursMin + r.stage.hoursMax) / 2; })) / wsum;
+    var wsum = sum(recs.map(function (r) { return (r.budgetMin + r.budgetMax) / 2; }));
+    var frac = sum(recs.map(function (r) { return r.frac * (r.budgetMin + r.budgetMax) / 2; })) / wsum;
     return {
       today: today, hours: band, stages: recs,
       progress: {
         frac: frac, stagesDone: recs.filter(function (r) { return r.done; }).length, hoursLogged: round1(totalLogged(state, today)),
-        hoursPlannedMin: sum(PR.stages.map(function (s) { return s.hoursMin; })), hoursPlannedMax: sum(PR.stages.map(function (s) { return s.hoursMax; })),
+        hoursPlannedMin: sum(recs.map(function (r) { return r.budgetMin; })), hoursPlannedMax: sum(recs.map(function (r) { return r.budgetMax; })), reading: reading,
         itemsDone: sum(recs.map(function (r) { return r.itemsDone; })), itemsTotal: sum(recs.map(function (r) { return r.itemsTotal; }))
       }
     };

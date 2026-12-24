@@ -168,13 +168,13 @@ test('weekly hours band blends the plan with your last completed non-exam weeks'
   assert.ok(ps.lanes.M.end.likely > pf.lanes.M.end.likely);
 });
 
-test('GATE fit per year: 2030 (main) fits at 22 h for essential and core, all scope does not; 2029 does not fit at 22 h', () => {
+test('GATE fit per year: 2030 (main) fits at 22 h for every scope (companion hours are no longer counted twice); 2029 does not fit at 22 h', () => {
   const by = (r) => Object.fromEntries(r.map((x) => [x.scope, x]));
   const r30 = by(P.fitReport(mk(), TODAY));
   assert.equal(r30.essential.year, 2030);
   assert.equal(r30.essential.fits, true);
   assert.equal(r30.core.fits, true);
-  assert.equal(r30.all.fits, false);
+  assert.equal(r30.all.fits, true);
   assert.ok(r30.essential.marginDays >= r30.core.marginDays);
   assert.ok(r30.core.marginDays >= r30.all.marginDays);
   const r29 = by(P.fitReport(mk(), TODAY, { gateTarget: 2029 }));
@@ -715,11 +715,14 @@ test('blocks already complete from baseline progress get no done date; logged on
   assert.equal(s2.blocksAuto.M1, '2027-01-12');
 });
 
-test('typical exam allowance: one shared helper, about 19% of the remaining span, never above it', () => {
-  const p = P.project(mk(), TODAY), end = p.lanes.M.end.likely, span = S.diffDays(end, TODAY);
-  assert.equal(p.exam.typicalAddedDays, P.typicalExamDays(end, TODAY, null));
-  assert.ok(Math.abs(p.exam.typicalAddedDays - 0.186 * span) <= 1);
-  assert.ok(p.exam.typicalAddedDays > 0 && p.exam.typicalAddedDays < span);
+test('typical exam allowance: one shared helper, about 19% of the remaining span for blocks that can move, never above it', () => {
+  // The helper itself: about 18.6% of the span after the last entered exam week (or after today).
+  const probe = P.typicalExamDays('2028-12-01', TODAY, null), span0 = S.diffDays('2028-12-01', TODAY);
+  assert.ok(Math.abs(probe - 0.186 * span0) <= 1 && probe > 0 && probe < span0);
+  // The plan end is the fixed final GATE revision (M16, starts 21 Dec 2029): the allowance counts only for the spread before that anchor,
+  // less the slack the block has before its date. Never more than the unanchored figure.
+  const p = P.project(mk(), TODAY), end = p.lanes.M.end.likely;
+  assert.ok(p.exam.typicalAddedDays >= 0 && p.exam.typicalAddedDays <= P.typicalExamDays(end, TODAY, null));
   assert.match(P.examAllowanceText(p.exam), new RegExp('about ' + p.exam.typicalAddedDays + ' days'));
   assert.ok(p.notices.some((n) => n.includes(P.examAllowanceText(p.exam))), 'Risks notice uses the same sentence');
   // slower pace gives a longer span and a proportionally larger figure, still the same share
