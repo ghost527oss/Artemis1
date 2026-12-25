@@ -5,7 +5,13 @@
  * State is one JSON object under KEY. load() never throws: missing or corrupt
  * data falls back to defaults (and reports it via lastError).
  *
- * State shape (version 10; version 1 to 9 files and the artemis1.v1 key migrate on load, keeping blocksDone, ticks, progress and logs)
+ * State shape (version 11; version 1 to 10 files and the artemis1.v1 key migrate on load, keeping blocksDone, ticks, progress and logs)
+ *   Version 11 added: settings.density 'comfortable'|'compact', settings.habits {zetamac, anki, review, ga: [weekday 0-6, Monday = 0]} (the days each habit is
+ *   suggested; the old fixed drills every day and the review and GATE aptitude set on Sunday are the defaults), settings.setup {goals, dismissed} (the Home
+ *   "Set up" card), planner.over {iso: {rest: bool, hide: [taskKey], add: [taskKey]}} (per-day changes to the suggested tasks: removed, moved in, rest day),
+ *   and checkins [{id, date, quarter, went, focus, drop, old?: {field: text}}] (the Check-in page). Old reviews are copied into checkins (their fields kept
+ *   under old) and stay in reviews. The old planner tick 'iso|drills' becomes 'iso|zetamac' and 'iso|anki'. Logs made by ticking a task carry auto: 'iso|taskKey'.
+ *   Saves from before version 11 load unchanged otherwise. The theme (own localStorage key 'artemis1.theme') and the last page ('artemis1.lastRoute') are not in this file.
  *   Version 10 added: settings.goals {gate, quant, aiml, swe} (false = switched off, all on by default), settings.holidayWeeks [{start: Monday iso, label}],
  *   settings.hiddenViews [view ids] (navigation only; data stays), priorities {itemId: {tag: 'essential'|'stretch'|'optional'|'skip', reason}} (your override of
  *   a chapter's priority; the original tag stays in books.js), customItems [{id: 'cu1', title, unit, lane, priority, goals, chapters: [{name, total}]}] (your own
@@ -65,14 +71,15 @@
   var S = A1.schedule;
   var KEY = 'artemis1.v2';
   var LEGACY_KEY = 'artemis1.v1';
-  var VERSION = 10;
+  var VERSION = 11;
   var RECOVERY_KEY = 'artemis1.v2.recovery';   // raw copies of saved data that could not be read (at most RECOVERY_MAX); save() never writes it
   var RECOVERY_MAX = 2;
   var OLD_DEFAULT_START = '2026-12-21';
   var WEAK_CHECKS = ['concepts', 'mechanism', 'standard', 'unfamiliar', 'timed', 'retention'];   // the six mastery checks (pace.CHECKS)
   var UNIT_FIELDS = ['pages', 'exercises', 'problems', 'lectures', 'chapters'];
   var ARRAYS = ['logs', 'problems', 'customDeadlines', 'metrics', 'reviews'];
-  var HIDEABLE = ['targets', 'milestones', 'risks', 'timeline', 'projects', 'syllabus', 'deadlines', 'log', 'problems', 'review'];   // Dashboard and Settings cannot be hidden
+  var HIDEABLE = ['targets', 'milestones', 'risks', 'timeline', 'projects', 'syllabus', 'deadlines', 'log', 'problems', 'review', 'checkin'];   // problems and review stay accepted: old saves list them   // Dashboard and Settings cannot be hidden
+  var HABIT_IDS = ['zetamac', 'anki', 'review', 'ga'];
   var OBJECTS = ['blocksDone', 'blocksAuto', 'blocksOpen', 'syllabus', 'deadlines', 'milestones', 'progress', 'ticks', 'topics', 'customTopics'];
 
   function isObj(v) { return v !== null && typeof v === 'object' && !Array.isArray(v); }
@@ -83,6 +90,14 @@
     Object.keys(obj).forEach(function (k) { if (!ok(obj[k])) delete obj[k]; });
   }
 
+  function defaultHabits() { return { zetamac: [0, 1, 2, 3, 4, 5, 6], anki: [0, 1, 2, 3, 4, 5, 6], review: [6], ga: [6] }; }
+  function cleanDays(v, d) {
+    if (!Array.isArray(v)) return d;
+    var out = [];
+    v.forEach(function (x) { var n = Number(x); if (isFinite(n) && n >= 0 && n <= 6 && n === Math.floor(n) && out.indexOf(n) < 0) out.push(n); });
+    return out.sort(function (a, b) { return a - b; });
+  }
+  function str(v, n) { return typeof v === 'string' ? v.slice(0, n) : ''; }
   function defaults() {
     var s = A1.data.settings;
     return {
@@ -101,13 +116,17 @@
         projectHours: A1.data.projects.hoursPerWeek,
         goals: { gate: true, quant: true, aiml: true, swe: true },
         holidayWeeks: [],
-        hiddenViews: []
+        hiddenViews: [],
+        density: 'comfortable',
+        habits: defaultHabits(),
+        setup: { goals: false, dismissed: false }
       },
       blocksDone: {},
       blocksAuto: {},
       blocksOpen: {},
       syllabus: {},
-      planner: { tasks: {}, checks: {} },
+      planner: { tasks: {}, checks: {}, over: {} },
+      checkins: [],
       logs: [],
       problems: [],
       deadlines: {},
@@ -130,7 +149,7 @@
   // Coerce any parsed object into a safe state. Throws on wrong top-level shape.
   function normalize(raw) {
     if (!isObj(raw)) throw new Error('File is not a JSON object.');
-    if ([1, 2, 3, 4, 5, 6, 7, 8, 9, 10].indexOf(raw.version) < 0) throw new Error('Unsupported version: ' + raw.version + ' (expected ' + VERSION + ').');
+    if ([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].indexOf(raw.version) < 0) throw new Error('Unsupported version: ' + raw.version + ' (expected ' + VERSION + ').');
     var st = defaults();
     var rs = isObj(raw.settings) ? raw.settings : {};
     // '' = automatic. Earlier versions stored the hard-coded default 2026-12-21; it was never a user choice, so it becomes automatic.
@@ -165,6 +184,10 @@
       }).map(function (w) { return { start: w.start, label: String(w.label || '').slice(0, 100) }; }).sort(function (a, b) { return a.start < b.start ? -1 : 1; });
     }
     if (Array.isArray(rs.hiddenViews)) st.settings.hiddenViews = rs.hiddenViews.filter(function (v, i, a) { return HIDEABLE.indexOf(v) >= 0 && a.indexOf(v) === i; });
+    if (rs.density === 'compact') st.settings.density = 'compact';
+    if (isObj(rs.habits)) HABIT_IDS.forEach(function (h) { st.settings.habits[h] = cleanDays(rs.habits[h], st.settings.habits[h]); });
+    if (isObj(rs.setup)) { st.settings.setup.goals = rs.setup.goals === true; st.settings.setup.dismissed = rs.setup.dismissed === true; }
+    if (raw.version < 11) st.settings.setup.goals = true;   // an existing save already has its goals: no set-up nag
     if (['7', '8', 'unknown'].indexOf(String(rs.rosenEdition)) >= 0) st.settings.rosenEdition = String(rs.rosenEdition);
     if (['essential', 'core', 'all'].indexOf(rs.scope) >= 0) st.settings.scope = rs.scope;
     if (rs.startHours !== '' && rs.startHours !== null && isFinite(Number(rs.startHours)) && Number(rs.startHours) > 0) st.settings.startHours = Number(rs.startHours);
@@ -244,6 +267,7 @@
         st.planner.tasks[k] = Array.isArray(st.planner.tasks[k]) ? st.planner.tasks[k].filter(isObj) : [];
       });
     }
+    readV11(st, raw);
     readV10(st, raw);
     if (raw.version < 4) moveToChapters(st);
     if (raw.version < 5) { st.settings.rosenEdition = '8'; moveRosenTo8(st); }
@@ -354,6 +378,46 @@
   }
 
   // Version 10 fields: priorities, your own resources and test scores. Anything malformed is dropped.
+  // Version 11: per-day planner changes, check-ins (old reviews are copied in), habit ticks.
+  function readV11(st, raw) {
+    var checks = st.planner.checks;
+    if (raw.version < 11) {
+      Object.keys(checks).forEach(function (k) {
+        var m = /^(.+)\|drills$/.exec(k);
+        if (m && checks[k]) { checks[m[1] + '|zetamac'] = true; checks[m[1] + '|anki'] = true; }
+        if (m) delete checks[k];
+      });
+    }
+    if (isObj(raw.planner) && isObj(raw.planner.over)) {
+      Object.keys(raw.planner.over).forEach(function (d) {
+        var o = raw.planner.over[d];
+        if (!S.isISO(d) || !isObj(o)) return;
+        var rec = { rest: o.rest === true, hide: [], add: [] };
+        ['hide', 'add'].forEach(function (k) {
+          if (Array.isArray(o[k])) o[k].forEach(function (x) { if (typeof x === 'string' && x && rec[k].indexOf(x) < 0) rec[k].push(x.slice(0, 120)); });
+        });
+        if (rec.rest || rec.hide.length || rec.add.length) st.planner.over[d] = rec;
+      });
+    }
+    var seen = {};
+    if (raw.version >= 11 && Array.isArray(raw.checkins)) {
+      st.checkins = raw.checkins.filter(function (c) { return isObj(c) && typeof c.id === 'string' && !seen[c.id] && (seen[c.id] = true); }).map(function (c) {
+        var o = { id: c.id, date: S.isISO(c.date) ? c.date : '', quarter: str(c.quarter, 40), went: str(c.went, 2000), focus: str(c.focus, 2000), drop: str(c.drop, 2000) };
+        if (isObj(c.old)) { o.old = {}; Object.keys(c.old).forEach(function (k) { if (typeof c.old[k] === 'string') o.old[k.slice(0, 80)] = c.old[k].slice(0, 2000); }); }
+        return o;
+      });
+    } else if (Array.isArray(raw.reviews)) {
+      // Old quarterly reviews keep their text under old and still show on the Check-in page. The reviews array itself is not touched.
+      raw.reviews.filter(isObj).forEach(function (r, i) {
+        var id = typeof r.id === 'string' && r.id && !seen[r.id] ? r.id : 'rv' + i;
+        seen[id] = true;
+        var c = { id: id, date: S.isISO(r.date) ? r.date : '', quarter: str(r.quarter, 40), went: '', focus: '', drop: '', old: {} };
+        if (isObj(r.fields)) Object.keys(r.fields).forEach(function (k) { if (r.fields[k] !== '' && r.fields[k] !== null && r.fields[k] !== undefined) c.old[k.slice(0, 80)] = String(r.fields[k]).slice(0, 2000); });
+        st.checkins.push(c);
+      });
+    }
+  }
+
   function readV10(st, raw) {
     var P = A1.pace;
     if (isObj(raw.priorities)) Object.keys(raw.priorities).forEach(function (id) {

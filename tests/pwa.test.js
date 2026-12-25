@@ -43,7 +43,7 @@ test('manifest has the required fields', () => {
 });
 
 test('manifest colours come from the app palette', () => {
-  const css = read('style.css').toLowerCase();
+  const css = (read('style.css') + read('themes.css')).toLowerCase();
   assert.ok(css.includes(manifest.background_color.toLowerCase()), 'background_color is a style.css colour');
   assert.ok(css.includes(manifest.theme_color.toLowerCase()), 'theme_color is a style.css colour');
 });
@@ -157,8 +157,7 @@ test('registration is guarded to http and https', () => {
 
 test('index.html head: manifest, theme colours, icons, apple tags', () => {
   assert.match(html, /<link rel="manifest" href="manifest\.webmanifest">/);
-  assert.match(html, /<meta name="theme-color" content="#[0-9a-f]{6}" media="\(prefers-color-scheme: light\)">/i);
-  assert.match(html, /<meta name="theme-color" content="#[0-9a-f]{6}" media="\(prefers-color-scheme: dark\)">/i);
+  assert.match(html, /<meta name="theme-color" id="themecolor" content="#[0-9a-f]{6}">/i);
   assert.match(html, /<link rel="icon" href="icons\/icon\.svg" type="image\/svg\+xml">/);
   assert.match(html, /<link rel="icon" href="icons\/icon-32\.png" type="image\/png" sizes="32x32">/);
   assert.match(html, /<link rel="apple-touch-icon" href="icons\/apple-touch-icon\.png">/);

@@ -263,7 +263,7 @@ test('migration from grouped rows keeps every log, entered value and finished ma
   old.blocksDone = { M1: '2027-01-24' };
   old.ticks = { k: true };
   const st = store.normalize(JSON.parse(JSON.stringify(old)));
-  assert.equal(st.version, 10);
+  assert.equal(st.version, 11);
   // Logs: all kept, hours unchanged, ids valid.
   assert.equal(st.logs.length, 6);
   assert.equal(st.logs.reduce((a, l) => a + l.hours, 0), 11);
@@ -317,9 +317,9 @@ test('v1 and v2 files still load, and a v3 file with no grouped rows is unchange
   const st = store.normalize(v3);
   assert.equal(st.progress['ross-2'].pagesRead, 10);
   assert.equal(st.logs[0].itemId, 'ross-2');
-  assert.equal(st.version, 10);
+  assert.equal(st.version, 11);
   assert.equal(store.importText(JSON.stringify(Object.assign(fresh(), { version: 1 }))).ok, true);
-  assert.equal(store.importText(JSON.stringify(Object.assign(fresh(), { version: 11 }))).ok, false);
+  assert.equal(store.importText(JSON.stringify(Object.assign(fresh(), { version: 12 }))).ok, false);
 });
 
 test('every old saved id maps to real chapters', () => {

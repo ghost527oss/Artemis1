@@ -1027,8 +1027,8 @@
     if (assumed.length) out.push('Page totals assumed (equal share of the book total) for ' + assumed.length + ' item(s): ' + itemLabels(assumed.map(function (i) { return i.id; })) + '. Enter the real pages from your copy.');
     var unknown = ctx.items.filter(function (i) { return i.excludedUnknown && i.tag !== 'optional'; });
     if (unknown.length) out.push('No known total, left out of projections: ' + itemLabels(unknown.map(function (i) { return i.id; })) + '. Enter a total to include them.');
-    if (!exam.entered) out.push('No exam weeks entered, so dates are optimistic. ' + examAllowanceText(exam) + ' (about ' + Math.round(K.examDayShare * 100) + '% of the time left to the end of the maths lane.)');
-    else if (exam.typicalAddedDays > 0) out.push('Exam weeks are entered up to ' + exam.coveredUntil + '. Later exam weeks are still unknown, so a typical allowance of about ' + exam.typicalAddedDays + ' days is added after that to the end of lane M in the "with typical exams" margins.');
+    if (!exam.entered) out.push('No exam weeks entered, so dates are too early. ' + examAllowanceText(exam) + ' (about ' + Math.round(K.examDayShare * 100) + '% of the time left to the end of the maths part.)');
+    else if (exam.typicalAddedDays > 0) out.push('Exam weeks are entered up to ' + exam.coveredUntil + '. Later exam weeks are still unknown, so a typical allowance of about ' + exam.typicalAddedDays + ' days is added after that to the end of the maths part in the "with typical exams" margins.');
     if (st.rosenEdition !== '8') out.push('Rosen edition is set to ' + (st.rosenEdition === '7' ? '7th' : 'not set') + '. The app\'s chapters, sections and pages are verified for the 8th edition only; check them against your copy.');
     var def = ctx.items.filter(function (i) { return i.included && i.rateEstimate && i.remaining > 0; }).map(function (i) { return i.book; });
     if (def.length) out.push('Rates are estimates until you log units (pages, problems) with your hours for: ' + uniq(def).join(', ') + '.');
@@ -1284,8 +1284,8 @@
   function plural(n, word) { return n + ' ' + word + (n === 1 ? '' : 's'); }
   // Short plain chip text of a block or chapter status. count = chapters behind it (blocks).
   function masteryChipText(status, count, score) {
-    if (score !== undefined && score !== null) return status === 'ok' ? 'Mastery ' + score + '/12' : status === 'revise' ? 'Revise (' + score + '/12)' : 'Low (' + score + '/12)';
-    return status === 'ok' ? 'Mastery ok' : status === 'revise' ? 'Revise ' + plural(count, 'chapter') : status === 'low' ? 'Low mastery in ' + plural(count, 'chapter') : 'Not scored';
+    if (score !== undefined && score !== null) return status === 'ok' ? 'Score ' + score + '/12' : status === 'revise' ? 'Revise (' + score + '/12)' : 'Low (' + score + '/12)';
+    return status === 'ok' ? 'Score ok' : status === 'revise' ? 'Revise ' + plural(count, 'chapter') : status === 'low' ? 'Low score in ' + plural(count, 'chapter') : 'Not scored';
   }
   // Has the user ticked the exit test of this block (weekly Targets tick or monthly milestone tick)?
   function exitTestPassed(state, blockId) {
@@ -1367,8 +1367,17 @@
 
   var SEV = { high: 0, medium: 1, low: 2, info: 3 };
 
+  // One short fix for a risk row: '+4 h/week' or 'drop 3 extra chapters'.
+  function shortFix(margin, need, drop, nowHours) {
+    if (margin >= 0) return 'keep ' + round1(nowHours) + ' h/week';
+    if (need !== null && need !== undefined) return '+' + Math.max(0.5, Math.ceil((need - round1(nowHours)) * 2) / 2) + ' h/week';
+    if (drop && drop.dropped.length) return 'drop ' + drop.dropped.length + ' extra ' + (drop.dropped.length === 1 ? 'chapter' : 'chapters');
+    return 'more hours alone will not fix it';
+  }
+  var SHORT_BY = { 'gate2030-checkpoint': 'consider GATE 2030', 'no-log': 'log a session', 'no-log-days': 'log a session', 'pace-falling': 'hold hours steady', wellness: 'check sleep and load',
+    'h-hours-falling': 'hard problems first', 'low-mastery': 'revise these chapters', 'no-exam-weeks': 'add exam weeks' };
   function risks(state, today) {
-    var out = [], st = state.settings || {};
+    var out = [], st = state.settings || {}, fixes = {};
     var p = project(state, today, {});
     var cur = mondayOf(today);
     function add(id, severity, title, evidence, margin, fix, extra) {
@@ -1384,16 +1393,21 @@
       if (seen[key]) return;
       seen[key] = true;
       var sev = d.margin.likely < 0 ? 'high' : 'medium';
-      var need = d.margin.likely < 0 ? hoursNeeded(state, today, d.deadlineId, {}) : null;
-      var drop = d.margin.likely < 0 ? dropToFit(state, today, d.deadlineId, { scope: 'core' }) : null;
+      // The same date is often fed by several parts: search for the fixing hours and the items to drop once per date, per call.
+      var fixKey = d.deadlineId;
+      if (d.margin.likely < 0 && !fixes[fixKey]) fixes[fixKey] = { need: hoursNeeded(state, today, d.deadlineId, {}), drop: dropToFit(state, today, d.deadlineId, { scope: 'core' }) };
+      var need = d.margin.likely < 0 ? fixes[fixKey].need : null;
+      var drop = d.margin.likely < 0 ? fixes[fixKey].drop : null;
       var fix = d.margin.likely >= 0 ? 'Margin is thin: keep at least ' + round1(p.hours.likely) + ' h/week and log every session so the estimate tightens.'
         : (need !== null ? 'About ' + need + ' h/week (now ' + round1(p.hours.likely) + ') would close it' : 'More hours alone cannot close it')
-          + (drop && drop.dropped.length ? '; or drop ' + drop.dropped.length + ' stretch/optional item(s): ' + itemLabels(drop.dropped) + (drop.fits ? '' : ' (still not enough)') : '.');
+          + (drop && drop.dropped.length ? '; or drop ' + drop.dropped.length + ' extra item(s): ' + itemLabels(drop.dropped) + (drop.fits ? '' : ' (still not enough)') : '.');
       add('deadline-' + key, sev, blockName(d.blockId) + ' vs ' + d.title,
-        blockName(d.blockId) + ' likely ends ' + d.end.likely + ' (range ' + d.end.optimistic + ' to ' + d.end.pessimistic + '), deadline ' + d.date + (d.margin.likely - d.marginWithTypicalExams <= 0 ? '' : (p.exam.entered ? '; exam weeks not yet entered after ' + p.exam.coveredUntil : '; without exam weeks') + ', typical exam time adds about ' + (d.margin.likely - d.marginWithTypicalExams) + ' days'),
+        blockName(d.blockId) + ' likely ends ' + d.end.likely + ' (best case ' + d.end.optimistic + ', worst case ' + d.end.pessimistic + '), deadline ' + d.date + (d.margin.likely - d.marginWithTypicalExams <= 0 ? '' : (p.exam.entered ? '; exam weeks not yet entered after ' + p.exam.coveredUntil : '; without exam weeks') + ', typical exam time adds about ' + (d.margin.likely - d.marginWithTypicalExams) + ' days'),
         d.margin.likely, fix, {
           deadlineId: d.deadlineId, blockId: d.blockId, deadlineTitle: d.title,
-          hoursNeeded: d.margin.likely < 0 ? need : undefined, dropCount: drop ? drop.dropped.length : 0, dropFits: drop ? drop.fits : true
+          hoursNeeded: d.margin.likely < 0 ? need : undefined, dropCount: drop ? drop.dropped.length : 0, dropFits: drop ? drop.fits : true,
+          hoursDelta: d.margin.likely < 0 && need !== null ? Math.max(0.5, Math.ceil((need - round1(p.hours.likely)) * 2) / 2) : undefined,
+          short: shortFix(d.margin.likely, need, drop, p.hours.likely)
         });
     });
     // GATE 2029 as the main attempt: the old rule asks whether to fall back to 2030.
@@ -1401,7 +1415,7 @@
     if (gateOn(st) && cp.applies && (cp.tripped || cp.trippedPessimistic || (cp.marginDays !== null && cp.marginDays < 14))) {
       add('gate2030-checkpoint', cp.tripped ? 'high' : 'medium', 'GATE 2030 checkpoint (docs/06)',
         (cp.reasons.length ? cp.reasons.join('; ') : 'M15 or P12 within ' + cp.marginDays + ' days of the checkpoint') + '. Checkpoint date ' + cp.date + ' (' + cp.source + '), reviewed ' + cp.review,
-        cp.marginDays, cp.tripped ? 'Rule: switch the main attempt to GATE 2030 (Settings) and sit GATE 2029 as practice, or close the gap with more hours or fewer stretch items.' : 'Watch it at the ' + cp.review + ' review.');
+        cp.marginDays, cp.tripped ? 'Rule: switch the main attempt to GATE 2030 (Settings) and sit GATE 2029 as practice, or close the gap with more hours or fewer extra items.' : 'Watch it at the ' + cp.review + ' review.');
     }
     // GATE 2030 as the main attempt: GATE 2029 is practice, so it is a note, never a risk. Two informational checkpoints, shown within 30 days.
     if (gateOn(st) && p.gateTarget === 2030) {
@@ -1449,30 +1463,22 @@
         'Last 2 weeks: sleep ' + (sleepAvg === null ? 'n/a' : round1(sleepAvg) + ' h') + ', fatigue ' + (fatAvg === null ? 'n/a' : round1(fatAvg) + '/5') + '; ' + cause, undefined, fix2);
     }
     var hNow = nowW[0].hHours, hPrev = nowW[1].hHours;
-    if (hPrev > 0 && hNow < 0.6 * hPrev) add('h-hours-falling', 'low', 'H-hours dropping', 'Last week ' + round1(hNow) + ' h, week before ' + round1(hPrev) + ' h', undefined, 'Put hard problems first in each session; easy review is not H-hours.');
-    // Retests due and low mastery.
-    var due = S.dueOn(state.problems || [], today);
-    if (due.length) {
-      var worstLate = Math.max.apply(null, due.map(function (x) { return x.daysOverdue; }));
-      add('retests-due', due.length > 5 || worstLate > 7 ? 'medium' : 'low', due.length + ' retest(s) due', 'Oldest ' + worstLate + ' day(s) overdue', -worstLate, 'Re-solve them unaided (+3 and +14 day rule) before new material.');
-    }
+    if (hPrev > 0 && hNow < 0.6 * hPrev) add('h-hours-falling', 'low', 'Hard hours dropping', 'Last week ' + round1(hNow) + ' h, week before ' + round1(hPrev) + ' h', undefined, 'Put hard problems first in each session; easy review is not H-hours.');
+    // Low score chapters.
     var mr = masteryReport(state, today, { items: p.items });
     if (mr.low) {
       var lows = mr.queue.filter(function (q) { return q.status === 'low'; });
-      add('low-mastery', 'medium', 'Low mastery in ' + plural(mr.low, 'chapter'), itemLabels(lows.map(function (q) { return q.id; })) + ' (scored below ' + D.masteryThresholds.revise + '/12)', undefined,
+      add('low-mastery', 'medium', 'Low score in ' + plural(mr.low, 'chapter'), itemLabels(lows.map(function (q) { return q.id; })) + ' (scored below ' + D.masteryThresholds.revise + '/12)', undefined,
         'Stay on them for up to ' + K.revisionCapWeeks + ' extra weeks (the plan adds ' + Math.round(K.revisionShare * 100) + '% of each chapter\'s time), then carry them forward and retest. See the revision queue.',
         { href: '#targets' });
     }
-    // Recurring mistake tags.
-    S.topTags(state.problems || [], today, 28, 2).forEach(function (t) {
-      if (t.count >= 3) add('tag-' + t.tag, 'low', 'Recurring mistake: ' + t.tag, t.count + ' problems tagged ' + t.tag + ' in 28 days', undefined, 'Write a one-line check against it before each submit; re-solve the tagged problems.');
-    });
     // Missing set-up.
     if (!(st.examWeeks && st.examWeeks.length)) add('no-exam-weeks', 'low', 'No exam weeks entered', 'All projections ignore exam time; a typical year adds about ' + Math.round(K.examDayShare * 100) + '% extra days', undefined, 'Use "Add exam week" for each exam week; the plan shifts at once.');
     var unk = p.items.filter(function (i) { return i.excludedUnknown && i.tag !== 'optional'; });
     if (unk.length) add('unknown-totals', 'info', unk.length + ' item(s) without a known total', itemLabels(unk.map(function (i) { return i.id; })), undefined, 'Enter the total (open-ended practice stays out of projections).');
     var ass = p.items.filter(function (i) { return i.assumedTotal && i.included; });
     if (ass.length) add('assumed-pages', 'info', ass.length + ' chapter page total(s) are assumed', 'No chapter pages are known for these items, so an equal share of the book total is used', undefined, 'Enter chapter pages from your copy (item edit).');
+    out.forEach(function (r) { if (r.short === undefined) r.short = SHORT_BY[r.id] || ''; });
     out.sort(function (a, b) { return SEV[a.severity] - SEV[b.severity]; });
     return out;
   }
@@ -1492,7 +1498,7 @@
 
   function weekPass(state, w, target) {
     var reasons = [];
-    if (!(w.hHours >= K.hFull * K.hShare * target)) reasons.push('H-hours ' + round1(w.hHours) + ' h below ' + round1(K.hFull * K.hShare * target) + ' h');
+    if (!(w.hHours >= K.hFull * K.hShare * target)) reasons.push('Hard hours ' + round1(w.hHours) + ' h below ' + round1(K.hFull * K.hShare * target) + ' h');
     var r = retentionOfWeek(state, w.start);
     if (r !== null && r < K.retentionMin) reasons.push('retention ' + Math.round(r * 100) + '% below 80%');
     if (w.sleep !== null && w.sleep < K.sleepMin) reasons.push('sleep ' + round1(w.sleep) + ' h below 7');
@@ -1665,7 +1671,7 @@
     out.push(trackStatus(month + '|contests', 'Contests this month (lower end of docs/07)', contests, K.contestsPerMonth, to < today, from > today, elapsedFrac));
     var scored = items.filter(function (i) { return i.mastery !== null; });
     var ok = scored.filter(function (i) { return i.mastery >= 9; }).length;
-    if (scored.length) out.push(trackStatus(month + '|mastery', 'Items with mastery >= 9/12 (of ' + scored.length + ' scored)', ok, scored.length, to < today, from > today));
+    if (scored.length) out.push(trackStatus(month + '|mastery', 'Chapters scored 9/12 or more (of ' + scored.length + ' scored)', ok, scored.length, to < today, from > today));
     // Nothing logged yet: nothing can be behind.
     if (!(state.logs || []).length && planStart >= from) out.forEach(function (m) { if (m.status === 'behind' && to >= today) m.status = 'not started'; });
     return out;
@@ -1706,9 +1712,16 @@
       .replace(/\s*\((?:[a-z ]+ )?docs\/\d+\)/gi, '').replace(/,\s*docs\/\d+/g, '').replace(/\bdocs\/\d+\b/g, 'the plan notes')
       .replace(/\b([MP])-extra\b/g, function (m) { return blockName(m); })
       .replace(/\b([MP])(\d{1,2})\b(?!\s+\d)/g, function (m) { return D.blocks.some(function (b) { return b.id === m; }) ? blockName(m) : m; })
-      .replace(/\bscope (essential|core|all)\b/gi, function (m, sc) { return 'plan size ' + scopeName(sc); });
+      .replace(/\bscope (essential|core|all)\b/gi, function (m, sc) { return 'covering ' + scopeName(sc).toLowerCase(); })
+      .replace(/\bH-hours\b/g, 'Hard hours')
+      .replace(/\b(Stretch|stretch)(es)?(\/optional)?\b/g, function (m, w) { return w === 'Stretch' ? 'Extra' : 'extra'; })
+      .replace(/\b(Mastery|mastery)\b/g, function (m, w) { return w === 'Mastery' ? 'Score' : 'score'; })
+      .replace(/\b(maths|programming) lane\b/gi, '$1')
+      .replace(/\blanes\b/gi, 'subjects').replace(/\blane\b/gi, 'subject')
+      .replace(/\bpessimistic\b/gi, 'worst case').replace(/\boptimistic\b/gi, 'best case')
+      .replace(/\bprojected\b/gi, 'expected');
   }
-  var SCOPE_NAME = { all: 'All', core: 'Standard', essential: 'Essential' };
+  var SCOPE_NAME = { all: 'Everything', core: 'Must-do + extra', essential: 'Must-do only' };
   function scopeName(scope) { return SCOPE_NAME[scope] || String(scope); }
   // Days margin as words: 12 -> '12 days to spare', -1 -> '1 day late', 0 -> 'on the day', null -> ''.
   function marginText(days) {
@@ -1720,7 +1733,7 @@
   /* ---------------- book-first syllabus (pure) ---------------- */
 
   var GOAL_NAME = { gate: 'GATE', quant: 'Quant', aiml: 'AI/ML', swe: 'SWE' };
-  var PRIORITY_NAME = { essential: 'Essential', stretch: 'Stretch', optional: 'Optional' };
+  var PRIORITY_NAME = { essential: 'Must-do', stretch: 'Extra', optional: 'Optional' };
   // Order of the book rows: your main books first, then GATE subject books, then the later resources.
   var BOOK_ORDER = ['rosen', 'ads', 'ross', 'strang', 'o1801', 'o1806', 'o1802', 'cph', 'cses', 'learncpp', 'pyml', 'sklearn', 'stat110', 'mit6006', 'leetcode', 'sprint', 'codeforces',
     'pw', 'gateoverflow', 'quantpz', 'o18650', 'wasser'];
@@ -1796,7 +1809,7 @@
       var worst = g.reduce(function (a, b) { return SEV[b.severity] < SEV[a.severity] ? b : a; });
       var tight = g.reduce(function (a, b) { return (b.marginDays !== null && (a.marginDays === null || b.marginDays < a.marginDays)) ? b : a; });
       var neg = g.filter(function (x) { return x.marginDays !== null && x.marginDays < 0; });
-      var fix;
+      var fix, short, hoursDelta;
       if (neg.length) {
         var needs = neg.map(function (x) { return x.hoursNeeded; }), unreachable = needs.some(function (n) { return n === null || n === undefined; });
         var drop = Math.max.apply(null, neg.map(function (x) { return x.dropCount || 0; }));
@@ -1804,11 +1817,14 @@
         parts.push(unreachable ? 'More hours alone cannot close it' : 'Need ' + Math.max.apply(null, needs) + ' h/week');
         if (drop > 0) parts.push((unreachable ? '; drop ' : ' or drop ') + drop + (drop === 1 ? ' chapter' : ' chapters'));
         fix = parts.join('') + '.';
-      } else fix = g[0].fix;
+        var deltas = neg.map(function (x) { return x.hoursDelta; }).filter(function (x) { return x !== undefined; });
+        short = !unreachable && deltas.length ? '+' + Math.max.apply(null, deltas) + ' h/week' : drop > 0 ? 'drop ' + drop + ' extra ' + (drop === 1 ? 'chapter' : 'chapters') : 'more hours alone will not fix it';
+        hoursDelta = !unreachable && deltas.length ? Math.max.apply(null, deltas) : undefined;
+      } else { fix = g[0].fix; short = g[0].short; }
       order.push({
         id: 'deadline-' + r.deadlineId, severity: worst.severity, title: r.deadlineTitle || r.title,
         evidence: g.length + ' blocks feed this date. Tightest: ' + blockName(tight.blockId) + ', ' + marginText(tight.marginDays),
-        marginDays: tight.marginDays, fix: fix, deadlineId: r.deadlineId, blockIds: g.map(function (x) { return x.blockId; }), count: g.length
+        marginDays: tight.marginDays, fix: fix, short: short, hoursDelta: hoursDelta, deadlineId: r.deadlineId, blockIds: g.map(function (x) { return x.blockId; }), count: g.length
       });
     });
     return order.map(function (r, i) { return { r: r, i: i }; })
@@ -1883,7 +1899,7 @@
     var ids = {}; (state.logs || []).forEach(function (l) { ids[l.id] = true; });
     var n = 1; while (ids[entry.id]) entry.id = 'L' + e.date + '-' + ((state.logs || []).length + (++n));
     var h = optNum(e.hHours);
-    if (h !== null && (!isFinite(h) || h < 0 || h > hours)) return { ok: false, error: 'H-hours must be between 0 and the total hours.' };
+    if (h !== null && (!isFinite(h) || h < 0 || h > hours)) return { ok: false, error: 'Hard hours must be between 0 and the total hours.' };
     entry.hHours = h === null ? 0 : h;
     var fat = optNum(e.fatigue), sl = optNum(e.sleep);
     if (fat !== null && (!isFinite(fat) || fat < 1 || fat > 5)) return { ok: false, error: 'Fatigue is 1 to 5.' };

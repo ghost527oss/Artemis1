@@ -57,7 +57,19 @@
     empty: 'M4 7l2-3h12l2 3v13H4zM4 7h5l1 2h4l1-2h5',
     projects: 'M4 20h16M6 20V9h4v11M10 20V4h4v16M14 20v-7h4v7',
     milestones: 'M5 21V3M5 4h11l-2 4 2 4H5M9 21h10',
-    close: 'M6 6l12 12M18 6 6 18'
+    close: 'M6 6l12 12M18 6 6 18',
+    home: 'M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10',
+    chevl: 'M15 5l-7 7 7 7',
+    chevr: 'M9 5l7 7-7 7',
+    vdots: 'M12 5h.01M12 12h.01M12 19h.01',
+    palette: 'M12 3a9 9 0 1 0 0 18c1.1 0 2-.9 2-2 0-.5-.2-1-.5-1.3-.3-.3-.5-.8-.5-1.2 0-1.1.9-2 2-2h2.3A3.7 3.7 0 0 0 21 11c0-4.4-4-8-9-8zM7.5 11h.01M10 7.5h.01M14 7.5h.01',
+    bell: 'M6 9a6 6 0 1 1 12 0c0 6 2 7 2 7H4s2-1 2-7M10 20a2 2 0 0 0 4 0',
+    download: 'M12 4v11M7 11l5 5 5-5M5 20h14',
+    repeat: 'M4 12a8 8 0 0 1 14-5M20 4v4h-4M20 12a8 8 0 0 1-14 5M4 20v-4h4',
+    checkin: 'M9 4h6v3H9zM6 5h3M15 5h3v16H6V5M9 13l2 2 4-4',
+    moon: 'M20 14A8 8 0 0 1 10 4a8 8 0 1 0 10 10z',
+    cal: 'M4 5h16v15H4zM4 10h16M9 3v4M15 3v4',
+    trash: 'M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13'
   };
 
   function icon(name) {
@@ -103,26 +115,37 @@
     return Math.ceil(max / step) * step;
   }
 
-  // Weekly hours: one bar per week, a tick for the target.
+  // Weekly hours: one column per week. The part of a bar above the target is drawn in a second colour, the target is a dashed line.
+  // opts.onPick(week) makes every column a button (click, Enter or Space); weeks may carry a `mon` date for the caller.
   function bars(weeks, opts) {
     var o = opts || {}, W = 440, H = 170, L = 30, B = 24, T = 10, R = 8;
     var label = o.label || 'Weekly hours against target';
     var s = root_(W, H, label + ': ' + weeks.map(function (w) { return w.label + ' ' + w.value + ' h of ' + w.target; }).join('; '), 'bars');
+    if (o.onPick) s.setAttribute('role', 'group');   // columns are buttons
     var max = nice(Math.max.apply(null, weeks.map(function (w) { return Math.max(w.value, w.target); }).concat([1])));
     var plotH = H - T - B, step = (W - L - R) / Math.max(1, weeks.length), bw = Math.min(34, step * 0.6);
+    function yOf(v) { return T + plotH - plotH * Math.min(1, v / max); }
     [0, 0.5, 1].forEach(function (f) {
       var y = T + plotH - plotH * f;
       s.appendChild(svg('line', { x1: L, x2: W - R, y1: y, y2: y, 'class': 'grid' }));
       s.appendChild(svg('text', { x: L - 5, y: y + 4, 'class': 'axis', 'text-anchor': 'end' }, String(Math.round(max * f))));
     });
     weeks.forEach(function (w, i) {
-      var cx = L + step * i + step / 2, h = plotH * Math.min(1, w.value / max), y = T + plotH - h;
-      var r = svg('rect', { x: cx - bw / 2, y: y, width: bw, height: Math.max(h, w.value > 0 ? 1 : 0), 'class': 'bar' + (w.value >= w.target * 0.9 ? ' ok' : '') });
-      r.style.transformOrigin = cx + 'px ' + (T + plotH) + 'px';
+      var cx = L + step * i + step / 2, base = T + plotH, ok = w.value >= w.target * 0.9, over = w.target > 0 && w.value > w.target;
+      var top = over ? yOf(w.target) : yOf(w.value);
+      var r = svg('rect', { x: cx - bw / 2, y: top, width: bw, height: Math.max(base - top, w.value > 0 ? 1 : 0), 'class': 'bar' + (ok ? ' ok' : '') });
+      r.style.transformOrigin = cx + 'px ' + base + 'px';
       s.appendChild(r);
-      var ty = T + plotH - plotH * Math.min(1, w.target / max);
+      if (over) s.appendChild(svg('rect', { x: cx - bw / 2, y: yOf(w.value), width: bw, height: Math.max(1, top - yOf(w.value)), 'class': 'bar over' }));
+      var ty = yOf(w.target);
       s.appendChild(svg('line', { x1: cx - bw / 2 - 3, x2: cx + bw / 2 + 3, y1: ty, y2: ty, 'class': 'target' }));
       if (weeks.length <= 14 || i % 2 === 0) s.appendChild(svg('text', { x: cx, y: H - 7, 'class': 'axis', 'text-anchor': 'middle' }, w.label));
+      if (o.onPick) {
+        var hit = svg('rect', { x: cx - step / 2, y: T, width: step, height: H - T, 'class': 'hit', tabindex: '0', role: 'button', 'aria-label': 'Week of ' + (w.mon || w.label) + ': ' + w.value + ' of ' + w.target + ' hours. Open sessions' });
+        hit.addEventListener('click', function () { o.onPick(w, hit); });
+        hit.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); o.onPick(w, hit); } });
+        s.appendChild(hit);
+      }
     });
     return s;
   }
@@ -142,6 +165,39 @@
     if (n > 1) s.appendChild(svg('polyline', { points: pts.join(' '), 'class': 'line' }));
     var last = pts[n - 1].split(',');
     s.appendChild(svg('circle', { cx: last[0], cy: last[1], r: 2.5, 'class': 'dot' }));
+    return s;
+  }
+
+  // Line chart of dated values (score trends): dots with a tooltip each, value labels on the vertical axis, first, middle and last dates below.
+  function line(points, opts) {
+    var o = opts || {}, W = 520, H = 220, L = 44, R = 16, T = 14, B = 30;
+    var s = root_(W, H, (o.label || 'Scores over time') + ': ' + points.map(function (p) { return p.date + ' ' + p.value; }).join('; '), 'trend');
+    s.style.minWidth = '0';
+    var vals = points.map(function (p) { return p.value; }), lo = Math.min.apply(null, vals), hi = Math.max.apply(null, vals);
+    if (hi === lo) { hi += 1; lo -= 1; }
+    var pad = (hi - lo) * 0.12; lo -= pad; hi += pad;
+    function yOf(v) { return T + (H - T - B) * (1 - (v - lo) / (hi - lo)); }
+    var d0 = points[0].date, d1 = points[points.length - 1].date;
+    function xOf(d) { return d1 === d0 ? (L + W - R) / 2 : dateX(d, d0, d1, L + 6, W - R - 6); }
+    function fmt(v) { return String(Math.round(v * 10) / 10); }
+    [0, 0.5, 1].forEach(function (f) {
+      var v = lo + (hi - lo) * f, y = yOf(v);
+      s.appendChild(svg('line', { x1: L, x2: W - R, y1: y, y2: y, 'class': 'grid' }));
+      s.appendChild(svg('text', { x: L - 6, y: y + 4, 'class': 'axis', 'text-anchor': 'end' }, fmt(v)));
+    });
+    s.appendChild(svg('polyline', { points: points.map(function (p) { return xOf(p.date).toFixed(1) + ',' + yOf(p.value).toFixed(1); }).join(' '), 'class': 'tline' }));
+    points.forEach(function (p) {
+      var c = svg('circle', { cx: xOf(p.date).toFixed(1), cy: yOf(p.value).toFixed(1), r: 4, 'class': 'tdot' });
+      c.appendChild(svg('title', {}, p.date + ': ' + p.value));
+      s.appendChild(c);
+    });
+    var ticks = points.length > 2 ? [points[0], points[Math.floor((points.length - 1) / 2)], points[points.length - 1]] : points;
+    var seen = {};
+    ticks.forEach(function (p, i) {
+      if (seen[p.date]) return; seen[p.date] = true;
+      var x = xOf(p.date), anchor = i === 0 ? 'start' : i === ticks.length - 1 ? 'end' : 'middle';
+      s.appendChild(svg('text', { x: anchor === 'start' ? Math.max(2, x - 6) : anchor === 'end' ? Math.min(W - 2, x + 6) : x, y: H - 8, 'class': 'axis', 'text-anchor': anchor }, p.date));
+    });
     return s;
   }
 
@@ -290,6 +346,7 @@
     var s = svg('svg', { viewBox: '0 0 ' + W + ' ' + H, 'class': 'chart gantt', role: 'img', focusable: 'false',
       'aria-label': (o.label || 'Timeline') + ': ' + rows.length + ' bars from ' + from + ' to ' + to });
     s.style.minWidth = '0';
+    if (o.onFlag) s.setAttribute('role', 'group');   // flags are buttons: the chart must not hide them as one image
     // Year and half-year gridlines. The year labels are added last, with a halo, so a mark line never strikes through them.
     var axisTexts = [];
     for (var y = Number(from.slice(0, 4)); y <= Number(to.slice(0, 4)); y++) {
@@ -320,14 +377,26 @@
       yy += p.h;
     });
     flagPos.forEach(function (p) {
-      var f = p.f;
-      s.appendChild(svg('line', { x1: p.x, x2: p.x, y1: p.row < 0 ? T - 6 : 6 + p.row * 13 + 9, y2: T + body, 'class': 'flagline' }));
-      if (p.row < 0) { s.appendChild(svg('path', { d: 'M' + p.x + ' ' + (T - 8) + 'l3 4h-6z', 'class': 'flagpole' })); return; }
+      var f = p.f, g = svg('g', { 'class': 'flag' });
+      if (o.onFlag) {
+        // A flag is a button: click, Enter or Space opens the deadline.
+        g.setAttribute('role', 'button'); g.setAttribute('tabindex', '0'); g.setAttribute('aria-label', f.label + ', ' + f.date + '. Open deadline');
+        g.addEventListener('click', function () { o.onFlag(f, g); });
+        g.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); o.onFlag(f, g); } });
+      }
+      g.appendChild(svg('line', { x1: p.x, x2: p.x, y1: p.row < 0 ? T - 6 : 6 + p.row * 13 + 9, y2: T + body, 'class': 'flagline' }));
+      if (p.row < 0) {
+        g.appendChild(svg('path', { d: 'M' + p.x + ' ' + (T - 8) + 'l3 4h-6z', 'class': 'flagpole' }));
+        if (o.onFlag) g.appendChild(svg('rect', { x: p.x - 8, y: T - 12, width: 16, height: 14, fill: 'transparent' }));
+        s.appendChild(g); return;
+      }
       var ty = 6 + p.row * 13 + 9;
       var t = svg('text', { x: p.x + (p.right ? -8 : 8), y: ty, 'text-anchor': p.right ? 'end' : 'start', 'class': 'flaglabel' }, p.lab);
       t.appendChild(svg('title', {}, f.label + ' ' + f.date));
-      s.appendChild(svg('path', { d: 'M' + p.x + ' ' + (ty - 9) + 'v10M' + p.x + ' ' + (ty - 9) + 'h' + (p.right ? -5 : 5) + 'l' + (p.right ? 2 : -2) + ' 3l' + (p.right ? -2 : 2) + ' 3h' + (p.right ? 5 : -5), 'class': 'flagpole' }));
-      s.appendChild(t);
+      if (o.onFlag) g.appendChild(svg('rect', { x: p.right ? p.x - 8 - p.lab.length * 6.4 - 2 : p.x - 2, y: ty - 11, width: p.lab.length * 6.4 + 12, height: 14, fill: 'transparent' }));
+      g.appendChild(svg('path', { d: 'M' + p.x + ' ' + (ty - 9) + 'v10M' + p.x + ' ' + (ty - 9) + 'h' + (p.right ? -5 : 5) + 'l' + (p.right ? 2 : -2) + ' 3l' + (p.right ? -2 : 2) + ' 3h' + (p.right ? 5 : -5), 'class': 'flagpole' }));
+      g.appendChild(t);
+      s.appendChild(g);
     });
     mPos.forEach(function (p) {
       var ty = T + body + 26 + p.row * 13;
@@ -360,5 +429,5 @@
     return s;
   }
 
-  A1.charts = { budget: budget, icon: icon, bars: bars, sparkline: sparkline, bands: bands, ring: ring, levelBar: levelBar, gantt: gantt, svg: svg, ringFrac: ringFrac, ringPercent: ringPercent, ringDash: ringDash, dateX: dateX, labelAnchors: labelAnchors, niceMax: nice, wrapLabel: wrapLabel, labelColumn: labelColumn, charsPerLine: charsPerLine };
+  A1.charts = { line: line, budget: budget, icon: icon, bars: bars, sparkline: sparkline, bands: bands, ring: ring, levelBar: levelBar, gantt: gantt, svg: svg, ringFrac: ringFrac, ringPercent: ringPercent, ringDash: ringDash, dateX: dateX, labelAnchors: labelAnchors, niceMax: nice, wrapLabel: wrapLabel, labelColumn: labelColumn, charsPerLine: charsPerLine };
 })(typeof window !== 'undefined' ? window : globalThis);

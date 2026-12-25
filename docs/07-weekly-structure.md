@@ -56,7 +56,7 @@ Example (the pattern the app's "This week, day by day" on Targets follows):
 
 Use holidays to finish blocks early or clear the revision queue, not to add a third subject.
 
-In the app: Settings, "Add holiday week" (Monday to Sunday, several allowed, each removable) and "Hours per holiday week" (default 35). Those weeks use that figure in the projection, the weekly targets and the Dashboard chart, and they stay out of your term-week average. An exam week stays drills only.
+In the app: Settings, Weeks, type "Holiday week" (Monday to Sunday, several allowed, each removable) and "Hours per holiday week" (default 35). Those weeks use that figure in the projection, the weekly targets and the Dashboard chart, and they stay out of your term-week average. An exam week stays drills only.
 
 ## How to mark progress
 
@@ -77,3 +77,5 @@ Starts 1 week before mid-sems and 2 weeks before end-sems. The app holds no exam
 | New material | None |
 | Retests and revision queue | Main work |
 | Contests | Optional |
+
+In the app, the drills, the Sunday review and the GATE aptitude set are Habits: Settings, Habits has weekday chips for each, and Targets shows them on those days. Any suggested task can be removed or moved for one day, and a day can be marked Rest day.
