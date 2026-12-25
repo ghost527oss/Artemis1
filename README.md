@@ -35,48 +35,61 @@ Details and sources: [docs/03](docs/03-resources.md) and [docs/09](docs/09-book-
 
 Open [app/index.html](app/index.html), or install it as an app (see Install as an app below). No internet, no account, no network calls. Plain HTML, CSS and JavaScript, dependency free.
 
-![Dashboard](docs/screenshots/desktop-dashboard.jpg)
+![Home](docs/screenshots/desktop-dashboard-seeded.jpg)
+
+### How it looks and works (UI step 1a)
+
+- A light, rounded interface with a floating pill menu (Home, Targets, Timeline, Syllabus, More) and a round **+** Log session button. Seven themes (Violet, Ocean, Forest, Rose, Amber, Mono, Paper) in Light, Dark or System: Settings, Look, Theme. See [docs/08](docs/08-design-direction.md).
+- Short words everywhere; explanations sit behind an (i) button. The word map is in [docs/12](docs/12-wording.md).
+- Home shows where you are now: a Set up card until done, one status chip per GATE attempt with a "What if I study N h/week" field (tries it without saving, "Use this" saves it), this week, hours by week (tap a bar to edit, delete or add sessions), score trends, one risk line, the next deadline and four tiles.
+- Targets is one week, day by day. Tick a study task and it is logged at once (a toast offers Edit and Undo; un-ticking removes that log). Each task can be removed for that day, moved to another day, or you can add your own and mark a rest day. Drills and the review are Habits with weekday chips in Settings.
+- The app opens on the page you used last (a link with an address after `#` wins).
+- Mistakes is no longer in the menu (its data stays and is exported). Review became Check-in.
+
+![Home on a phone](docs/screenshots/mobile-dashboard.jpg)
 
 ### What it does
 
 - **One model.** Every date, margin and conflict (Dashboard, Timeline chart and tables, Risks, the Study log summary, Targets with its week by day, Milestones, Syllabus months, Projects HFT28 link) comes from one effort model in `app/js/pace.js`. There is no second fixed-week calendar. `scripts/gen-doc-tables.js` prints the docs tables from it and `tests/data.test.js` checks the docs against it.
 - **Pace-based projection.** Every block end date is computed from your logged hours and units (pages, exercises, lectures, problems), not from a fixed calendar. A chapter that takes 3 hours for 9 pages simply stretches its own dates. The estimate gets a range (optimistic to pessimistic) that narrows as you log more weeks.
 - **Main GATE attempt.** GATE 2030 is the default main attempt and GATE 2029 is a practice attempt (Settings, "Main GATE attempt"). The Dashboard says how far before or after GATE 2030 the plan ends, with a small line for GATE 2029 (practice). Two estimated checkpoints (a full mock about Oct 2028, a content check about 1 Sep 2029) replace the old rule.
-- **Risks.** The Risks view lists deadlines you are on course to miss, the GATE 2029 checkpoint when 2029 is the main attempt, falling pace, low sleep or high fatigue, and stalled items. Each risk shows evidence and a fix: hours per week that would close it, or which stretch items to drop. Risks clear when your logs improve.
-- **Your hours, your start.** Enter the hours you can study per week (dashboard prompt on first run, or Settings). Weekly hours are your total study time: lanes + drills + Sunday review (22 h = about 18 h for lanes + 3 h drills + 1 h review; Settings shows the split). Every projection, weekly target and the GATE check comes from that number, blended with your logged hours after about 2 completed weeks. The plan starts on your first logged session (or today until you log one); you can set a date in Settings.
-- **Targets.** Weekly targets (hours, units per item, exit tests) and monthly milestones. The weekly hours are the ones you set; an optional ramp-up starts lower and rises 10% after two good weeks. Weeks before the plan start are not graded, the current week is "in progress" in its first days, and only finished weeks can be "behind". Unit targets tick themselves from the study log; tests you tick by hand.
-- **Mastery (soft gate).** Score a chapter 0-12. Below 8 adds 25% of that chapter's time to its block (at most 3 weeks of the lane's hours, stopping 3 weeks after the block ends or when you carry it forward); 8-9 only lists it for revision. Chips show on the Timeline, Syllabus and Dashboard, the Targets and Syllabus pages list the revision queue, and Risks flags "Low mastery in N chapters". Nothing blocks you from moving on; see docs/05.
+- **Risks.** The Risks view lists deadlines you are on course to miss, the GATE 2029 checkpoint when 2029 is the main attempt, falling pace, low sleep or high fatigue, and stalled items. Each risk is one line (name, days late, short fix such as +4 h/week); tap it for the numbers. Risks clear when your logs improve.
+- **Your hours, your start.** Enter the hours you can study per week (the Set up card on Home, or Settings). Weekly hours are your total study time: lanes + drills + Sunday review (22 h = about 18 h for lanes + 3 h drills + 1 h review; Settings shows the split). Every projection, weekly target and the GATE check comes from that number, blended with your logged hours after about 2 completed weeks. The plan starts on your first logged session (or today until you log one); you can set a date in Settings.
+- **Targets.** The week's tasks by day, what is left per book, and the Revise later list when it has chapters. The weekly hours are the ones you set; an optional ramp-up starts lower and rises 10% after two good weeks. Weeks before the plan start are not graded, the current week is "in progress" in its first days, and only finished weeks can be "behind". A test is a task chip with a "+ Score" button. Month and year goals are on Milestones.
+- **Score (soft gate).** Score a chapter out of 12. Below 8 adds 25% of that chapter's time to its block (at most 3 weeks of the lane's hours, stopping 3 weeks after the block ends or when you carry it forward); 8-9 only lists it for revision. Chips show on the Timeline, Syllabus and Dashboard, the Targets and Syllabus pages list the revision queue, and Risks flags "Low score in N chapters". Nothing blocks you from moving on; see docs/05.
 - **Lane hours.** Lane M and lane P split the content hours 55/45 only while both have work they can start; a finished lane, or one waiting for a fixed start date, hands all its hours to the other (docs/01). Companion resources (18.06SC, Stat 110) add no hours of their own (docs/02).
 - **Exam weeks.** Settings has one-click "Add this week as exam week" (Monday to Sunday, optional 7 buffer days). Exam weeks have zero target hours and push projected dates out. Until you add them, the app says dates are optimistic and shows the typical added days.
 - **Book, chapter, topic syllabus.** Everything starts at zero. One row per book (chapters done, a progress bar, how many are essential); open it for one row per real chapter (number, name, priority, goals, scheduled month, status, progress bar); open a chapter for its topics with a tick each, a small "Skip" button (an optional reason; the row then reads "Skipped" with an "Undo" button), your own topics, and the pages and notes editor. A chapter's progress is its topics ticked or its pages read, whichever is higher. A GATE CS 2027 section lists the official subjects and topics and where each is studied, with no second tracking. Old saved data (grouped rows) moves onto the real chapters when you open the app.
 - **Not needed.** Optional chapters the plan skips sit under "Not needed" with a one-line reason; skipped topics stay in their chapter marked "Skipped". The plan runs to mid 2030: statistics, ML, market microstructure, a second project, interview prep and the final GATE 2030 revision.
 - **Book verification.** A note appears inside a book only where it matters (for example pages not checked for your edition). Rosen 8th, Ross 10th and Strang 4th are verified, with printed pages. Rosen 8th has no groups or monoids, so that GATE topic uses the free Applied Discrete Structures (ch 11, 15). See [docs/09](docs/09-book-verification.md).
-- **Summary.** Weekly and monthly reports sit at the top of the Study log. Fit tables for both GATE years at essential, core and all plan sizes are on Risks.
+- **Summary.** Weekly and monthly reports sit at the top of the Study log. Fit tables for both GATE years at Must-do only, Must-do + extra and Everything are on Risks.
 - **Projects.** Its own view for the order-book lab (six stages from Sep 2027): overall progress, hours used against budget, a stage timeline with a today marker and the HFT28 internship flag, a tickable checklist and a Done button per stage, notes on what to learn, interview questions, how to measure and mistakes to avoid, and a project-hours log. It is not mixed into the study lanes, syllabus, targets or study log. Project hours are extra: "Hours per week for projects" in Settings (default 5) is separate from your study hours and is used only inside a stage window, so it never changes the GATE 2029 check. Stage 2 (replay and benchmark) is what the HFT28 postings depend on; if it is projected late, Risks says so.
 
-Every main page puts visuals on top (rings, bars, level bars) and a short "About this goal" block at the bottom.
+Every main page puts visuals on top (rings, bars, level bars). The Timeline is the chart only; its part tables are in Syllabus, Parts.
 
 | | |
 |---|---|
-| ![Targets: rings and hours bars on top, unit targets below](docs/screenshots/desktop-targets.jpg) | ![Risks: one line per risk, tap for numbers](docs/screenshots/desktop-risks.jpg) |
+| ![Targets: rings and hours bars on top, the week by day below](docs/screenshots/desktop-targets.jpg) | ![Risks: one line per risk, tap for numbers](docs/screenshots/desktop-risks.jpg) |
 | ![Timeline: one chart of projected block dates](docs/screenshots/desktop-timeline.jpg) | ![Syllabus: one row per book with chapters done, a progress bar and essential count](docs/screenshots/desktop-syllabus.jpg) |
 | ![Study log](docs/screenshots/desktop-study-log.jpg) | ![Mobile dashboard](docs/screenshots/mobile-dashboard.jpg) |
 | ![Mobile targets](docs/screenshots/mobile-targets.jpg) | ![Syllabus on a phone: Rosen expanded](docs/screenshots/mobile-syllabus.jpg) |
 | ![Syllabus with Rosen open and chapter 1 expanded to its topics 1.1 to 1.8](docs/screenshots/desktop-syllabus-expanded.jpg) | ![GATE CS 2027 syllabus: official topics and where each is studied](docs/screenshots/desktop-syllabus-gate.jpg) |
 
-Log session has a Test score form (the exit test with its pass mark, or a mock), and Settings holds My goals, the menu switches and the holiday weeks:
+Log session has a Test score form (the exit test with its pass mark, or a mock). Settings has six tabs (Plan, Weeks, Habits, Reminders, Look, Data) and the Theme picker:
 
 | | |
 |---|---|
 | ![Log session, Test score](docs/screenshots/desktop-log-session.jpg) | ![Settings](docs/screenshots/desktop-settings.jpg) |
+| ![Theme picker](docs/screenshots/desktop-theme-picker.jpg) | ![Check-in](docs/screenshots/desktop-checkin.jpg) |
+| ![Syllabus, Parts tab](docs/screenshots/desktop-syllabus-parts.jpg) | ![Home in Ocean](docs/screenshots/desktop-dashboard-ocean.jpg) |
 
 ![Settings on a phone](docs/screenshots/mobile-settings.jpg)
 
-Milestones: this month's rings and year-end level bars on top, month and year goals below, goal description at the bottom.
+Milestones: this month's rings and year-end level bars on top, month and year goals below.
 
 ![Milestones](docs/screenshots/desktop-milestones.jpg)
 
-Screenshots show 13 sample study sessions logged between 21 Dec 2026 and 18 Jan 2027, viewed on 20 Jan 2027 with 20 h per week set. The dashboard fits one screen at 1440x900 (about 800 px tall, down from about 2750 px).
+Screenshots show 13 sample study sessions logged between 21 Dec 2026 and 18 Jan 2027, viewed on 20 Jan 2027 with 20 h per week set. 
 
 ![Dashboard in dark mode](docs/screenshots/desktop-dashboard-dark.jpg)
 
@@ -86,14 +99,14 @@ Projects: overall progress, hours against budget, the stage timeline with the HF
 
 The Projects screenshot is viewed on 10 Apr 2028 with Stage 0 and Stage 1 done and 25 sample project-hour entries. The other screenshots are from 20 Jan 2027.
 
-The app follows your system light or dark setting.
+Light, Dark or System is a switch in Settings, Look.
 
 ### How to mark progress
 
 Every "done" state comes from logged work or from one explicit tick. Nothing is typed in two places.
 
-- Log session (sidebar button, or the middle tab on a phone) updates this week's targets, chapter progress and block status in one step. Topic ticks in the Syllabus feed chapter progress too.
-- Study tasks in Targets ("This week, day by day") have no tick of their own: tick one and Log session opens with the item, the units and the hours filled in. The task shows done once your logged units cover it. Drills, the Sunday review and your own tasks are plain ticks.
+- Log session (the round + button) updates this week's targets, chapter progress and block status in one step. Topic ticks in the Syllabus feed chapter progress too.
+- Study tasks in Targets: tick one and it is logged at once with the suggested units and hours. A toast offers Edit (the Log session form, filled in) and Undo; un-ticking removes that log. The task also shows done when your own logs cover it. Habits (Zetamac, Anki, the weekly review, the GATE aptitude set) and your own tasks are plain ticks.
 - Exit tests: Log session, "Test score" (the block's exit test, or a mock) takes the score in %. A score at or above the pass mark ticks the exit test by itself; you can still tick it by hand. Mock scores also feed the mock chart.
 - Year goals on Milestones with a number (Codeforces rating, Zetamac, CSES, the Ross and 18.01SC test scores) get their level (not set, min, ambitious, exceptional) from your scores, with a manual override. Goals without a number stay manual. Log a score is on the same page.
 - Month goals with a count (CSES, contests) fill from your logs. Tick the others on Milestones. The order-book project goal reads its status from Projects.
@@ -101,17 +114,17 @@ Every "done" state comes from logged work or from one explicit tick. Nothing is 
 
 ### Make it yours (Settings and Syllabus)
 
-- **My goals.** Switch GATE, Quant, AI/ML or SWE off. A chapter whose goal tags are all off leaves the plan (Syllabus, "Not needed (goal switched off)"); a chapter shared with a goal that is still on stays. A block with no work left shows "Skipped (goals)". Fixed dates of a switched-off goal are hidden. With GATE off, the Dashboard line uses the HFT postings date (Quant on) or the projected end of the plan.
-- **Priority.** In a chapter, set Essential, Stretch, Optional or Skip (Skip asks for a reason). "Changed by you" shows; "Reset to default" restores the plan's tag.
+- **My goals.** Switch GATE, Quant, AI/ML or SWE off. A chapter whose goal tags are all off leaves the plan (Syllabus, "Not needed: goal off"); a chapter shared with a goal that is still on stays. A block with no work left shows "Skipped (goals)". Fixed dates of a switched-off goal are hidden. With GATE off, the Dashboard line uses the HFT postings date (Quant on) or the expected end of the plan.
+- **Priority.** In a chapter, set Must-do, Extra, Optional or Skip (Skip asks for a reason). "Changed by you" shows; "Reset to default" restores the plan's tag.
 - **Holiday weeks.** "Add holiday week" next to "Add exam week". Those weeks use "Hours per holiday week" (default 35).
-- **Your own resource.** Syllabus, "Add your own resource": title, unit, lane, priority, goals and chapters. It runs after the last movable block of its lane. Edit or remove it any time.
-- **Menu.** Untick pages you do not use. Only the menu changes; the pages still open and the data stays. Planner, Reports and Metrics no longer have their own pages: the old addresses open Targets, Study log and Milestones.
+- **Your own resource.** Syllabus, "Add your own resource": title, unit, subject, priority, goals and chapters. It runs after your last chapter in that subject. Edit or remove it any time.
+- **Menu.** Settings, Look: switch off pages you do not use. Only the menu changes; the pages still open and the data stays. Planner, Reports and Metrics no longer have their own pages: the old addresses open Targets, Study log and Milestones.
 
 ### Reading the GATE line
 
-The plan content is sized for about 22 h of total study time per week (about 18 h of it for the lanes). The card uses the hours per week you entered (a reference 22 h until you do), then your logged hours once about 2 weeks are logged. At 8.8 h per week the plain proportion (22 / 8.8 x 2 years) is about 5 years of study instead of 2. The dashboard shows the exact end date computed from your remaining content, which will differ from this rule of thumb. It is a gauge, not a prediction of failure: the card also shows the h/week that would meet the deadline, and Reports lists what to cut. See [docs/10](docs/10-gate-fit.md).
+The plan content is sized for about 22 h of total study time per week (about 18 h of it for the lanes). The card uses the hours per week you entered (a reference 22 h until you do), then your logged hours once about 2 weeks are logged. At 8.8 h per week the plain proportion (22 / 8.8 x 2 years) is about 5 years of study instead of 2. Home shows the exact end date computed from your remaining content, which will differ from this rule of thumb. It is a gauge, not a prediction of failure: the card also shows the h/week that would meet the deadline, and Reports lists what to cut. See [docs/10](docs/10-gate-fit.md).
 
-If you set an optional ramp-up start below your weekly hours, targets rise 10% only after two passing weeks in a row (H-hours, retention, and sleep or fatigue when you log them), up to your weekly hours. Sleep and fatigue left blank are ignored, not counted as failures.
+If you set an optional ramp-up start below your weekly hours, targets rise 10% only after two passing weeks in a row (hard hours, retention, and sleep or fatigue when you log them), up to your weekly hours. Sleep and fatigue left blank are ignored, not counted as failures.
 
 ### Laptop
 
@@ -129,11 +142,11 @@ Use Settings > Pages > Source: "GitHub Actions" (see Install as an app, below). 
 
 ### First steps in the app
 
-1. Settings: check the plan start date and add your exam weeks (or use the dashboard button for the current week). Projected block dates move; deadlines do not.
-2. Log session (button in the sidebar, or the middle tab on a phone): pick the item you studied and enter pages, exercises, problems or lectures. It updates this week's targets, chapter progress and block status. Pace and projections need about 2 to 4 logged weeks to settle.
+1. Home, Set up card: your hours per week, your exam weeks (or "Add current week"), your goals. Settings, Plan has the plan start date. Projected block dates move; deadlines do not.
+2. Log session (the round + button): pick the item you studied and enter pages, exercises, problems or lectures. It updates this week's targets, chapter progress and block status. Pace and projections need about 2 to 4 logged weeks to settle.
 3. Syllabus: open a book, then a chapter. Tick topics as you finish them, and enter the first and last page of the chapter in your copy. The GATE CS 2027 section shows your coverage per official topic.
 4. Timeline: tick a block as done when its exit test is passed. An unticked block past its end is extended to today, so the Conflicts table shows when you are late for a deadline.
-5. Log every problem (Mistakes). M results get re-solve dates at +3 and +14 days.
+5. Every Monday, look at Home and Risks; each quarter write a short Check-in.
 6. Projects: project work is tracked there, not in the study log. Check "Hours per week for projects" in Settings (default 5, extra to your study hours).
 
 ### Your data

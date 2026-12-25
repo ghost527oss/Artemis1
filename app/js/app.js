@@ -331,7 +331,7 @@
     var m = masteryOf(today).byBlock[blockId], out = [];
     if (!m) return out;
     if (m.status !== 'unscored') out.push(mChip(m.status, m.status === 'low' ? m.low : m.revise));
-    if (PC.exitTestPending(state, blockId, done, current)) out.push(chipc('Exit test pending', 'pending'));
+    if (PC.exitTestPending(state, blockId, done, current)) out.push(chipc('Test not done', 'pending'));
     return out;
   }
   function showMsg(text) {
@@ -451,9 +451,16 @@
     if (!cache.p) cache.p = PC.project(state, today, {});
     return cache;
   }
+  // risks() is the slowest calculation (it searches for the hours that would fix each late date). The result is kept between redraws
+  // while the saved data and the date are unchanged, so a redraw that changes nothing the risks read does not repeat it.
+  var riskMemo = { sig: '', today: '', list: null };
   function riskList(today) {
     var c = derived(today);
-    if (!c.r) c.r = PC.risks(state, today).concat(A1.projects.risks(state, today));
+    if (!c.r) {
+      var sig = JSON.stringify(state);
+      if (riskMemo.list && riskMemo.sig === sig && riskMemo.today === today) c.r = riskMemo.list;
+      else { c.r = PC.risks(state, today).concat(A1.projects.risks(state, today)); riskMemo = { sig: sig, today: today, list: c.r }; }
+    }
     return c.r;
   }
   // Margin before the main GATE attempt, from the one projection: {row, year, likely, optimistic, pessimistic}.
@@ -1476,7 +1483,7 @@
       append(body, modeSeg(function () { api.rebuild(); render(); }));
       append(body, el('div', { className: 'themegrid' }, L.THEMES.map(function (t) {
         return el('button', { type: 'button', className: 'tcard', 'aria-pressed': prefs.theme === t.id ? 'true' : 'false', onclick: function () { setPref('theme', t.id); api.rebuild(); render(); } }, [
-          el('span', { className: 'tprev', 'data-theme': t.id, 'data-mode': mode, style: 'background:var(--paper)' }, [el('i', { style: 'background:var(--panel)' }), el('i', { style: 'background:var(--accent)' }), el('b', { style: 'background:var(--grad)' })]),
+          el('span', { className: 'tprev', 'data-theme': t.id, 'data-mode': mode, style: 'background:var(--paper)' }, [el('i', { style: 'background:var(--panel)' }), el('i', { style: 'background:var(--accent)' }), el('b', { style: 'background:linear-gradient(135deg,var(--accent),var(--accent2))' })]),
           el('span', { className: 'tn' }, [t.name, el('small', { text: prefs.theme === t.id ? 'In use' : '' })])]);
       })));
       append(body, el('div', { className: 'dactions' }, el('button', { type: 'button', className: 'primary', text: 'Done', onclick: api.close })));
@@ -2018,7 +2025,7 @@
     out.push(el('h4', { text: 'Monthly' }));
     out.push(navRow(function () { reportMonth--; render(); }, month, function () { reportMonth++; render(); }));
     out.push(el('div', { className: 'grid' }, [kpi('Hours', mr.hours, 'h', 'Target ' + mr.targetHours + ' h'), kpi('Hard hours', mr.hHours, 'h', 'Weeks counted: ' + mr.weeks.length)]));
-    out.push(table(['Milestone', 'Status', 'Actual', 'Target'], mr.milestones.map(function (m) { return [m.text, chip(m.status), m.manual ? (state.ticks[m.key] ? 'ticked' : 'not ticked') : String(m.actual), m.manual ? '' : String(m.target)]; })));
+    out.push(table(['Milestone', 'Status', 'Actual', 'Target'], mr.milestones.map(function (m) { return [plain(m.text), chip(m.status), m.manual ? (state.ticks[m.key] ? 'ticked' : 'not ticked') : String(m.actual), m.manual ? '' : String(m.target)]; })));
 
     out.push(el('h4', null, ['Speed against plan ', popover('Pages per hour for page books, otherwise the chapter unit per hour. Your own speed takes over from the plan figure over 6 sessions per book.', 'About speed')]));
     var rateRows = [];

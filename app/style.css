@@ -486,3 +486,5 @@ dl.facts.stack { grid-template-columns: 1fr; gap: 2px; } dl.facts.stack dd { mar
 .statusbox { min-width: 0; }
 .install p { margin: 4px 0; }
 .themedlg { max-width: 560px; }
+main > .view > .card, main > .view > .card + .card, main > .view > details { margin-top: var(--gap); }
+main > .view > .cards + .card, main > .view > .card + .cards { margin-top: var(--gap); }

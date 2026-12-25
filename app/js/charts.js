@@ -121,6 +121,7 @@
     var o = opts || {}, W = 440, H = 170, L = 30, B = 24, T = 10, R = 8;
     var label = o.label || 'Weekly hours against target';
     var s = root_(W, H, label + ': ' + weeks.map(function (w) { return w.label + ' ' + w.value + ' h of ' + w.target; }).join('; '), 'bars');
+    if (o.onPick) s.setAttribute('role', 'group');   // columns are buttons
     var max = nice(Math.max.apply(null, weeks.map(function (w) { return Math.max(w.value, w.target); }).concat([1])));
     var plotH = H - T - B, step = (W - L - R) / Math.max(1, weeks.length), bw = Math.min(34, step * 0.6);
     function yOf(v) { return T + plotH - plotH * Math.min(1, v / max); }
@@ -345,6 +346,7 @@
     var s = svg('svg', { viewBox: '0 0 ' + W + ' ' + H, 'class': 'chart gantt', role: 'img', focusable: 'false',
       'aria-label': (o.label || 'Timeline') + ': ' + rows.length + ' bars from ' + from + ' to ' + to });
     s.style.minWidth = '0';
+    if (o.onFlag) s.setAttribute('role', 'group');   // flags are buttons: the chart must not hide them as one image
     // Year and half-year gridlines. The year labels are added last, with a halo, so a mark line never strikes through them.
     var axisTexts = [];
     for (var y = Number(from.slice(0, 4)); y <= Number(to.slice(0, 4)); y++) {
@@ -391,6 +393,7 @@
       var ty = 6 + p.row * 13 + 9;
       var t = svg('text', { x: p.x + (p.right ? -8 : 8), y: ty, 'text-anchor': p.right ? 'end' : 'start', 'class': 'flaglabel' }, p.lab);
       t.appendChild(svg('title', {}, f.label + ' ' + f.date));
+      if (o.onFlag) g.appendChild(svg('rect', { x: p.right ? p.x - 8 - p.lab.length * 6.4 - 2 : p.x - 2, y: ty - 11, width: p.lab.length * 6.4 + 12, height: 14, fill: 'transparent' }));
       g.appendChild(svg('path', { d: 'M' + p.x + ' ' + (ty - 9) + 'v10M' + p.x + ' ' + (ty - 9) + 'h' + (p.right ? -5 : 5) + 'l' + (p.right ? 2 : -2) + ' 3l' + (p.right ? -2 : 2) + ' 3h' + (p.right ? 5 : -5), 'class': 'flagpole' }));
       g.appendChild(t);
       s.appendChild(g);

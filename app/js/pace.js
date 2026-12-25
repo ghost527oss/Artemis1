@@ -1377,7 +1377,7 @@
   var SHORT_BY = { 'gate2030-checkpoint': 'consider GATE 2030', 'no-log': 'log a session', 'no-log-days': 'log a session', 'pace-falling': 'hold hours steady', wellness: 'check sleep and load',
     'h-hours-falling': 'hard problems first', 'low-mastery': 'revise these chapters', 'no-exam-weeks': 'add exam weeks' };
   function risks(state, today) {
-    var out = [], st = state.settings || {};
+    var out = [], st = state.settings || {}, fixes = {};
     var p = project(state, today, {});
     var cur = mondayOf(today);
     function add(id, severity, title, evidence, margin, fix, extra) {
@@ -1393,8 +1393,11 @@
       if (seen[key]) return;
       seen[key] = true;
       var sev = d.margin.likely < 0 ? 'high' : 'medium';
-      var need = d.margin.likely < 0 ? hoursNeeded(state, today, d.deadlineId, {}) : null;
-      var drop = d.margin.likely < 0 ? dropToFit(state, today, d.deadlineId, { scope: 'core' }) : null;
+      // The same date is often fed by several parts: search for the fixing hours and the items to drop once per date, per call.
+      var fixKey = d.deadlineId;
+      if (d.margin.likely < 0 && !fixes[fixKey]) fixes[fixKey] = { need: hoursNeeded(state, today, d.deadlineId, {}), drop: dropToFit(state, today, d.deadlineId, { scope: 'core' }) };
+      var need = d.margin.likely < 0 ? fixes[fixKey].need : null;
+      var drop = d.margin.likely < 0 ? fixes[fixKey].drop : null;
       var fix = d.margin.likely >= 0 ? 'Margin is thin: keep at least ' + round1(p.hours.likely) + ' h/week and log every session so the estimate tightens.'
         : (need !== null ? 'About ' + need + ' h/week (now ' + round1(p.hours.likely) + ') would close it' : 'More hours alone cannot close it')
           + (drop && drop.dropped.length ? '; or drop ' + drop.dropped.length + ' extra item(s): ' + itemLabels(drop.dropped) + (drop.fits ? '' : ' (still not enough)') : '.');

@@ -1,36 +1,38 @@
-# 08. Design direction for the planner app
+# 08. Design direction
 
-## What was studied
+Step 1a of the redesign. The look follows the user's older tracker ("Guide"): a soft, rounded, light interface that is easy to move around and shows more visually.
+Nothing was copied from it; only the general feel was used.
 
-Fetched on the build date (the pages are public, the app itself makes no network calls):
+## Look
 
-- Awwwards: the Sites of the Day, Honorable Mention and Data Visualization collections. The listings (for example Zajno, Instinctor, Fuselab Creative in the data visualization set) are mostly marketing and agency sites. They win on typography, scale contrast, restrained palettes and purposeful motion, and many depend on WebGL, video and large images.
-- Linear, "How we redesigned the Linear UI" (March 2024): the product team reduced visual noise, increased hierarchy and density of navigation, and picked colours in the LCH space so that equal lightness looks equal. Their stated goal was a "cohesive, timeless" interface, not novelty.
+- Very light lavender page with two soft pastel colour patches (one fixed layer of two radial gradients; no blur filter).
+- Big rounded cards (24 px radius) with a soft shadow. A centred column, about 960 px wide, two cards across on a desktop, one on a phone.
+- Large bold page titles with a grey subtitle. Small uppercase section labels.
+- Round progress rings, purple-to-blue gradient main buttons, a round gradient **+** Log button at the bottom right, pill-shaped segmented controls.
+- A floating pill navigation at the bottom centre on every screen size: Home, Targets, Timeline, Syllabus, More. More opens a sheet with Projects, Milestones, Risks, Deadlines, Study log, Check-in and Settings. The old left rail is gone.
+- Line icons drawn as inline SVG. No emojis, no photos, no web fonts (system font stack).
 
-## What transfers and what does not
+## Themes
 
-| Observation | Decision for this app |
-|---|---|
-| Award sites use huge type, big imagery, WebGL. | Not used. A 4 GB Pentium laptop and a mid-range phone cannot afford it, and a cockpit you open daily should not show off. |
-| Award sites keep a tight palette with one strong accent. | One accent, paper and ink neutrals, three status colours reserved for meaning only. |
-| Scale contrast in type creates hierarchy without boxes. | Large tabular numerals for the key figures, small uppercase labels, hairline rules instead of nested cards. |
-| Linear: lower noise, higher density, aligned grid, perceptually even colours. | One left rail on desktop, one content column, 8 px spacing grid, status colours chosen at similar lightness and checked for AA contrast. |
-| Dashboards that earn trust show uncertainty. | Projection charts draw the optimistic to pessimistic band, not a single date. Estimates are labelled. |
+Every colour is a CSS variable, so a theme is only a set of variables (`app/themes.css`): Violet (default), Ocean, Forest, Rose, Amber, Mono and Paper (the earlier technical-drawing look: square corners, no shadow, monospace labels).
+Light, Dark or System is a separate switch. Settings, Look has a Theme picker sheet with a preview card per theme and a Done button.
+The choice is stored under its own key (`artemis1.theme`) and applied by a tiny inline script in `index.html` before the first paint, so there is no flash.
+`tests/ui1a.test.js` reads `themes.css` and checks that every theme defines every variable and that every text and background pair is AA (4.5:1) in light and dark.
 
-## Chosen direction: technical drawing sheet
+## Cost
 
-The app is a study and quant-prep cockpit, so the look is an engineer's drawing sheet: warm paper background, ink text, hairline rules, a vermilion accent, monospaced tabular figures for every number. A dark variant follows `prefers-color-scheme`. Reasons: it suits a serious, numbers-first tool, needs no images, and stays readable for long sessions.
+- No `backdrop-filter`, no images, no web fonts, subtle transitions only, and nothing animates under `prefers-reduced-motion`.
+- Zero network requests except the service worker's own same-origin fetches (checked in the browser with request interception on every page).
+- Render times on desktop Chromium: about 30 to 40 ms for Home, Targets and Risks, under 15 ms for Timeline, Syllabus and Settings. The slow risk calculation is cached between redraws.
 
-- Type: system UI font stack for text, system monospace for numbers and labels. No remote fonts and no font files, so no extra load.
-- Colour: paper `#f5f3ee`, ink `#16191f`, accent `#b3361b`; status green, amber and red are used only for state. Body text and chips meet WCAG AA (4.5:1) in both themes. Colour is never the only signal: every chip also carries text.
-- Charts: inline SVG only. Weekly hours bars with the target line, rate sparklines, projection bands (optimistic to pessimistic) for each lane against GATE 2029, and a timeline with the checkpoint date line. Each chart has a text equivalent in a table or caption.
-- Page pattern: Dashboard, Targets and Milestones follow the same order. Visuals first (rings, hours bars, level bars, one timeline strip), then the table or list to act on, then an "About this goal" block at the bottom with the goal and how the numbers work. The dashboard fits one screen (about 800 px tall at 1440x900) instead of a long scroll.
-- Layout: left rail at 900 px and wider; a bottom tab bar with a "More" sheet below that. One content column up to 1120 px. Tables scroll inside their own container, never the page.
-- Motion: a 120 ms fade on view change and bar growth on charts. All of it is removed under `prefers-reduced-motion`.
-- Cost: no blur, no shadows beyond one 1 px border, no images, no animation loops. The whole stylesheet is plain CSS variables.
-- States: every async or data view has a loading, empty and error state. Empty states say what to do next.
-- Accessibility: visible 2 px focus ring on every control, skip link, `aria-current` on navigation, labels on every input, 44 px touch targets on phone.
+## Words
 
-## Not done on purpose
+Short labels, with explanations behind an (i) popover (keyboard accessible; closes on Escape or an outside click). The word map is in `12-wording.md`.
 
-No emojis, no icon font, no third-party library, no build step, no ES modules (the app must open from `file://`).
+## Pages in this step
+
+Home shows where you are now (set-up card, status chips with a what-if hours field, this week, hours chart, score trends, risk line, next deadline, tiles).
+Targets is one week, day by day, with tick-to-log, per-day remove, move and rest day, and a What's left list.
+Risks is one line each with a popup. Timeline is the chart only; its tables moved to Syllabus, Parts.
+Settings has six tabs. Mistakes is removed from the menu (its data stays). Review became Check-in.
+Study log, Syllabus, Projects and Deadlines keep their structure and are restyled through the same variables; their restructuring is a later step.
