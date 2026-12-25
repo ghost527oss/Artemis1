@@ -33,7 +33,7 @@ Details and sources: [docs/03](docs/03-resources.md) and [docs/09](docs/09-book-
 
 ## Planner app
 
-Open [app/index.html](app/index.html). No install, no internet, no account, no network calls. Plain HTML, CSS and JavaScript, dependency free.
+Open [app/index.html](app/index.html), or install it as an app (see Install as an app below). No internet, no account, no network calls. Plain HTML, CSS and JavaScript, dependency free.
 
 ![Dashboard](docs/screenshots/desktop-dashboard.jpg)
 
@@ -125,9 +125,7 @@ If you set an optional ramp-up start below your weekly hours, targets rise 10% o
 
 ### Optional: GitHub Pages
 
-1. Repo Settings > Pages.
-2. Source: Deploy from a branch. Branch: `main`, folder `/ (root)`. Save.
-3. After a minute, open `https://<your-username>.github.io/Artemis1/app/`.
+Use Settings > Pages > Source: "GitHub Actions" (see Install as an app, below). The app is then at `https://<your-username>.github.io/Artemis1/`.
 
 ### First steps in the app
 
@@ -148,6 +146,21 @@ If you set an optional ramp-up start below your weekly hours, targets rise 10% o
 - Version 9 adds the soft mastery gate: an optional `weak` (the weakest of the six checks) and `carry` (the day you tapped "Carry forward") on a chapter's progress. Older saves load unchanged: both are absent, meaning not recorded and not carried. Nothing is rewritten or dropped.
 - Version 8 adds settings.gateTarget (the main GATE attempt). Older saves get 2030, the new default; every other field, log, tick, progress entry, project and archive entry is kept. Choose 2029 in Settings to get the earlier layout back.
 - Version 6 (PW lectures replace the GATE subject books; ISLP, d2l.ai and Harris are gone) never deletes saved data. A tick or finished mark of a removed GATE chapter moves to the official GATE topic under PW lectures when every removed chapter that topic used is done. A study log keeps its hours and moves to the PW row of its subject when that is clear, or loses only its item link. Your own topics move the same way. Everything else (progress records, other ticks and skips, marks of blocks M18 to M20) goes to an archive that Export JSON includes, and Settings shows "N entries from removed books and blocks archived".
+
+### Install as an app
+
+The app is a PWA: it installs to a home screen or desktop and works offline. Icon sheet (the mark at every size, on light and dark, and under a circle and a rounded-square mask):
+
+![Icon sheet](docs/screenshots/pwa-icon-sheet.png)
+
+1. The live address will be https://ghost527oss.github.io/Artemis1/ once Settings > Pages > Source is set to "GitHub Actions" in the repo (a one-time step; the workflow in `.github/workflows/pages.yml` then publishes the `app/` folder after each push to `main` that passes the tests).
+2. Windows, Mac, Linux (Chrome or Edge): open the address, click the install icon in the address bar (or menu > Install), or use Settings > Install as an app > Install app.
+3. Android (Chrome): menu > Install app (or Add to Home screen).
+4. iPhone and iPad (Safari): Share > Add to Home Screen.
+5. Service workers need https or localhost, so the copy opened from a file (`app/index.html`) cannot install. It keeps working as before.
+6. Installed-app data is separate from the file copy and the browser copy. Move it with Settings > Export JSON / Import JSON.
+
+When a new version is published, Settings shows "Update available" and an "Update and reload" button. No data is sent anywhere.
 
 ## Verify yearly
 
