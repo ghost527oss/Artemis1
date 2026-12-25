@@ -5,7 +5,7 @@ Last updated: 2026-12-25. Read this first when resuming. Say "continue from docs
 ## Where things stand
 - Live site (GitHub Pages, installable PWA): https://ghost527oss.github.io/Artemis1/ . It deploys from `main` only.
 - `main` has: roadmap docs, pace-based planner, Projects, goals/customisation, PWA with icon, Pages workflow.
-- PR #9 (step 1a) is merged. **Step 1b (branch `step-1b`) is in a PR:** restored tabs plus Study log, Syllabus, Projects, Milestones and the rough edges. Store version 12.
+- PR #9 (step 1a) is merged. **Step 1b (branch `step-1b`) is in a PR:** restored tabs plus Study log, Syllabus, Projects, Milestones and the rough edges. Store version 12. Step 2a (branch `step-2a`) adds the plan overlay: store version 13.
 - Check before any PR: `node --test tests/`, `node --check app/js/*.js app/sw.js`, `node scripts/gen-doc-tables.js --check`.
 - Workflow files and Pages settings: only through a PR; the user turned Pages on (Source: GitHub Actions).
 
@@ -35,7 +35,8 @@ Routes: `dashboard` (Home), `targets`, `planner`, `timeline`, `syllabus`, `proje
 - Milestones: visual layout. Deadlines: keep as is.
 - (done) Rough edges: Home risk line cut off with "..."; "Rest day" on all 7 cards; tasks only on some days (spread evenly or let the user pick days); odd suggested hours (12 h for one lecture at 26 h/week); text in books.js/data.js still says "stretch" and "lane"; what-if placeholder differs from saved hours; no risk badge on the bar.
 
-### Step 2: your own plan (biggest)
+### Step 2a: DONE (PR step-2a). Your own plan: add, edit, move, delete, paste a syllabus, shift plan, needed-chapters review. Store version 13 (state.plan overlay, plan.js, outline.js).
+### Step 2: your own plan (biggest). Left for 2b: own milestones, score tracks, timeline following what you did, own projects.
 - Add, edit, delete, reorder parts, books, chapters, topics (confirm on delete, insert in between); edit the work left in a part.
 - Paste a syllabus (numbered lines or indents) and build chapters and topics; preview and fix by hand. Add-resource form: chapter name plus amount (pages, lectures or exercises).
 - Own milestones (e.g. "finish 10 chapters", "solve 1000 questions") counting any tracked unit, several at once; goal ladder continues past "exceptional" and adapts: ahead means a higher next goal, behind means a smaller step.

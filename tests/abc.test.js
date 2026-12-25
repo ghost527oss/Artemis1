@@ -316,7 +316,7 @@ test('B4: your own resource joins the plan as extras after the last movable bloc
   assert.equal(P.removeCustomItem(withProg, 'cu9'), null);
   const after = Object.assign({}, withProg, rm);
   assert.ok(!P.itemList(after, TODAY, {}).some((i) => i.book === 'cu1'));
-  assert.match(app, /Add your own resource/);
+  assert.match(app, /Add resource/); assert.match(app, /Chapter name/);
 });
 
 test('B4: custom resources are cleaned on load and ids never repeat', () => {
@@ -437,8 +437,8 @@ test('C3: the new block does not move GATE blocks of lane M and shifts lane P by
 
 /* ---------- migration v9 -> v10 ---------- */
 
-test('v10: older saves load with every field kept and the new fields empty; holiday default 38 becomes 35; versions above 12 are rejected', () => {
-  assert.equal(store.VERSION, 12);
+test('v10: older saves load with every field kept and the new fields empty; holiday default 38 becomes 35; versions above 13 are rejected', () => {
+  assert.equal(store.VERSION, 13);
   const d = store.defaults();
   assert.deepEqual(d.settings.goals, { gate: true, quant: true, aiml: true, swe: true });
   assert.deepEqual([d.settings.holidayWeeks, d.settings.hiddenViews, d.priorities, d.customItems, d.testScores], [[], [], {}, [], []]);
@@ -451,7 +451,7 @@ test('v10: older saves load with every field kept and the new fields empty; holi
     raw.ticks = { '2027-01|exit:M1': true }; raw.milestones = { 'End Y1 (Aug 2027)|Codeforces rating': 'hit' };
     raw.blocksDone = { M1: '2027-01-30' };
     const st = store.normalize(raw);
-    assert.equal(st.version, 12, 'v' + v);
+    assert.equal(st.version, 13, 'v' + v);
     assert.equal(st.settings.capacity.holiday, 35, 'v' + v); assert.equal(st.settings.capacity.college, 18);
     assert.equal(st.logs[0].hours, 2); assert.equal(st.ticks['2027-01|exit:M1'], true); assert.equal(st.milestones['End Y1 (Aug 2027)|Codeforces rating'], 'hit'); assert.equal(st.blocksDone.M1, '2027-01-30');
     assert.deepEqual(st.settings.goals, { gate: true, quant: true, aiml: true, swe: true });
@@ -460,7 +460,7 @@ test('v10: older saves load with every field kept and the new fields empty; holi
   // a holiday value the user chose is kept
   const raw = JSON.parse(JSON.stringify(store.defaults())); raw.version = 9; raw.settings.capacity = { college: 20, holiday: 40, exam: 3 };
   assert.equal(store.normalize(raw).settings.capacity.holiday, 40);
-  assert.throws(() => store.normalize({ version: 13 }), /Unsupported version/);
+  assert.throws(() => store.normalize({ version: 14 }), /Unsupported version/);
 });
 
 test('v10: new fields round-trip and are cleaned', () => {

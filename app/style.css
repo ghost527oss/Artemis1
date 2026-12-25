@@ -582,3 +582,36 @@ dialog.dlg.wide { width: min(720px, calc(100vw - 20px)); }
 .prow .pfs { display: contents; }
 @media (max-width: 720px) { .prow .pfs { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px 12px; } .prow .pfs .pf { grid-column: auto; } }
 @media (min-width: 721px) { .prow { grid-template-columns: minmax(130px, 1.4fr) 104px minmax(60px, 1fr) 96px 70px 112px; } }
+
+/* ---- your own plan (step 2a): editors, paste preview, shift ---- */
+.ptools { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 6px 0; }
+.ptools button.tb { width: 30px; height: 30px; min-height: 0; padding: 0; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; color: var(--ink); background: none; }
+.ptools button.tb:hover:not(:disabled) { background: var(--chip); }
+.ptools button.tb:disabled { opacity: 0.4; cursor: default; }
+.ptools button.tb .icon { width: 16px; height: 16px; }
+.ptop { margin: 0 0 var(--gap); }
+.booktools { margin: 6px 0 10px; }
+label.chipbox { flex: 0 0 auto; border: 1px solid var(--rule); border-radius: 999px; padding: 4px 12px; font-size: 13px; }
+.lbl { display: block; font: 600 12px/1.2 var(--lf); text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); margin-bottom: 4px; }
+dialog.dlg.widedlg { width: min(760px, calc(100vw - 20px)); }
+.pvtree { display: flex; flex-direction: column; gap: 4px; max-height: 280px; overflow-y: auto; flex: 1 1 100%; border: 1px solid var(--rule); border-radius: var(--r-sm); padding: 6px; }
+.pvtree:empty { display: none; }
+.pvrow { display: flex; gap: 6px; align-items: center; }
+.pvrow input { flex: 1 1 auto; min-width: 0; }
+.pvrow.pvtp { padding-left: 22px; }
+.pvrow.pvch input { font-weight: 700; }
+.pvbtn { display: inline-flex; gap: 4px; align-items: center; flex: 0 0 auto; }
+.pvbtn select.pvmove { width: 110px; min-height: 30px; font-size: 13px; }
+.pvbtn button.tb { width: 30px; height: 30px; min-height: 0; padding: 0; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; color: var(--ink); background: none; }
+.pvbtn button.tb:hover:not(:disabled) { background: var(--chip); }
+.pvbtn button.tb:disabled { opacity: 0.4; }
+.pvbtn button.tb .icon { width: 16px; height: 16px; }
+.pvdest { display: flex; flex-wrap: wrap; gap: 10px; }
+.partitems { max-height: 160px; overflow-y: auto; }
+.warnbox > summary { color: var(--ink); font-weight: 700; }
+.shiftout { min-width: 90px; font-size: 18px; }
+.pagebox { display: flex; flex-wrap: wrap; gap: 10px; }
+td .check { white-space: nowrap; }
+dialog.dlg label.chipbox { flex: 0 0 auto; }
+dialog.dlg .row { flex: 1 1 100%; margin: 0; }
+dialog.dlg label.pvdest, dialog.dlg .pvdest label { flex: 1 1 140px; }

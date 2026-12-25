@@ -231,7 +231,7 @@ test('words: no "stretch" or "lane" in the plan text shown on screen; what-if sh
 /* ---------- version 12 ---------- */
 
 test('version 12: older saves get study days Mon to Sat and two units, and keep everything else; counts are cleaned', () => {
-  assert.equal(store.VERSION, 12);
+  assert.equal(store.VERSION, 13);
   const d = store.defaults();
   assert.deepEqual(d.settings.studyDays, [0, 1, 2, 3, 4, 5]); assert.deepEqual(d.settings.units, ['Whole exercise sets', 'Sets']);
   for (let v = 1; v <= 11; v++) {
@@ -241,7 +241,7 @@ test('version 12: older saves get study days Mon to Sat and two units, and keep 
     raw.projects.logs = [{ id: 'p', date: '2027-01-03', stage: 'S1', hours: 1.5, note: 'n' }];
     raw.settings.studyDays = [0, 1];   // never read before version 12
     const st = store.normalize(raw);
-    assert.equal(st.version, 12, 'v' + v);
+    assert.equal(st.version, 13, 'v' + v);
     assert.deepEqual(st.settings.studyDays, [0, 1, 2, 3, 4, 5], 'v' + v); assert.deepEqual(st.settings.units, ['Whole exercise sets', 'Sets']);
     assert.equal(st.logs[0].hours, 2); assert.equal(st.logs[0].pages, 9);
     if (v >= 7) assert.equal(st.projects.logs[0].hours, 1.5, 'v' + v);
@@ -254,7 +254,7 @@ test('version 12: older saves get study days Mon to Sat and two units, and keep 
   assert.deepEqual(st.logs[0].counts, { Mine: 3 }); assert.equal(st.logs[1].counts, undefined);
   raw.settings.studyDays = [];
   assert.deepEqual(store.normalize(raw).settings.studyDays, [0, 1, 2, 3, 4, 5]);
-  assert.throws(() => store.normalize({ version: 13 }), /Unsupported version/);
+  assert.throws(() => store.normalize({ version: 14 }), /Unsupported version/);
 });
 
 test('wording: new strings follow the word map (docs/12-wording.md)', () => {

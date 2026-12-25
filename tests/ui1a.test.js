@@ -303,7 +303,7 @@ test('version 11: older saves get the default habits, drill ticks split in two, 
   raw.planner.tasks = { '2027-01-18': [{ id: 'x', text: 'mine', done: true }] };
   raw.logs = [{ id: 'l', date: '2027-01-02', lane: 'M', hours: 2 }];
   const st = store.normalize(raw);
-  assert.equal(st.version, 12);
+  assert.equal(st.version, 13);
   assert.deepEqual(st.settings.habits, { zetamac: [0, 1, 2, 3, 4, 5, 6], anki: [0, 1, 2, 3, 4, 5, 6], review: [6], ga: [6] });
   assert.equal(st.settings.density, 'comfortable'); assert.equal(st.settings.setup.goals, true); assert.equal(st.settings.setup.dismissed, false);
   assert.deepEqual(st.planner.checks, { '2027-01-18|zetamac': true, '2027-01-18|anki': true, '2027-01-24|review': true });

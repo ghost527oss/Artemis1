@@ -52,10 +52,10 @@
   'use strict';
 
   var A1 = root.A1 = root.A1 || {};
-  var S, D, B;
+  var S, D, B, PL;
   if (typeof require === 'function' && typeof module !== 'undefined') {
-    S = require('./schedule.js'); D = require('./data.js'); B = require('./books.js');
-  } else { S = A1.schedule; D = A1.data; B = A1.books; }
+    S = require('./schedule.js'); D = require('./data.js'); B = require('./books.js'); PL = require('./plan.js');
+  } else { S = A1.schedule; D = A1.data; B = A1.books; PL = A1.plan; }
 
   // Every number here is an estimate or an assumption, flagged where it is shown.
   var K = {
@@ -185,13 +185,23 @@
   var PW_WEEKS = { P8: { 'pw-DL': 4 }, P9: { 'pw-CO': 6 }, M13: { 'pw-TC': 5 }, M15: { 'pw-CD': 4 }, P11: { 'pw-OS': 5 }, P12: { 'pw-DB': 4, 'pw-CN': 5 } };
   ['M12', 'M12', 'M14', 'M14'].forEach(function (b, i) { TRACK_BLOCK['quantpz-' + (i + 1)] = b; });
   ['P6', 'P6', 'M10', 'M11', 'M13', 'M15', 'P8', 'P9', 'P11', 'P12', 'P12', 'M16'].forEach(function (b, i) { TRACK_BLOCK['gateoverflow-' + (i + 1)] = b; });
+  // The built-in maps, kept as they were so the plan layer (state.plan) can rebuild BLOCK_ITEMS and TRACK_BLOCK from them.
+  var BLOCK_ITEMS_BASE = {}, TRACK_BASE = {};
+  Object.keys(BLOCK_ITEMS).forEach(function (k) { BLOCK_ITEMS_BASE[k] = BLOCK_ITEMS[k].slice(); });
+  Object.keys(TRACK_BLOCK).forEach(function (k) { TRACK_BASE[k] = TRACK_BLOCK[k]; });
   // The main GATE attempt (settings.gateTarget, 2030 by default) decides the block list and which deadline the GATE blocks feed.
   function gateTarget(st) { return Number(st && st.gateTarget) === 2029 ? 2029 : 2030; }
   function gateIds(st) {
     var t = gateTarget(st);
     return { main: D.mainGate(t), practice: D.practiceGate(t), mainYear: t, practiceYear: t === 2029 ? 2030 : 2029 };
   }
-  function blocksOf(st) { return D.blocksFor(gateTarget(st)); }
+  function blocksOf(st) { return PLAN.blocksFor(gateTarget(st)); }
+  // One block by id (built-in or yours), from the plan last synced. Falls back to the built-in list.
+  function blockDefOf(id) {
+    var l = PLAN.blocksFor(2029).concat(PLAN.blocksFor(2030)), i;
+    for (i = 0; i < l.length; i++) if (l[i].id === String(id)) return l[i];
+    return D.blocks.filter(function (x) { return x.id === String(id); })[0];
+  }
   var TAG_ORDER = { essential: 0, stretch: 1, optional: 2 };
   var SCOPES = { essential: ['essential'], core: ['essential', 'stretch'], all: ['essential', 'stretch', 'optional'] };
 
@@ -273,7 +283,7 @@
     return 'cu' + (n + 1);
   }
   // Register the user's own resources (idempotent: nothing is rebuilt while customItems is unchanged). Returns {books, items}.
-  function syncCustom(state) {
+  function syncCustomBase(state) {
     var list = (state && Array.isArray(state.customItems)) ? state.customItems : [];
     var sig = JSON.stringify(list);
     if (sig === CUSTOM_SIG) return CUSTOM;
@@ -296,9 +306,42 @@
     CUSTOM = { books: books, items: items }; CUSTOM_SIG = sig;
     return CUSTOM;
   }
+  // The plan layer (state.plan, plan.js): your added, edited, moved and deleted books, chapters, parts. PLAN is the effective plan; with an empty
+  // overlay it is the built-in plan plus your older own resources, exactly as before. It is rebuilt only when the overlay (or those resources) change.
+  var PLAN_SIG = null, PLAN_OWN = { books: [], items: [] };
+  var PLAN = { empty: true, items: B.items, books: B.books, blocksFor: function (t) { return D.blocksFor(t); }, shiftWeeks: 0, blockItems: BLOCK_ITEMS, trackBlock: TRACK_BLOCK, bookOrder: null, topicOrder: {}, overlay: null, version: 0 };
+  function replaceKeys(target, src) { Object.keys(target).forEach(function (k) { delete target[k]; }); Object.keys(src).forEach(function (k) { target[k] = src[k]; }); }
+  function syncPlan(state) {
+    var ov = state && state.plan ? state.plan : null, sig = (ov ? PL.signature(ov) : '') + '|' + CUSTOM_SIG;
+    if (sig === PLAN_SIG) return PLAN;
+    var oldVersion = PLAN.version;
+    var baseItems = B.items.concat(CUSTOM.items), baseBooks = B.books.concat(CUSTOM.books);
+    var eff = PL.effectivePlan(D, { books: baseBooks, items: baseItems }, ov, { blockItems: BLOCK_ITEMS_BASE, trackBlock: TRACK_BASE, project: PROJECT_ITEMS });
+    PLAN_OWN.items.forEach(function (i) { delete ITEM_BY_ID[i.id]; });
+    PLAN_OWN.books.forEach(function (b) { delete LANE_OF[b.id]; delete BOOK_LABEL[b.id]; delete RATES[b.id]; });
+    // registries: every effective row and book, in place (other code holds these objects)
+    replaceKeys(ITEM_BY_ID, {}); eff.items.forEach(function (i) { ITEM_BY_ID[i.id] = i; });
+    var bk = {}; eff.books.forEach(function (b) { bk[b.id] = b; }); replaceKeys(BOOKS, bk);
+    var ownB = eff.empty ? [] : eff.books.filter(function (b) { return b.own; });
+    ownB.forEach(function (b) { LANE_OF[b.id] = b.lane; BOOK_LABEL[b.id] = b.title; RATES[b.id] = { perHour: CUSTOM_RATE[b.unit] || 1, exPerUnit: 0, minPerEx: 0, basis: 'assumed for your own resource' }; });
+    // renamed or re-laned built-in books; anything not renamed gets its built-in label back
+    Object.keys(BOOK_LABEL_BASE).forEach(function (k) { BOOK_LABEL[k] = BOOK_LABEL_BASE[k]; if (LANE_OF_BASE[k]) LANE_OF[k] = LANE_OF_BASE[k]; });
+    if (!eff.empty) eff.books.forEach(function (b) { if (!b.own && BASE_TITLE[b.id] !== undefined) { if (b.title !== BASE_TITLE[b.id]) BOOK_LABEL[b.id] = b.title; if (b.lane) LANE_OF[b.id] = b.lane; } });
+    if (!eff.empty) eff.books.forEach(function (b) { if (!b.own) { if (b.lane) LANE_OF[b.id] = b.lane; BOOK_LABEL[b.id] = BOOK_LABEL[b.id] && BOOK_LABEL_BASE[b.id] === BOOK_LABEL[b.id] && b.title === BASE_TITLE[b.id] ? BOOK_LABEL[b.id] : (b.title !== BASE_TITLE[b.id] ? b.title : BOOK_LABEL[b.id]); } });
+    PLAN_OWN = { items: eff.empty ? [] : eff.items.filter(function (i) { return i.own; }), books: ownB };
+    replaceKeys(BLOCK_ITEMS, eff.blockItems); replaceKeys(TRACK_BLOCK, eff.trackBlock);
+    eff.version = oldVersion + 1; PLAN = eff; PLAN_SIG = sig;
+    return PLAN;
+  }
+  var BOOK_LABEL_BASE = {}, BASE_TITLE = {}, LANE_OF_BASE = {};
+  Object.keys(LANE_OF).forEach(function (k) { LANE_OF_BASE[k] = LANE_OF[k]; });
+  Object.keys(BOOK_LABEL).forEach(function (k) { BOOK_LABEL_BASE[k] = BOOK_LABEL[k]; });
+  B.books.forEach(function (b) { BASE_TITLE[b.id] = b.title; });
+  function syncCustom(state) { var c = syncCustomBase(state); syncPlan(state); return c; }
+  function planOf(state) { syncCustom(state); return PLAN; }
   // Built-in rows plus the user's own, in plan order (own rows last).
-  function allItems(state) { return B.items.concat(syncCustom(state).items); }
-  function customBooks(state) { return syncCustom(state).books; }
+  function allItems(state) { syncCustom(state); return PLAN.items; }
+  function customBooks(state) { syncCustom(state); return PLAN.books.filter(function (b) { return b.custom; }); }
   // Remove one own resource. Its logs keep their hours (the item link is cleared); its progress, topics and the resource itself go to
   // state.archived.entries so nothing is lost. Returns a new partial state {customItems, logs, progress, topics, customTopics, priorities, archived}.
   function removeCustomItem(state, id) {
@@ -371,7 +414,7 @@
   // Test scores: state.testScores [{id, date, kind: 'exit'|'mock', blockId (exit), label (mock), score 0-100, note}]. A score at or above the block's
   // exitMin (data.js) ticks its exit test by itself; the manual tick stays as an override. Mock scores also feed the mock % chart.
   function exitMinOf(blockId) {
-    var b = D.blocks.filter(function (x) { return x.id === blockId; })[0];
+    var b = blockDefOf(blockId);
     return b && typeof b.exitMin === 'number' ? b.exitMin : null;
   }
   function testScoresOf(state) {
@@ -545,6 +588,14 @@
     }
     ((it && it.topics) || []).forEach(function (t) { row(t, true); });
     (((state && state.customTopics) || {})[itemId] || []).forEach(function (t) { row({ id: t.id, key: '', title: t.title, tag: it ? it.tag : 'essential', skip: false, reason: '' }, false); });
+    var ord = PLAN.topicOrder && PLAN.topicOrder[itemId];
+    if (ord && ord.length) {
+      var pos = {}; ord.forEach(function (id, i) { pos[id] = i; });
+      out = out.map(function (t, i) { return { t: t, i: i }; }).sort(function (a, b) {
+        var x = pos[a.t.id], y = pos[b.t.id];
+        return x === undefined && y === undefined ? a.i - b.i : x === undefined ? 1 : y === undefined ? -1 : x - y;
+      }).map(function (z) { return z.t; });
+    }
     return out;
   }
 
@@ -795,6 +846,8 @@
   }
   function blockHours(b, ctx) {
     if (blockSkipped(b, ctx)) return 0;
+    // Work left that you typed for this part (Syllabus, Parts) replaces the calculated hours.
+    if (typeof b.hoursOverride === 'number' && b.hoursOverride >= 0) return b.hoursOverride;
     var ids = BLOCK_ITEMS[b.id];
     if (!ids) {
       // Planned weeks are the fallback only: weeks of a plan week's lane hours (the plan hours minus drills and review).
@@ -811,6 +864,14 @@
     var h = K.exitHours;
     ids.forEach(function (id) { var it = ctx.byId[id]; if (it && it.included) h += it.effortHours; });
     return h;
+  }
+
+  // The hours a part would need with no "work left" typed by you (Syllabus, Parts shows it next to your number).
+  function calculatedHours(state, today, blockId) {
+    var ctx = makeCtx(state, today, {}), b = blockDefOf(blockId);
+    if (!b) return 0;
+    var c = Object.assign({}, b); delete c.hoursOverride;
+    return round1(blockHours(c, ctx));
   }
 
   // Revision time still being added for a block: 25% of the effort of each included chapter scored below 8/12 that is not carried forward
@@ -853,7 +914,7 @@
     items.forEach(function (i) { byId[i.id] = i; });
     var st = state.settings || {};
     var target = opts && Number(opts.gateTarget) === 2029 ? 2029 : (opts && Number(opts.gateTarget) === 2030 ? 2030 : gateTarget(st));
-    var blocks = D.blocksFor(target), post = {};
+    var blocks = PLAN.blocksFor(target), post = {};
     blocks.forEach(function (b) { if (b.post) post[b.id] = true; });
     return { state: state, today: today, items: items, byId: byId, busy: allBusy(st), start: S.maxISO(planStartOf(state, today), today),
       target: target, blocks: blocks, post: post };
@@ -905,7 +966,14 @@
       });
       d++;
     }
-    var capIso = S.toISO(limit);
+    var capIso = S.toISO(limit), shiftDays = (PLAN.shiftWeeks || 0) * 7;
+    // Shift plan: every part that can move (no fixed start date) moves by the whole weeks you chose; fixed parts and finished parts stay.
+    if (shiftDays) ['M', 'P'].forEach(function (lane) {
+      L[lane].live.forEach(function (blk) {
+        if (blk.nb !== null || blk.ghost || blk.start === undefined || blk.start === capIso) return;
+        blk.start = S.addDays(blk.start, shiftDays); blk.end = S.addDays(blk.end, shiftDays);
+      });
+    });
     ['M', 'P'].forEach(function (lane) {
       var q = L[lane], byId = {};
       q.live.forEach(function (blk) { if (blk.start === undefined) { blk.start = capIso; } if (blk.end === undefined) blk.end = capIso; byId[blk.id] = blk; });
@@ -1174,7 +1242,7 @@
     var p = (opts && opts.projection) || project(state, today, {}), by = {};
     p.blocks.forEach(function (b) { by[b.id] = b; });
     var done = state.blocksDone || {};
-    return D.blocksFor(p.gateTarget).filter(function (b) { return by[b.id]; }).map(function (b) {
+    return PLAN.blocksFor(p.gateTarget).filter(function (b) { return by[b.id]; }).map(function (b) {
       var r = by[b.id];
       return {
         id: b.id, lane: b.lane, hours: r.hours, weeks: round1(r.workDays / 7), revisionHours: r.revisionHours, notBefore: b.notBefore || null, dependsDeadline: b.dependsDeadline || [],
@@ -1609,7 +1677,7 @@
     var proj = project(state, beforeWeek, {});
     proj.blocks.forEach(function (b) {
       if (!b.done && !b.skipped && b.likely.end >= mon && b.likely.end <= end && BLOCK_ITEMS[b.id]) {
-        var key = mon + '|test:' + b.id, blk = D.blocks.filter(function (x) { return x.id === b.id; })[0];
+        var key = mon + '|test:' + b.id, blk = blockDefOf(b.id);
         tests.push({ key: key, blockId: b.id, text: 'Exit test ' + blockName(b.id) + ': ' + (blk ? blk.exitTest : ''), done: !!(state.ticks && state.ticks[key]) || scorePassed(state, b.id), byScore: scorePassed(state, b.id), score: bestScore(state, b.id), min: exitMinOf(b.id), manual: true });
       }
     });
@@ -1659,7 +1727,7 @@
     p.blocks.forEach(function (b) {
       if (!BLOCK_ITEMS[b.id] || b.done || b.skipped) return;
       if (b.likely.end >= from && b.likely.end <= to) {
-        var key = month + '|exit:' + b.id, blk = D.blocks.filter(function (x) { return x.id === b.id; })[0];
+        var key = month + '|exit:' + b.id, blk = blockDefOf(b.id) || {};
         out.push({ key: key, text: 'Finish ' + b.id + ' and pass its exit test: ' + blk.exitTest, actual: !!(state.ticks && state.ticks[key]) || scorePassed(state, b.id), byScore: scorePassed(state, b.id), target: true, status: (state.ticks && state.ticks[key]) || scorePassed(state, b.id) ? 'done' : (to < today ? 'behind' : 'open'), manual: true });
       }
     });
@@ -1699,7 +1767,7 @@
   }
   // 'M5' -> 'Probability I', 'P13' -> 'GATE full mocks and CS revision', 'M-extra' -> 'Maths extras'. Ids stay M1/P1 internally.
   function blockName(id) {
-    var b = D.blocks.filter(function (x) { return x.id === String(id); })[0];
+    var b = blockDefOf(id);
     if (b) return b.short || shortBlockTitle(b.title);
     if (id === 'PROJECT') return 'Projects';
     var x = /^([MP])-extra$/.exec(String(id));
@@ -1711,7 +1779,7 @@
     return String(text === undefined || text === null ? '' : text)
       .replace(/\s*\((?:[a-z ]+ )?docs\/\d+\)/gi, '').replace(/,\s*docs\/\d+/g, '').replace(/\bdocs\/\d+\b/g, 'the plan notes')
       .replace(/\b([MP])-extra\b/g, function (m) { return blockName(m); })
-      .replace(/\b([MP])(\d{1,2})\b(?!\s+\d)/g, function (m) { return D.blocks.some(function (b) { return b.id === m; }) ? blockName(m) : m; })
+      .replace(/\b([MP])(\d{1,2})\b(?!\s+\d)/g, function (m) { return blockDefOf(m) ? blockName(m) : m; })
       .replace(/\bscope (essential|core|all)\b/gi, function (m, sc) { return 'covering ' + scopeName(sc).toLowerCase(); })
       .replace(/\bH-hours\b/g, 'Hard hours')
       .replace(/\b(Stretch|stretch)(es)?(\/optional)?\b/g, function (m, w) { return w === 'Stretch' ? 'Extra' : 'extra'; })
@@ -1776,7 +1844,9 @@
       };
       (byBook[i.book] = byBook[i.book] || []).push(row);
     });
-    var ids = BOOK_ORDER.filter(function (id) { return byBook[id]; }).concat(Object.keys(byBook).filter(function (id) { return BOOK_ORDER.indexOf(id) < 0; }));
+    PLAN.books.forEach(function (b) { if (b.own && !byBook[b.id]) byBook[b.id] = []; });   // your own resource with no chapter yet still shows
+    var ordered = PLAN.bookOrder && PLAN.bookOrder.length ? PLAN.bookOrder : BOOK_ORDER;
+    var ids = ordered.filter(function (id) { return byBook[id]; }).concat(Object.keys(byBook).filter(function (id) { return ordered.indexOf(id) < 0; }));
     return ids.map(function (id) {
       var b = BOOKS[id], all = byBook[id], off = all.filter(function (r) { return r.goalOff; });
       all = all.filter(function (r) { return !r.goalOff; });
@@ -2022,7 +2092,7 @@
     syllabusBooks: syllabusBooks, blockOfItem: blockOfItem, topicList: topicList, chapterFraction: chapterFraction, gateTopics: gateTopics, setTopicDone: setTopicDone, setTopicSkip: setTopicSkip, addCustomTopic: addCustomTopic, renameCustomTopic: renameCustomTopic, removeCustomTopic: removeCustomTopic, pagesPerChapter: pagesPerChapter, monthYear: monthYear, GOAL_NAME: GOAL_NAME, PRIORITY_NAME: PRIORITY_NAME, TRACK_BLOCK: TRACK_BLOCK,
     milestoneLevels: milestoneLevels, milestoneCurrent: milestoneCurrent, milestoneNumber: milestoneNumber, laneName: laneName, blockName: blockName, shortBlockTitle: shortBlockTitle, plainNames: plainNames, scopeName: scopeName, marginText: marginText, itemLabel: itemLabel, itemLabels: itemLabels, weeklyReport: weeklyReport, monthlyReport: monthlyReport, loadProgression: loadProgression,
     weeklyTargets: weeklyTargets, monthlyMilestones: monthlyMilestones, monthEnd: monthEnd,
-    syncCustom: syncCustom, allItems: allItems, customBooks: customBooks, cleanCustomItem: cleanCustomItem, nextCustomId: nextCustomId, removeCustomItem: removeCustomItem, CUSTOM_UNITS: CUSTOM_UNITS, CUSTOM_RATE: CUSTOM_RATE,
+    syncCustom: syncCustom, planOf: planOf, blockDefOf: blockDefOf, calculatedHours: calculatedHours, allItems: allItems, customBooks: customBooks, cleanCustomItem: cleanCustomItem, nextCustomId: nextCustomId, removeCustomItem: removeCustomItem, CUSTOM_UNITS: CUSTOM_UNITS, CUSTOM_RATE: CUSTOM_RATE,
     goalsOn: goalsOn, gateOn: gateOn, GOAL_IDS: GOAL_IDS, GOAL_NAME: GOAL_NAME, deadlineHidden: deadlineHidden, setPriority: setPriority, resetPriority: resetPriority, PRIORITY_VALUES: PRIORITY_VALUES,
     holidayHours: holidayHours, weekIsHoliday: weekIsHoliday, weekIsExam: weekIsExam, addHolidayWeek: addHolidayWeek, removeHolidayWeek: removeHolidayWeek,
     exitMinOf: exitMinOf, testScoresOf: testScoresOf, bestScore: bestScore, latestScore: latestScore, scorePassed: scorePassed, addTestScore: addTestScore, metricSeries: metricSeries,

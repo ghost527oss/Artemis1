@@ -230,15 +230,15 @@
   BK.books.forEach(function (b) { bookById[b.id] = b; });
   var itemMeta = {};
   BK.items.forEach(function (i) { itemMeta[i.id] = i; });
-  // Your own resources (state.customItems) are registered with the engine and added here, so every view finds them like built-in rows.
+  // Everything you added, edited or deleted (state.plan, and the older own resources) is merged by the engine; these registries follow it.
   function refreshCustom() {
-    Object.keys(itemMeta).forEach(function (k) { if (itemMeta[k].custom) delete itemMeta[k]; });
-    Object.keys(bookById).forEach(function (k) { if (bookById[k].custom) delete bookById[k]; });
-    var c = PC.syncCustom(state);
-    c.items.forEach(function (i) { itemMeta[i.id] = i; });
-    c.books.forEach(function (b) { bookById[b.id] = b; });
+    var eff = PC.planOf(state);
+    Object.keys(itemMeta).forEach(function (k) { delete itemMeta[k]; });
+    Object.keys(bookById).forEach(function (k) { delete bookById[k]; });
+    eff.items.forEach(function (i) { itemMeta[i.id] = i; });
+    eff.books.forEach(function (b) { bookById[b.id] = b; });
   }
-  function allBooks() { return BK.books.concat(PC.customBooks(state)); }
+  function allBooks() { return PC.planOf(state).books; }
   function allRows() { return PC.allItems(state); }
   function num(v, d) { var n = Number(v); return v !== '' && isFinite(n) ? n : d; }
   function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
@@ -370,7 +370,7 @@
     return c.sched;
   }
   // Blocks of the chosen main GATE attempt (2030 by default).
-  function blocksNow() { return PC.blocksOf(state.settings); }
+  function blocksNow() { return PC.planOf(state).blocksFor(PC.gateTarget(state.settings)); }
   function blockDef(id) { return blocksNow().filter(function (b) { return b.id === id; })[0] || blockById[id]; }
   function gateIds() { return PC.gateIds(state.settings); }
   function gateDl(id) {
@@ -428,7 +428,7 @@
       list.push({
         id: d.id, title: String(d.title || ''), kind: 'custom', verify: false,
         links: safeUrl(d.url) ? [{ label: 'link', url: d.url }] : [], action: '', note: '',
-        seeded: false, date: S.isISO(d.date) ? d.date : null,
+        seeded: false, date: S.isISO(d.date) ? A1.plan.deadlineDate(d, PC.planOf(state).shiftWeeks) : null, rawDate: S.isISO(d.date) ? d.date : '', moves: !!d.moves,
         status: DL_STATUS.indexOf(d.status) >= 0 ? d.status : 'watching',
         notes: String(d.notes || '')
       });
@@ -739,7 +739,7 @@
   }
   function viewTimeline(today) {
     var pr = derived(today).p, ids = gateIds(), gate = gateDl(ids.main);
-    var out = [pagehead('Timeline', '', popover(timelineLegend, 'Chart key'))];
+    var out = [pagehead('Timeline', '', el('span', { className: 'row' }, [shiftChip(), shiftButton(), popover(timelineLegend, 'Chart key')]))];
     var from = S.addDays(today < PC.planStartOf(state, today) ? today : PC.planStartOf(state, today), -7), to = gate ? S.addDays(gate.date, 60) : S.addDays(today, 900);
     var dls = deadlines(), rows = [];
     D.lanes.forEach(function (l) {
@@ -761,20 +761,25 @@
 
   function partsTab(today) {
     var sched = schedule(today), pr = derived(today).p, mainYear = gateIds().mainYear, dls = deadlines(), out = [];
+    out.push(el('div', { className: 'row ptop' }, [textBtn('Add part', function (b) { openPartEditor(null, { lane: 'M' }, b); }, 'primary'), textBtn('Paste syllabus', function (b) { openPaste({}, b); }), shiftButton(), shiftChip()]));
+    out.push(coverageCard(today));
     D.lanes.forEach(function (l) {
       var list = sched.filter(function (e) { return e.lane === l.id; });
-      out.push(el('details', { className: 'tablebox' }, [el('summary', { text: PC.laneName(l.id) + ' parts' }),
-        table(['Part', 'Work left', 'Expected', 'Status', 'Score', 'Done'], list.map(function (e) {
+      out.push(el('details', { className: 'tablebox', open: true }, [el('summary', { 'data-key': 'parts-' + l.id, text: PC.laneName(l.id) + ' parts' }),
+        table(['Part', 'Work left', 'Expected', 'Status', 'Score', 'Done', 'Edit'], list.map(function (e, idx) {
           var box = el('input', { type: 'checkbox', checked: !!state.blocksDone[e.id], 'aria-label': 'Done: ' + PC.blockName(e.id), onchange: function (ev) {
             var r = PC.setBlockDone(state, e.id, ev.target.checked, today);
             state.blocksDone = r.blocksDone; state.blocksAuto = r.blocksAuto; state.blocksOpen = r.blocksOpen;
             commit();
           } });
           var st = statusOf(e, today);
-          return [blockDef(e.id).title, e.done || e.skipped ? '' : round1(e.hours) + ' h (about ' + e.weeks + ' wk)' + (e.revisionHours > 0 ? ', ' + round1(e.revisionHours) + ' h of it revision' : ''),
+          var own = typeof blockDef(e.id).hoursOverride === 'number';
+          return [blockDef(e.id).title, e.done || e.skipped ? '' : round1(e.hours) + ' h' + (own ? ' (yours, calculated ' + PC.calculatedHours(state, today, e.id) + ' h)' : ' (about ' + e.weeks + ' wk)') + (e.revisionHours > 0 && !own ? ', ' + round1(e.revisionHours) + ' h of it revision' : ''),
             e.skipped ? 'not scheduled' : e.projectedStart + ' to ' + e.projectedEnd,
-            statusCell(e, today), blockMasteryChips(e.id, today, !!e.done, st === 'current' || st === 'overdue'), [box, state.blocksDone[e.id] ? ' ' + state.blocksDone[e.id] + (state.blocksAuto && state.blocksAuto[e.id] ? ' (automatic)' : '') : '']];
-        }), function (i) { var st = statusOf(list[i], today); return st === 'current' || st === 'overdue' ? 'current' : ''; })]));
+            statusCell(e, today), blockMasteryChips(e.id, today, !!e.done, st === 'current' || st === 'overdue'), [box, state.blocksDone[e.id] ? ' ' + state.blocksDone[e.id] + (state.blocksAuto && state.blocksAuto[e.id] ? ' (automatic)' : '') : ''],
+            el('span', { className: 'ptools' }, [textBtn('Edit', function (b) { openPartEditor(e.id, {}, b); }), toolBtn('chevu', 'Move up: ' + blockDef(e.id).title, function () { movePart(e.id, -1); }, idx === 0),
+              toolBtn('chevd', 'Move down: ' + blockDef(e.id).title, function () { movePart(e.id, 1); }, idx === list.length - 1)])];
+        }), function (i) { var st = statusOf(list[i], today); return st === 'current' || st === 'overdue' ? 'current' : ''; }, true)]));
     });
     out.push(blockChecklist(sched, today));
     var conflicts = PC.conflicts(state, today, { projection: pr });
@@ -889,6 +894,7 @@
         var r = PC.removeCustomTopic(state, chapterId, t.id); state.customTopics = r.customTopics; state.topics = r.topics; commit();
       } })];
     }
+    actions.push(el('button', { type: 'button', className: 'small ghost', text: 'Edit', 'aria-label': 'Edit topic: ' + t.title, onclick: function (ev) { openTopicEditor(chapterId, t, ev.currentTarget); } }));
     return el('div', { className: 'trow' + (t.done ? ' done' : '') }, [el('label', { className: 'tcheck' }, [cb, name]), el('span', { className: 'chip ' + t.tag, text: t.priority }), actions]);
   }
 
@@ -1012,7 +1018,7 @@
     return el('div', { className: 'prio' }, kids);
   }
 
-  function chapterRow(r, itemsById, today) {
+  function chapterRow(r, itemsById, today, bookRows) {
     var meta = itemMeta[r.id], it = itemsById[r.id];
     var pagesChip = r.pagesAssumed && !r.track ? el('span', { className: 'chip assumed', title: 'Pages per chapter are a guess until you enter yours', text: 'pages assumed' }) : '';
     var unv = !meta.topicsVerified && !meta.atomic ? el('span', { className: 'chip unverified', title: 'The section list was not checked', text: 'topics unverified' }) : '';
@@ -1026,7 +1032,8 @@
     var det = el('details', { className: 'chapter' }, sum);
     return lazy(det, function () {
       append(det, el('div', { className: 'cbody' }, [
-        el('p', { className: 'muted' }, ['Why ' + r.priority.toLowerCase() + ': ' + meta.tagReason + ' ', link('Source', meta.source)]),
+        el('p', { className: 'muted' }, ['Why ' + r.priority.toLowerCase() + ': ' + meta.tagReason + ' ', safeUrl(meta.source) ? link('Source', meta.source) : '', ' ', whyNeeded(r, meta)]),
+        chapterTools(r, bookRows || [r]),
         priorityControl(r),
         meta.note && !r.track ? el('p', { className: 'muted', text: meta.note }) : '',
         progressLine(r, it),
@@ -1075,56 +1082,395 @@
     });
   }
 
-  // Add your own resource: it joins the plan like a book (rows with no block are scheduled after the lane's last movable block).
-  var editingCustom = '';
-  function customSection(today) {
-    var list = state.customItems || [], rec = list.filter(function (r) { return r.id === editingCustom; })[0] || null;
-    var f = {
-      title: el('input', { type: 'text', maxlength: 80, required: true, value: rec ? rec.title : '' }),
-      unit: select([{ value: 'pages', text: 'Pages' }, { value: 'lectures', text: 'Lectures' }, { value: 'exercises', text: 'Exercises' }, { value: 'problems', text: 'Problems' }], rec ? rec.unit : 'pages'),
-      lane: select([{ value: 'M', text: 'Maths' }, { value: 'P', text: 'Programming' }], rec ? rec.lane : 'M'),
-      priority: select([{ value: 'essential', text: 'Must-do' }, { value: 'stretch', text: 'Extra' }, { value: 'optional', text: 'Optional' }], rec ? rec.priority : 'stretch'),
-      chapters: el('textarea', { rows: 4, required: true, maxlength: 4000, placeholder: 'One chapter per line: name, total\nChapter 1, 30\nChapter 2, 45', 'aria-label': 'Chapters, one per line as name and total',
-        value: rec ? rec.chapters.map(function (c) { return c.name + ', ' + c.total; }).join('\n') : '' })
-    };
-    if (rec) f.chapters.value = rec.chapters.map(function (c) { return c.name + ', ' + c.total; }).join('\n');
-    var goalBoxes = PC.GOAL_IDS.map(function (g) {
-      return el('label', { className: 'check' }, [el('input', { type: 'checkbox', value: g, checked: !!rec && rec.goals.indexOf(g) >= 0 }), ' ' + PC.GOAL_NAME[g]]);
-    });
-    var form = el('form', { className: 'customform', onsubmit: function (ev) {
-      ev.preventDefault();
-      var chapters = [], bad = '';
-      f.chapters.value.split('\n').forEach(function (line) {
-        line = line.trim(); if (!line) return;
-        var m = /^(.*?)[\s,;:]+(\d+(?:\.\d+)?)\s*$/.exec(line);
-        if (!m || !m[1].trim() || Number(m[2]) <= 0) bad = line; else chapters.push({ name: m[1].trim(), total: Number(m[2]) });
-      });
-      if (bad) { showMsg('Each chapter line needs a name and a total above 0: "' + bad + '".'); return; }
-      var goals = goalBoxes.map(function (l) { return l.firstChild; }).filter(function (c) { return c.checked; }).map(function (c) { return c.value; });
-      var clean = PC.cleanCustomItem({ id: rec ? rec.id : PC.nextCustomId(list), title: f.title.value, unit: f.unit.value, lane: f.lane.value, priority: f.priority.value, goals: goals, chapters: chapters });
-      if (!clean) { showMsg('Add a title and at least one chapter with a total.'); return; }
-      state.customItems = rec ? list.map(function (r) { return r.id === rec.id ? clean : r; }) : list.concat([clean]);
-      editingCustom = '';
-      commit((rec ? 'Resource updated: ' : 'Resource added: ') + clean.title + '. It is scheduled after your last chapter in that subject.');
-    } }, [field('Title', f.title), field('Unit', f.unit), field('Subject', f.lane), field('Priority', f.priority),
-      el('div', { className: 'wide' }, [el('span', { text: 'Goals (none ticked: always needed)' }), el('div', { className: 'row' }, goalBoxes)]),
-      field('Chapters (name, total)', f.chapters, true),
-      el('button', { type: 'submit', className: 'primary', text: rec ? 'Save changes' : 'Add resource' }),
-      rec ? el('button', { type: 'button', text: 'Cancel', onclick: function () { editingCustom = ''; render(); } }) : '']);
-    var mine = list.map(function (r) {
-      return el('li', null, [el('b', { text: r.title }), ' ' + r.chapters.length + ' chapter' + (r.chapters.length === 1 ? '' : 's') + ', ' + r.unit + ', ' + PC.laneName(r.lane) + ', ' + r.priority + '. ',
-        el('button', { type: 'button', className: 'small', text: 'Edit', onclick: function () { editingCustom = r.id; render(); } }), ' ',
-        el('button', { type: 'button', className: 'small', text: 'Remove', onclick: function () {
-          if (!root.confirm('Remove ' + r.title + '? Its logs keep their hours; its progress is kept in the archive.')) return;
-          var res = PC.removeCustomItem(state, r.id);
-          if (res) { Object.keys(res).forEach(function (k) { state[k] = res[k]; }); }
-          if (editingCustom === r.id) editingCustom = '';
-          commit('Resource removed.');
-        } })]);
-    });
-    return el('details', { className: 'tablebox customsec', open: !!rec }, [el('summary', { 'data-key': 'custom-add', text: 'Add your own resource' + (list.length ? ' (' + list.length + ' added)' : '') }),
+  // ---------- your own plan (step 2a): add, edit, move, reorder and delete anything; paste a syllabus; shift the plan ----------
 
-      mine.length ? el('ul', { className: 'plain' }, mine) : '', form]);
+  var PLN = A1.plan, OLN = A1.outline;
+  function planNow() { return PC.planOf(state); }
+  function savePlan(ov, text) { state.plan = ov; commit(text); }
+  function targetNow() { return PC.gateTarget(state.settings); }
+  function partList(lane) { return planNow().blocksFor(targetNow()).filter(function (b) { return !lane || b.lane === lane; }); }
+  function bookObj(id) { return planNow().books.filter(function (b) { return b.id === id; })[0] || null; }
+  function bookItems(id) { return planNow().items.filter(function (i) { return i.book === id; }); }
+  function loggedHours(ids) {
+    var set = {}; ids.forEach(function (i) { set[i] = true; });
+    return round1((state.logs || []).reduce(function (t, l) { return l && set[l.itemId] ? t + num(l.hours, 0) : t; }, 0));
+  }
+  var UNIT_CHOICES = [{ value: 'pages', text: 'Pages' }, { value: 'lectures', text: 'Lectures' }, { value: 'exercises', text: 'Exercises' }, { value: 'problems', text: 'Problems' }];
+  var PRIO_CHOICES = [{ value: 'essential', text: 'Must-do' }, { value: 'stretch', text: 'Extra' }, { value: 'optional', text: 'Optional' }];
+  function goalChips(current) {
+    return PC.GOAL_IDS.map(function (g) { return el('label', { className: 'check chipbox' }, [el('input', { type: 'checkbox', value: g, checked: current.indexOf(g) >= 0 }), PC.GOAL_NAME[g]]); });
+  }
+  function goalsPicked(chips) { return chips.map(function (l) { return l.firstChild; }).filter(function (c) { return c.checked; }).map(function (c) { return c.value; }); }
+  function toolBtn(icon, label, fn, disabled) {
+    return el('button', { type: 'button', className: 'tb', 'aria-label': label, title: label, disabled: !!disabled, onclick: function (ev) { ev.stopPropagation(); fn(ev.currentTarget); } }, CH.icon(icon));
+  }
+  function textBtn(text, fn, cls) { return el('button', { type: 'button', className: 'small ' + (cls || ''), text: text, onclick: function (ev) { ev.stopPropagation(); fn(ev.currentTarget); } }); }
+  function partOptions(none) {
+    var out = [{ value: '', text: none || 'No part (extras)' }];
+    ['M', 'P'].forEach(function (l) { partList(l).forEach(function (b) { out.push({ value: b.id, text: PC.laneName(l) + ': ' + (b.title || b.short) }); }); });
+    return out;
+  }
+
+  // Deleting asks twice. Nothing is erased: the item is hidden and Settings, Data, Restore deleted brings it back.
+  function askDelete(kind, id, name, info, opener) {
+    var c = PLN.confirmText(kind, name, info), step = 1;
+    openModal('Delete ' + name, function (body, api) {
+      append(body, [el('p', { text: step === 1 ? c.first : c.second }),
+        el('div', { className: 'dactions' }, [el('button', { type: 'button', text: c.no, onclick: api.close }),
+          el('button', { type: 'button', className: 'danger', text: step === 1 ? c.yes : 'Yes, delete', onclick: function () {
+            if (step === 1) { step = 2; api.rebuild(); return; }
+            api.close();
+            var today = todayISO(), ov = state.plan;
+            if (kind === 'book') ov = PLN.deleteBook(ov, id, name, today, info.n, info.hours);
+            else if (kind === 'item') ov = PLN.deleteItem(ov, id, name, today, info.hours);
+            else if (kind === 'part') ov = PLN.deletePart(ov, id, name, today, info.n, info.hours);
+            else ov = PLN.deleteTopic(ov, id, name, today);
+            savePlan(ov, name + ' deleted. Undo it in Settings > Data > Restore deleted.');
+          } })])]);
+    }, { opener: opener });
+  }
+
+  function openBookEditor(bookId, opener) {
+    var b = bookId ? bookObj(bookId) : null;
+    openModal(b ? 'Edit resource' : 'Add resource', function (body, api) {
+      var f = {
+        title: el('input', { type: 'text', maxlength: 120, required: true, value: b ? b.title : '', 'aria-label': 'Resource name' }),
+        unit: select(UNIT_CHOICES, b ? b.unit : 'pages', { 'aria-label': 'What you count', disabled: !!b }),
+        lane: select([{ value: 'M', text: 'Maths' }, { value: 'P', text: 'Programming' }], b && b.lane ? b.lane : (PC.LANE_OF[bookId] || 'M'), { 'aria-label': 'Subject', disabled: !!b }),
+        source: el('input', { type: 'text', maxlength: 200, value: b ? (b.source || '') : '', placeholder: 'Author, link or where you found it', 'aria-label': 'Source note' })
+      };
+      var form = el('form', { onsubmit: function (ev) {
+        ev.preventDefault();
+        var r = b ? PLN.editBook(state.plan, b.id, { title: f.title.value, source: f.source.value }) : PLN.addBook(state.plan, { title: f.title.value, unit: f.unit.value, lane: f.lane.value, source: f.source.value });
+        if (!r.ok) { showMsg(r.error); return; }
+        api.close();
+        if (!b) { syllabusTab = 'books'; syllabusOpen = r.id; }
+        savePlan(r.overlay, b ? 'Saved.' : 'Resource added. Add its chapters or paste a syllabus.');
+      } }, [field('Resource name', f.title, true), field('What you count', f.unit), field('Subject', f.lane), field('Source note (optional)', f.source, true),
+        el('div', { className: 'dactions' }, [b ? textBtn('Delete', function () { api.close(); askDelete('book', b.id, b.title, { n: bookItems(b.id).length, hours: loggedHours(bookItems(b.id).map(function (i) { return i.id; })) }, opener); }, 'danger') : '',
+          el('button', { type: 'button', text: 'Cancel', onclick: api.close }), el('button', { type: 'submit', className: 'primary', text: b ? 'Save' : 'Add resource' })])]);
+      append(body, form);
+    }, { opener: opener });
+  }
+
+  // pos: {book, before, after, part} for a new chapter.
+  function openChapterEditor(itemId, pos, opener) {
+    var eff = planNow(), it = itemId ? eff.items.filter(function (i) { return i.id === itemId; })[0] : null;
+    if (itemId && !it) return;
+    var book = it ? it.book : pos.book, bk = bookObj(book), unit = it ? it.unit : (bk && bk.unit) || 'pages';
+    var row = it ? PC.itemList(state, todayISO(), { scope: 'all' }).filter(function (r) { return r.id === itemId; })[0] : null;
+    openModal(it ? 'Edit chapter' : 'Add chapter', function (body, api) {
+      var cur = row ? (row.override ? row.override : row.tag) : 'stretch';
+      var f = {
+        title: el('input', { type: 'text', maxlength: 120, required: true, value: it ? it.title : '', 'aria-label': 'Chapter name' }),
+        unit: select(UNIT_CHOICES, unit === 'chapters' ? 'pages' : unit, { 'aria-label': 'What you count', disabled: !!it && !it.own }),
+        total: el('input', { type: 'number', min: 0, step: 'any', value: it && it.total !== null && it.total !== undefined ? it.total : '', 'aria-label': 'How many ' + unit }),
+        ps: el('input', { type: 'number', min: 0, step: 1, value: it && it.pageStart !== null && it.pageStart !== undefined ? it.pageStart : '', 'aria-label': 'First page' }),
+        pe: el('input', { type: 'number', min: 0, step: 1, value: it && it.pageEnd !== null && it.pageEnd !== undefined ? it.pageEnd : '', 'aria-label': 'Last page' }),
+        prio: select(PRIO_CHOICES.concat(it ? [{ value: 'skip', text: 'Skip (not needed)' }] : []), cur, { 'aria-label': 'Priority' }),
+        reason: el('input', { type: 'text', maxlength: 200, placeholder: 'Only for Skip', value: row ? row.overrideReason : '', 'aria-label': 'Reason to skip' }),
+        part: select(partOptions(), it ? planNow().partOf(it.id) : (pos.part || ''), { 'aria-label': 'Part' }),
+        book: select(planNow().books.map(function (x) { return { value: x.id, text: x.title }; }), book, { 'aria-label': 'Resource', disabled: !it })
+      };
+      var chips = goalChips(it ? (it.goals || []) : []);
+      var totalLabel = el('span', { text: 'How many ' + (unit === 'chapters' ? 'pages' : unit) });
+      var pagesBox = el('div', { className: 'wide pagebox', hidden: unit !== 'pages' && unit !== 'chapters' }, [field('First page (optional)', f.ps), field('Last page (optional)', f.pe)]);
+      f.unit.onchange = function () { totalLabel.textContent = 'How many ' + f.unit.value; pagesBox.hidden = f.unit.value !== 'pages'; };
+      var form = el('form', { onsubmit: function (ev) {
+        ev.preventDefault();
+        var ps = f.ps.value === '' ? null : Number(f.ps.value), pe = f.pe.value === '' ? null : Number(f.pe.value);
+        if (ps !== null && pe !== null && pe < ps) { showMsg('The last page must come after the first.'); return; }
+        var goals = goalsPicked(chips), ov = state.plan, r;
+        if (!it) {
+          var ids = bookItems(book).map(function (i) { return i.id; });
+          r = PLN.addItem(ov, { book: book, title: f.title.value, unit: f.unit.value, total: f.total.value, pageStart: f.ps.value, pageEnd: f.pe.value, tag: f.prio.value, goals: goals, part: f.part.value }, ids, { before: pos.before, after: pos.after });
+          if (!r.ok) { showMsg(r.error); return; }
+          api.close(); savePlan(r.overlay, 'Chapter added.'); return;
+        }
+        var patch = { title: f.title.value, goals: goals, part: f.part.value, pageStart: f.ps.value, pageEnd: f.pe.value };
+        if (it.own) patch.unit = f.unit.value;
+        if (f.total.value !== '') patch.total = f.total.value;
+        r = PLN.editItem(ov, it.id, patch);
+        if (!r.ok) { showMsg(r.error); return; }
+        ov = r.overlay;
+        if (f.book.value !== it.book) ov = PLN.moveItem(ov, it.id, f.book.value, bookItems(f.book.value).map(function (i) { return i.id; }));
+        if (f.prio.value !== cur) {
+          var pr = PC.setPriority(state, it.id, f.prio.value, f.reason.value);
+          if (!pr.ok) { showMsg(pr.error); return; }
+          state.priorities = pr.priorities;
+        }
+        api.close(); savePlan(ov, 'Saved.');
+      } }, [field('Chapter name', f.title, true), field('What you count', f.unit), el('label', null, [totalLabel, f.total]), pagesBox,
+        field('Priority', f.prio), it ? field('Why skip?', f.reason) : '',
+        el('div', { className: 'wide' }, [el('span', { className: 'lbl', text: 'Goals (none ticked: always needed)' }), el('div', { className: 'row' }, chips)]),
+        field('Part', f.part), it ? field('Resource', f.book) : '',
+        el('div', { className: 'dactions' }, [it ? textBtn('Delete', function () { api.close(); askDelete('item', it.id, it.title, { n: 0, hours: loggedHours([it.id]) }, opener); }, 'danger') : '',
+          el('button', { type: 'button', text: 'Cancel', onclick: api.close }), el('button', { type: 'submit', className: 'primary', text: it ? 'Save' : 'Add chapter' })])]);
+      append(body, form);
+    }, { opener: opener });
+  }
+
+  function openTopicEditor(chapterId, t, opener) {
+    openModal('Edit topic', function (body, api) {
+      var ids = PC.topicList(state, chapterId).map(function (x) { return x.id; });
+      var name = el('input', { type: 'text', maxlength: 150, required: true, value: t.title, 'aria-label': 'Topic name' });
+      function move(d) { api.close(); savePlan(PLN.moveWithin(state.plan, { kind: 'topics', id: chapterId }, ids, t.id, d), 'Moved.'); }
+      function askMine() {
+        var step = 1;
+        openModal('Delete ' + t.title, function (b2, a2) {
+          append(b2, [el('p', { text: step === 1 ? 'Delete ' + t.title + '?' : 'Really delete? This topic is yours and cannot be restored.' }), el('div', { className: 'dactions' }, [el('button', { type: 'button', text: 'Cancel', onclick: a2.close }),
+            el('button', { type: 'button', className: 'danger', text: step === 1 ? 'Delete' : 'Yes, delete', onclick: function () {
+              if (step === 1) { step = 2; a2.rebuild(); return; }
+              a2.close(); var r = PC.removeCustomTopic(state, chapterId, t.id); state.customTopics = r.customTopics; state.topics = r.topics; commit('Topic deleted.');
+            } })])]);
+        }, { opener: opener });
+      }
+      append(body, el('form', { onsubmit: function (ev) {
+        ev.preventDefault();
+        if (!t.official) {
+          var next = PC.renameCustomTopic(state, chapterId, t.id, name.value);
+          if (!next) { showMsg('A topic needs a name.'); return; }
+          state.customTopics = next; api.close(); commit('Saved.'); return;
+        }
+        var r = PLN.renameTopic(state.plan, t.id, name.value);
+        if (!r.ok) { showMsg(r.error); return; }
+        api.close(); savePlan(r.overlay, 'Saved.');
+      } }, [field('Topic name', name, true),
+        el('div', { className: 'row wide' }, [textBtn('Move up', function () { move(-1); }), textBtn('Move down', function () { move(1); })]),
+        el('div', { className: 'dactions' }, [textBtn('Delete', function () { api.close(); if (t.official) askDelete('topic', t.id, t.title, { n: 0, hours: 0 }, opener); else askMine(); }, 'danger'),
+          el('button', { type: 'button', text: 'Cancel', onclick: api.close }), el('button', { type: 'submit', className: 'primary', text: 'Save' })])]));
+    }, { opener: opener });
+  }
+
+  // A part: name, subject, fixed start date, work left, the chapters it holds, where it sits. pos {before|after, lane} for a new part.
+  function openPartEditor(partId, pos, opener) {
+    var today = todayISO(), def = partId ? PC.blockDefOf(partId) : null;
+    if (partId && !def) return;
+    var pendingAdd = [];
+    openModal(def ? 'Edit part' : 'Add part', function (body, api) {
+      var eff = planNow(), held = def ? (eff.blockItems[partId] || []).concat(Object.keys(eff.trackBlock).filter(function (k) { return eff.trackBlock[k] === partId; })) : pendingAdd.slice();
+      var calc = def ? PC.calculatedHours(state, today, partId) : 0, cur = def && typeof def.hoursOverride === 'number' ? def.hoursOverride : '';
+      var f = {
+        title: el('input', { type: 'text', maxlength: 120, required: true, value: def ? def.title : '', 'aria-label': 'Part name' }),
+        lane: select([{ value: 'M', text: 'Maths' }, { value: 'P', text: 'Programming' }], def ? def.lane : (pos.lane || 'M'), { 'aria-label': 'Subject' }),
+        start: el('input', { type: 'date', value: def && def.notBefore ? def.notBefore : '', 'aria-label': 'Fixed start date' }),
+        hours: el('input', { type: 'number', min: 0, step: 0.5, value: cur, placeholder: def ? 'Calculated: ' + calc : 'Calculated', 'aria-label': 'Work left in hours' })
+      };
+      function drop(id) { if (def) { state.plan = PLN.assign(state.plan, id, ''); commit('Removed from the part. It waits in extras until you give it a part.'); } else { pendingAdd = pendingAdd.filter(function (x) { return x !== id; }); } api.rebuild(); }
+      var list = el('ul', { className: 'plain partitems' }, held.map(function (id) { return el('li', null, [PC.itemLabel(id), ' ', textBtn('Remove', function () { drop(id); }, 'ghost')]); }));
+      var adder = select([{ value: '', text: 'Add a chapter...' }].concat(eff.items.filter(function (i) { return held.indexOf(i.id) < 0 && !i.track; }).map(function (i) { return { value: i.id, text: PC.itemLabel(i.id) }; })), '', { 'aria-label': 'Add a chapter to this part' });
+      adder.onchange = function () {
+        if (!adder.value) return;
+        if (!def) { pendingAdd.push(adder.value); api.rebuild(); return; }
+        state.plan = PLN.assign(state.plan, adder.value, partId); commit('Added.'); api.rebuild();
+      };
+      var form = el('form', { onsubmit: function (ev) {
+        ev.preventDefault();
+        var r;
+        if (!def) {
+          r = PLN.addPart(state.plan, { title: f.title.value, lane: f.lane.value, notBefore: f.start.value, before: pos.before, after: pos.after, items: pendingAdd }, partList(f.lane.value).map(function (b) { return b.id; }));
+          if (!r.ok) { showMsg(r.error); return; }
+          if (f.hours.value !== '') { var h0 = PLN.setPartHours(r.overlay, r.id, f.hours.value); if (h0.ok) r = h0; }
+          api.close(); savePlan(r.overlay, 'Part added.'); return;
+        }
+        r = PLN.editPart(state.plan, partId, { title: f.title.value, lane: f.lane.value, notBefore: f.start.value || null });
+        if (!r.ok) { showMsg(r.error); return; }
+        var h = PLN.setPartHours(r.overlay, partId, f.hours.value);
+        if (!h.ok) { showMsg(h.error); return; }
+        api.close(); savePlan(h.overlay, 'Saved.');
+      } }, [field('Part name', f.title, true), field('Subject', f.lane), field('Fixed start date (optional)', f.start),
+        el('label', { className: 'wide' }, [el('span', null, ['Work left (hours) ', popover('The hours still needed for this part. Leave it blank to use the calculated figure. The timeline uses what you type.', 'About work left')]), f.hours]),
+        def ? el('div', { className: 'row wide' }, [el('span', { className: 'muted', text: 'Calculated: ' + calc + ' h' }), textBtn('Use calculated', function () {
+          var r = PLN.setPartHours(state.plan, partId, null); api.close(); savePlan(r.overlay, 'Using the calculated hours.');
+        })]) : '',
+        el('div', { className: 'wide' }, [el('span', { className: 'lbl', text: 'Chapters in this part (' + held.length + ')' }), list, adder]),
+        def ? el('div', { className: 'row wide' }, [textBtn('Add a part before', function () { api.close(); openPartEditor(null, { before: partId, lane: def.lane }, opener); }), textBtn('Add a part after', function () { api.close(); openPartEditor(null, { after: partId, lane: def.lane }, opener); })]) : '',
+        el('div', { className: 'dactions' }, [def ? textBtn('Delete', function () { api.close(); askDelete('part', partId, def.title, { n: held.length, hours: loggedHours(held) }, opener); }, 'danger') : '',
+          el('button', { type: 'button', text: 'Cancel', onclick: api.close }), el('button', { type: 'submit', className: 'primary', text: def ? 'Save' : 'Add part' })])]);
+      append(body, form);
+    }, { opener: opener });
+  }
+
+  function movePart(id, dir) {
+    var def = PC.blockDefOf(id), ids = partList(def.lane).map(function (b) { return b.id; });
+    savePlan(PLN.moveWithin(state.plan, { kind: 'parts', id: def.lane }, ids, id, dir), 'Moved.');
+  }
+  function moveChapter(r, bookRows, dir) {
+    var full = bookItems(r.book).map(function (i) { return i.id; }), vis = bookRows.map(function (x) { return x.id; }), nb = vis[vis.indexOf(r.id) + dir];
+    if (!nb) return;
+    savePlan(PLN.moveWithin(state.plan, { kind: 'items', id: r.book }, full, r.id, full.indexOf(nb) - full.indexOf(r.id)), 'Moved.');
+  }
+
+  // The row of buttons on every chapter: edit, up, down, add above, add below, delete.
+  function chapterTools(r, bookRows) {
+    var i = bookRows.map(function (x) { return x.id; }).indexOf(r.id);
+    return el('div', { className: 'ptools', role: 'group', 'aria-label': 'Edit ' + r.title }, [
+      textBtn('Edit', function (b) { openChapterEditor(r.id, null, b); }),
+      toolBtn('chevu', 'Move up', function () { moveChapter(r, bookRows, -1); }, i <= 0),
+      toolBtn('chevd', 'Move down', function () { moveChapter(r, bookRows, 1); }, i < 0 || i >= bookRows.length - 1),
+      textBtn('Add above', function (b) { openChapterEditor(null, { book: r.book, before: r.id, part: planNow().partOf(r.id) }, b); }, 'ghost'),
+      textBtn('Add below', function (b) { openChapterEditor(null, { book: r.book, after: r.id, part: planNow().partOf(r.id) }, b); }, 'ghost'),
+      textBtn('Delete', function (b) { askDelete('item', r.id, r.title, { n: 0, hours: loggedHours([r.id]) }, b); }, 'ghost')]);
+  }
+  function bookTools(b) {
+    var ids = bookItems(b.id).map(function (i) { return i.id; });
+    return el('div', { className: 'ptools booktools' }, [textBtn('Edit resource', function (x) { openBookEditor(b.id, x); }),
+      textBtn('Add chapter', function (x) { openChapterEditor(null, { book: b.id }, x); }), textBtn('Paste syllabus', function (x) { openPaste({ book: b.id }, x); }),
+      textBtn('Delete resource', function (x) { askDelete('book', b.id, b.title, { n: ids.length, hours: loggedHours(ids) }, x); }, 'ghost')]);
+  }
+
+  // What a chapter is for: GATE topics, goals and the plan's reason.
+  var gateIdxCache = null;
+  function gateIdx() { return gateIdxCache || (gateIdxCache = PLN.gateIndex(A1.gate)); }
+  function whyNeeded(r, meta) {
+    return popover(function () {
+      var w = PLN.whyNeeded(meta, gateIdx());
+      return el('div', null, [el('p', null, [el('b', { text: 'GATE topics: ' }), w.gate.length ? w.gate.slice(0, 6).join('; ') + (w.gate.length > 6 ? ' +' + (w.gate.length - 6) + ' more' : '') : 'none']),
+        el('p', null, [el('b', { text: 'Goals: ' }), w.goals.length ? w.goals.map(function (g) { return PC.GOAL_NAME[g]; }).join(', ') : 'always needed']),
+        el('p', null, [el('b', { text: 'Priority: ' }), w.reason || 'set by you'])]);
+    }, 'Why needed: ' + r.title);
+  }
+
+  // ---------- paste a syllabus ----------
+
+  function openPaste(pre, opener) {
+    var rows = [], dest = pre && pre.book ? 'existing' : 'new';
+    openModal('Paste syllabus', function (body, api) {
+      var area = el('textarea', { rows: 7, maxlength: 60000, placeholder: '1. Vector spaces\n1.1 Subspaces\n2. Linear maps\n- Kernel and image', 'aria-label': 'Pasted syllabus' });
+      var tree = el('div', { className: 'pvtree', 'aria-live': 'polite' }), msg = el('p', { className: 'muted' });
+      var books = planNow().books;
+      var f = {
+        book: select(books.map(function (b) { return { value: b.id, text: b.title }; }), pre && pre.book ? pre.book : (books[0] ? books[0].id : ''), { 'aria-label': 'Existing resource' }),
+        title: el('input', { type: 'text', maxlength: 120, 'aria-label': 'New resource name' }),
+        unit: select(UNIT_CHOICES, 'pages', { 'aria-label': 'What you count' }),
+        lane: select([{ value: 'M', text: 'Maths' }, { value: 'P', text: 'Programming' }], 'M', { 'aria-label': 'Subject' }),
+        amount: el('input', { type: 'number', min: 0, step: 'any', value: 10, 'aria-label': 'Default amount per chapter' }),
+        prio: select(PRIO_CHOICES, 'essential', { 'aria-label': 'Priority' }),
+        part: select([{ value: 'new', text: 'A new part' }].concat(partOptions('No part (extras)')), 'new', { 'aria-label': 'Part' })
+      };
+      var chips = goalChips(['gate']);
+      function draw() {
+        tree.textContent = '';
+        var chs = []; rows.forEach(function (r, i) { if (r.level === 1) chs.push(i); });
+        var nCh = chs.length, nTp = rows.length - nCh;
+        msg.textContent = rows.length ? nCh + ' chapter' + (nCh === 1 ? '' : 's') + ', ' + nTp + ' topic' + (nTp === 1 ? '' : 's') + '. Fix anything below.' : 'Paste your outline above. Numbered lines become chapters. Indented or dashed lines become topics.';
+        rows.forEach(function (r, i) {
+          var isCh = r.level === 1;
+          var name = el('input', { type: 'text', value: r.title, maxlength: 150, 'aria-label': (isCh ? 'Chapter ' : 'Topic ') + (i + 1), onchange: function (ev) { rows = OLN.rename(rows, i, ev.target.value); draw(); } });
+          var btns = [];
+          if (isCh) btns.push(toolBtn('chevr', 'Merge into the chapter above (becomes a topic)', function () { rows = OLN.indent(rows, i); draw(); }, chs.indexOf(i) === 0));
+          else {
+            btns.push(toolBtn('chevl', 'Split here (becomes a chapter)', function () { rows = OLN.outdent(rows, i); draw(); }));
+            btns.push(select([{ value: '', text: 'Move to...' }].concat(chs.map(function (c) { return { value: String(c), text: rows[c].title.slice(0, 40) }; })), '', { className: 'pvmove', 'aria-label': 'Move topic to another chapter', onchange: function (ev) { if (ev.target.value) { rows = OLN.moveTopic(rows, i, Number(ev.target.value)); draw(); } } }));
+          }
+          btns.push(toolBtn('trash', isCh ? 'Delete this chapter and its topics' : 'Delete this topic', function () { rows = OLN.remove(rows, i); draw(); }));
+          tree.appendChild(el('div', { className: 'pvrow ' + (isCh ? 'pvch' : 'pvtp') }, [name, el('span', { className: 'pvbtn' }, btns)]));
+        });
+      }
+      area.addEventListener('input', function () { rows = OLN.parseOutline(area.value); draw(); });
+      var newBox = el('div', { className: 'pvdest wide' }, [field('New resource name', f.title, true), field('What you count', f.unit), field('Subject', f.lane)]);
+      var oldBox = el('div', { className: 'pvdest wide' }, [field('Add to the end of', f.book, true)]);
+      function sync() { newBox.hidden = dest !== 'new'; oldBox.hidden = dest !== 'existing'; }
+      var pick = select([{ value: 'new', text: 'A new resource' }, { value: 'existing', text: 'An existing resource' }], dest, { 'aria-label': 'Where to add' });
+      pick.onchange = function () { dest = pick.value; sync(); };
+      sync();
+      var form = el('form', { onsubmit: function (ev) {
+        ev.preventDefault();
+        var chaps = OLN.toChapters(rows);
+        if (!chaps.length) { showMsg('There is nothing to add yet.'); return; }
+        var d = { amount: f.amount.value, tag: f.prio.value, goals: goalsPicked(chips), part: f.part.value, lane: dest === 'new' ? f.lane.value : (PC.LANE_OF[f.book.value] || 'M'), partTitle: dest === 'new' ? f.title.value : (bookObj(f.book.value) || {}).title };
+        if (dest === 'new') { d.newBook = { title: f.title.value, unit: f.unit.value, lane: f.lane.value }; d.unit = f.unit.value; }
+        else { d.book = f.book.value; d.unit = (bookObj(d.book) || {}).unit || 'pages'; d.ids = bookItems(d.book).map(function (i) { return i.id; }); }
+        var r = OLN.importInto(PLN, state.plan, state.customTopics, chaps, d, partList(d.lane).map(function (b) { return b.id; }));
+        if (!r.ok) { showMsg(r.error); return; }
+        state.customTopics = r.customTopics; api.close();
+        syllabusTab = 'books'; syllabusOpen = r.bookId;
+        savePlan(r.overlay, chaps.length + ' chapter' + (chaps.length === 1 ? '' : 's') + ' added.');
+      } }, [el('label', { className: 'wide' }, ['Your syllabus', area]), msg, tree,
+        field('Add it to', pick, true), newBox, oldBox,
+        field('Default amount per chapter', f.amount), field('Priority', f.prio), field('Part', f.part),
+        el('div', { className: 'wide' }, [el('span', { className: 'lbl', text: 'Goals (none ticked: always needed)' }), el('div', { className: 'row' }, chips)]),
+        el('div', { className: 'dactions' }, [el('button', { type: 'button', text: 'Cancel', onclick: api.close }), el('button', { type: 'submit', className: 'primary', text: 'Add' })])]);
+      append(body, form); draw();
+    }, { opener: opener, cls: 'widedlg' });
+  }
+
+  // ---------- shift plan ----------
+
+  function shiftChip() {
+    var w = planNow().shiftWeeks || 0;
+    return w ? el('span', { className: 'chip changed', text: 'Shifted ' + PLN.shiftText(w) }) : '';
+  }
+  function openShift(opener) {
+    openModal('Shift plan', function (body, api) {
+      var w = state.plan.shiftWeeks || 0;
+      var inp = el('input', { type: 'number', step: 1, min: -520, max: 520, value: w, 'aria-label': 'Weeks to shift' }), out = el('b', { className: 'shiftout', text: PLN.shiftText(w) });
+      function upd() { var n = Math.round(Number(inp.value)); out.textContent = PLN.shiftText(isFinite(n) ? n : 0); }
+      inp.addEventListener('input', upd);
+      append(body, [el('p', { className: 'muted' }, ['Move every part that can move, later (+) or earlier (-), by whole weeks. ', popover('Fixed dates such as exams and competitions never move. A part with a fixed start date stays too. Your own deadlines move only if you ticked "Moves with the plan".', 'About shifting')]),
+        el('div', { className: 'row' }, [toolBtn('chevl', 'One week earlier', function () { inp.value = Number(inp.value || 0) - 1; upd(); }), field('Weeks', inp), toolBtn('chevr', 'One week later', function () { inp.value = Number(inp.value || 0) + 1; upd(); }), out]),
+        el('div', { className: 'dactions' }, [textBtn('Reset shift', function () { api.close(); savePlan(PLN.setShift(state.plan, 0), 'Shift reset.'); }), el('button', { type: 'button', text: 'Cancel', onclick: api.close }),
+          el('button', { type: 'button', className: 'primary', text: 'Apply', onclick: function () {
+            var n = Math.round(Number(inp.value));
+            if (!isFinite(n) || n < -520 || n > 520) { showMsg('Enter whole weeks, for example 2 or -1.'); return; }
+            api.close(); savePlan(PLN.setShift(state.plan, n), n ? 'Plan shifted ' + PLN.shiftText(n) + '.' : 'Shift reset.');
+          } })])]);
+    }, { opener: opener });
+  }
+  function shiftButton() { return el('button', { type: 'button', className: 'small', text: 'Shift plan', onclick: function (ev) { openShift(ev.currentTarget); } }); }
+
+  // ---------- advice: chapters in no part, chapters to check ----------
+
+  function neededRow(today) {
+    var byId = {}; PC.itemList(state, today, { scope: 'all' }).forEach(function (r) { byId[r.id] = r; });
+    return function (it) { var r = byId[it.id]; return !!r && !r.userSkip && !r.goalOff && !r.project && !r.track; };
+  }
+  function coverageCard(today) {
+    var list = PLN.coverage(planNow(), neededRow(today));
+    if (!list.length) return '';
+    return el('details', { className: 'tablebox warnbox', open: true }, [el('summary', { 'data-key': 'coverage', text: list.length + ' chapter' + (list.length === 1 ? ' is' : 's are') + ' in no part' }),
+      el('p', { className: 'muted', text: 'They wait in the extras at the end. Give them a part so they get a date.' }),
+      el('ul', { className: 'plain' }, list.slice(0, 40).map(function (c) { return el('li', null, [PC.itemLabel(c.id), ' ', el('span', { className: 'muted', text: c.why })]); })),
+      list.length > 40 ? el('p', { className: 'muted', text: '+' + (list.length - 40) + ' more' }) : '',
+      textBtn('Add to a part', function (b) { openAssign(list.map(function (c) { return c.id; }), b); })]);
+  }
+  function openAssign(ids, opener) {
+    openModal('Add to a part', function (body, api) {
+      var sel = select(partOptions('Pick a part').concat([{ value: '__new', text: 'A new part' }]), '', { 'aria-label': 'Part' });
+      append(body, [el('p', { className: 'muted', text: ids.length + ' chapter' + (ids.length === 1 ? '' : 's') + ' will go into the part you pick.' }), field('Part', sel, true),
+        el('div', { className: 'dactions' }, [el('button', { type: 'button', text: 'Cancel', onclick: api.close }), el('button', { type: 'button', className: 'primary', text: 'Add', onclick: function () {
+          if (!sel.value) { showMsg('Pick a part first.'); return; }
+          if (sel.value === '__new') {
+            api.close();
+            var first = planNow().items.filter(function (i) { return i.id === ids[0]; })[0] || {};
+            var r = PLN.addPart(state.plan, { title: 'New part', lane: PC.LANE_OF[first.book] || 'M', items: ids }, partList(PC.LANE_OF[first.book] || 'M').map(function (b) { return b.id; }));
+            savePlan(r.overlay, 'Part added. Rename it with Edit.'); return;
+          }
+          var ov = state.plan; ids.forEach(function (id) { ov = PLN.assign(ov, id, sel.value); });
+          api.close(); savePlan(ov, 'Added.');
+        } })])]);
+    }, { opener: opener });
+  }
+  function checkTheseCard(today) {
+    var tags = {}; PC.itemList(state, today, { scope: 'all' }).forEach(function (r) { tags[r.id] = r.userSkip ? 'skip' : r.tag; });
+    var list = PLN.checkThese(planNow(), gateIdx(), function (it) { return tags[it.id]; });
+    if (!list.length) return '';
+    return el('details', { className: 'tablebox' }, [el('summary', { 'data-key': 'check-these', text: 'Check these (' + list.length + ')' }),
+      el('p', { className: 'muted' }, ['Must-do chapters that no GATE topic needs. ', popover('They serve only Quant, AI/ML or SWE goals. This is advice only. Nothing is cut unless you press Mark as Extra.', 'About Check these')]),
+      el('ul', { className: 'plain' }, list.map(function (it) {
+        return el('li', null, [el('b', { text: PC.itemLabel(it.id) }), ' ' + (it.goals || []).map(function (g) { return PC.GOAL_NAME[g]; }).join(', ') + ' ',
+          textBtn('Mark as Extra', function () { var r = PC.setPriority(state, it.id, 'stretch', ''); if (r.ok) { state.priorities = r.priorities; commit('Marked as Extra.'); } }), ' ',
+          textBtn('Keep', function () { savePlan(PLN.keepItem(state.plan, it.id), 'Kept as Must-do.'); }, 'ghost')]);
+      }))]);
+  }
+
+  function restoreCard() {
+    var list = (state.plan && state.plan.deleted) || [], names = { book: 'Resource', item: 'Chapter', part: 'Part', topic: 'Topic' };
+    return el('div', { className: 'card' }, [el('div', { className: 'cardhead' }, [el('h4', { text: 'Restore deleted' }), popover('Deleted resources, chapters, topics and parts are only hidden. Your logs and progress are kept. Restore puts one back where it was.', 'About restoring')]),
+      list.length ? el('ul', { className: 'plain' }, list.map(function (d) {
+        return el('li', null, [el('b', { text: d.name || d.id }), ' ' + names[d.kind] + (d.at ? ', deleted ' + d.at : '') + ' ',
+          textBtn('Restore', function () { savePlan(PLN.restore(state.plan, d.kind, d.id), (d.name || d.id) + ' restored.'); })]);
+      })) : el('p', { className: 'muted', text: 'Nothing deleted.' })]);
   }
 
   var syllabusOpen = '';
@@ -1137,12 +1483,14 @@
   function viewSyllabus(today) {
     var pr = derived(today).p, books = PC.syllabusBooks(state, today, { projection: pr }), itemsById = {};
     pr.items.forEach(function (i) { itemsById[i.id] = i; });
-    var shown = books.filter(function (b) { return b.counts.needed > 0; }), hidden = books.filter(function (b) { return b.counts.needed === 0; });
+    var shown = books.filter(function (b) { return b.counts.needed > 0 || b.custom; }), hidden = books.filter(function (b) { return b.counts.needed === 0 && !b.custom; });
     var needed = 0, done = 0;
     shown.forEach(function (b) { needed += b.counts.needed; done += b.counts.done; });
     var out = [pagehead('Syllabus', done + ' of ' + needed + ' chapters done'),
       seg([{ value: 'books', text: 'Books' }, { value: 'parts', text: 'Parts' }], syllabusTab, function (v) { syllabusTab = v; render(); }, 'Syllabus view', 'tab')];
     if (syllabusTab === 'parts') return out.concat(partsTab(today));
+    out.push(el('div', { className: 'row ptop' }, [textBtn('Add resource', function (b) { openBookEditor(null, b); }, 'primary'), textBtn('Paste syllabus', function (b) { openPaste({}, b); })]));
+    out.push(checkTheseCard(today));
     out.push(revisionBox(today));
     // One card per subject: a ring, the counts and a bar. Open a card to see its chapters.
     var cardsRow = [], gateOn = PC.gateOn(state.settings), gsecs = null, gtotal = 0, gdone = 0;
@@ -1165,7 +1513,9 @@
         if (b.caution) info.push(noteBox(b.caution));
         info.push(el('p', { className: 'muted' }, [b.edition ? 'Edition: ' + b.edition + '. ' : '', 'Source: ', link('link', b.source), '.']));
         append(det, el('p', { className: 'muted mini' }, ['About this book ', popover(function () { return info; }, 'About ' + b.title)]));
-        b.rows.forEach(function (r) { holder.appendChild(chapterRow(r, itemsById, today)); });
+        append(det, bookTools(b));
+        if (!b.rows.length) append(det, el('p', { className: 'muted', text: 'No chapters yet. Add one, or paste a syllabus.' }));
+        b.rows.forEach(function (r) { holder.appendChild(chapterRow(r, itemsById, today, b.rows)); });
         append(det, holder);
         if (b.skipped.length) {
           append(det, el('details', { className: 'notneeded' }, [el('summary', { 'data-key': 'skip-' + b.id, text: 'Not needed (' + b.skipped.length + ')' }),
@@ -1185,7 +1535,6 @@
         
         el('ul', { className: 'plain' }, off.map(function (x) { return el('li', null, [el('b', { text: x.book.title + ', ' + x.row.title + ': ' }), x.row.goalNames.join(', ')]); }))]));
     }
-    out.push(customSection(today));
     out.push(el('details', { className: 'tablebox' }, [el('summary', { text: 'How scores work' }),
       el('p', { className: 'muted', text: 'Score out of 12. 10 or more: move on. 8 to 9: move on and revise. Below 8: stay.' }),
       table(['Criterion', '0', '1', '2'], D.rubric.map(function (r) { return [r.criterion].concat(r.levels); }))]));
@@ -1315,24 +1664,25 @@
       title: el('input', { type: 'text', maxlength: 200, required: true }),
       date: el('input', { type: 'date', required: true }),
       url: el('input', { type: 'url', maxlength: 500, placeholder: 'https://' }),
-      notes: el('input', { type: 'text', maxlength: 500 })
+      notes: el('input', { type: 'text', maxlength: 500 }),
+      moves: el('input', { type: 'checkbox' })
     };
     var form = el('form', { onsubmit: function (ev) {
       ev.preventDefault();
       if (!S.isISO(f.date.value) || !f.title.value.trim()) { showMsg('Enter a title and a valid date.'); return; }
       if (f.url.value && !safeUrl(f.url.value)) { showMsg('Link must start with http:// or https://.'); return; }
-      state.customDeadlines.push({ id: 'C-' + uid(), title: f.title.value.trim(), date: f.date.value, url: f.url.value.trim(), status: 'watching', notes: f.notes.value.trim() });
+      state.customDeadlines.push({ id: 'C-' + uid(), title: f.title.value.trim(), date: f.date.value, url: f.url.value.trim(), status: 'watching', notes: f.notes.value.trim(), moves: f.moves.checked });
       commit('Deadline added.');
-    } }, [field('Title', f.title), field('Date', f.date), field('Link', f.url), field('Notes', f.notes),
+    } }, [field('Title', f.title), field('Date', f.date), field('Link', f.url), field('Notes', f.notes), el('label', { className: 'check' }, [f.moves, 'Moves with the plan']),
       el('button', { type: 'submit', text: 'Add deadline' })]);
 
     return [el('h2', { text: 'Deadlines' }),
       el('p', { className: 'muted', text: '[VERIFY] = date is from a past cycle or estimated. Open the link and correct the date each year. Busy periods never move these.' }),
-      table(['Date', 'Left', 'Deadline', 'Kind', 'Links', 'Action', 'Status', 'Notes', ''], list.map(function (d) {
+      table(['Date', 'Left', 'Deadline', 'Kind', 'Links', 'Action', 'Status', 'Notes', 'Plan', ''], list.map(function (d) {
         var left = d.date ? S.diffDays(d.date, today) : null;
         var leftCell = left === null ? 'weekly' : left < 0 ? flag('PASSED') : [String(left) + ' d', left <= 14 ? [' ', flag('ALERT')] : ''];
         return [
-          el('input', { type: 'date', value: d.date || '', 'aria-label': 'Date ' + d.id, onchange: function (ev) {
+          el('input', { type: 'date', value: d.rawDate !== undefined ? d.rawDate : (d.date || ''), 'aria-label': 'Date ' + d.id, onchange: function (ev) {
             if (ev.target.value && !S.isISO(ev.target.value)) return;
             patch(d, 'date', ev.target.value || (d.seeded ? null : ''));
           } }),
@@ -1343,6 +1693,7 @@
           d.action || '',
           select(DL_STATUS, d.status, { 'aria-label': 'Status ' + d.id, onchange: function (ev) { patch(d, 'status', ev.target.value); } }),
           el('input', { type: 'text', value: d.notes, maxlength: 500, 'aria-label': 'Notes ' + d.id, onchange: function (ev) { patch(d, 'notes', ev.target.value); } }),
+          d.seeded ? '' : el('label', { className: 'check' }, [el('input', { type: 'checkbox', checked: !!d.moves, 'aria-label': 'Moves with the plan: ' + d.title, onchange: function (ev) { patch(d, 'moves', ev.target.checked); } }), 'Moves with the plan']),
           d.seeded ? '' : el('button', { type: 'button', text: 'Delete', onclick: function () {
             if (!root.confirm('Delete this deadline?')) return;
             state.customDeadlines = state.customDeadlines.filter(function (c) { return c.id !== d.id; });
@@ -1555,6 +1906,7 @@
       } }), PC.GOAL_NAME[g]]);
     }));
     rows.push(srow('Goals', goals, popover('A chapter is left out when all its goals are off. Dates tied to a goal that is off are hidden. Nothing is deleted.', 'About goals')));
+    rows.push(srow('Shift plan', el('span', { className: 'row' }, [shiftChip(), shiftButton()]), popover('Moves every part that can move by whole weeks. Exams and other fixed dates stay. Reset it in the same popup.', 'About shifting')));
     rows.push(srow('Decision rules', el('button', { type: 'button', className: 'small', text: 'Open', onclick: function (ev) { openRules(ev.currentTarget); } })));
     return el('div', { className: 'card' }, rows);
   }
@@ -1668,7 +2020,7 @@
       reader.onerror = function () { showMsg('Could not read the file.'); };
       reader.readAsText(fl);
     } });
-    var kids = [installSection(), el('div', { className: 'card' }, [el('div', { className: 'cardhead' }, [el('h4', { text: 'Backup' }), popover('Your data lives only in this browser. Export a backup every week.', 'About backups')])]
+    var kids = [installSection(), restoreCard(), el('div', { className: 'card' }, [el('div', { className: 'cardhead' }, [el('h4', { text: 'Backup' }), popover('Your data lives only in this browser. Export a backup every week.', 'About backups')])]
       .concat(state.archived && state.archived.entries.length ? [el('p', { className: 'muted', text: state.archived.entries.length + ' archived entries are kept in your export.' })] : [],
         store.hasRecovery() ? [el('div', { className: 'alert' }, [el('b', { text: 'Recovery copy. ' }), 'Unreadable saved data was kept (' + store.recoveryCopies().length + ', newest ' + String(store.recoveryCopies()[0].at || '').slice(0, 10) + '). ',
           el('button', { type: 'button', text: 'Download', onclick: function () { if (!store.downloadRecovery(today)) showMsg('No recovery copy found.'); } }), ' ',
