@@ -71,7 +71,10 @@ Every main page puts visuals on top (rings, bars, level bars). The Timeline is t
 |---|---|
 | ![Targets: rings and hours bars on top, the week by day below](docs/screenshots/desktop-targets.jpg) | ![Risks: one line per risk, tap for numbers](docs/screenshots/desktop-risks.jpg) |
 | ![Timeline: one chart of projected block dates](docs/screenshots/desktop-timeline.jpg) | ![Syllabus: one row per book with chapters done, a progress bar and essential count](docs/screenshots/desktop-syllabus.jpg) |
-| ![Study log](docs/screenshots/desktop-study-log.jpg) | ![Mobile dashboard](docs/screenshots/mobile-dashboard.jpg) |
+| ![Study log: month ring, speed, units this week](docs/screenshots/desktop-study-log.jpg) | ![Mobile dashboard](docs/screenshots/mobile-dashboard.jpg) |
+| ![Planner: this week, day by day](docs/screenshots/desktop-planner.jpg) | ![Reports](docs/screenshots/desktop-reports.jpg) |
+| ![Metrics](docs/screenshots/desktop-metrics.jpg) | ![More sheet on a phone](docs/screenshots/mobile-nav-more.jpg) |
+| ![Projects on a phone](docs/screenshots/mobile-projects.jpg) | |
 | ![Mobile targets](docs/screenshots/mobile-targets.jpg) | ![Syllabus on a phone: Rosen expanded](docs/screenshots/mobile-syllabus.jpg) |
 | ![Syllabus with Rosen open and chapter 1 expanded to its topics 1.1 to 1.8](docs/screenshots/desktop-syllabus-expanded.jpg) | ![GATE CS 2027 syllabus: official topics and where each is studied](docs/screenshots/desktop-syllabus-gate.jpg) |
 
@@ -95,7 +98,7 @@ Screenshots show 13 sample study sessions logged between 21 Dec 2026 and 18 Jan 
 
 Projects: overall progress, hours against budget, the stage timeline with the HFT28 flag, then one card per stage with its checklist.
 
-![Projects: progress, budget bars, stage timeline and stage cards](docs/screenshots/desktop-projects.jpg)
+![Projects: stage rows with live numbers and the project hours calendar](docs/screenshots/desktop-projects.jpg)
 
 The Projects screenshot is viewed on 10 Apr 2028 with Stage 0 and Stage 1 done and 25 sample project-hour entries. The other screenshots are from 20 Jan 2027.
 
@@ -118,7 +121,7 @@ Every "done" state comes from logged work or from one explicit tick. Nothing is 
 - **Priority.** In a chapter, set Must-do, Extra, Optional or Skip (Skip asks for a reason). "Changed by you" shows; "Reset to default" restores the plan's tag.
 - **Holiday weeks.** "Add holiday week" next to "Add exam week". Those weeks use "Hours per holiday week" (default 35).
 - **Your own resource.** Syllabus, "Add your own resource": title, unit, subject, priority, goals and chapters. It runs after your last chapter in that subject. Edit or remove it any time.
-- **Menu.** Settings, Look: switch off pages you do not use. Only the menu changes; the pages still open and the data stays. Planner, Reports and Metrics no longer have their own pages: the old addresses open Targets, Study log and Milestones.
+- **Menu.** Settings, Look: switch off pages you do not use. Only the menu changes; the pages still open and the data stays. Planner, Reports and Metrics are their own pages again. On screens 900 px wide and up the bar shows every page; narrower, five pages and More.
 
 ### Reading the GATE line
 

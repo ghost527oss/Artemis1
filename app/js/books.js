@@ -93,7 +93,7 @@
   /* ---- Rosen, 8th edition (McGraw-Hill 2019, ISBN 978-1-259-67651-2): 13 chapters, printed pp 1-942, chapter and section pages read from the contents ---- */
   var ROSEN_NOTE = 'Chapters, sections and start pages read from the contents pages of the 8th edition (a copy examined; not linked) and checked against the printed page of every chapter and section start. A chapter runs to the page before the next one; chapter 13 ends on p 942, before Appendix 1. The McGraw-Hill list of changes confirms the ISBN and the new edition. This edition has no chapter on groups or monoids: see Applied Discrete Structures below.';
   var ROSEN = [
-    ['1', 'essential', 'GATE discrete maths and every proof in the maths lane start here.', {}, {}],
+    ['1', 'essential', 'GATE discrete maths and every Maths proof starts here.', {}, {}],
     ['2', 'essential', 'Sets and functions are GATE DM core.', { '2.6': 'stretch' }, {}],
     ['3', 'essential', 'Growth of functions (3.2) and complexity (3.3) feed GATE Algorithms.', { '3.1': 'stretch' }, {}],
     ['4', 'essential', 'Modular arithmetic and primes feed contest maths and GATE.', { '4.5': 'stretch', '4.6': 'stretch' }, {}],
@@ -226,7 +226,7 @@
     '10': ['stretch', 'auto and conversions help, but can be picked up in use.'], '11': ['stretch', 'Templates help for generic contest code.'],
     'f': ['optional', 'constexpr is not needed for contests or the order-book project at first.'],
     '12': ['essential', 'References and pointers are core C++.'], '13': ['stretch', 'Structs are used in contests; the rest can wait.'],
-    '14': ['stretch', 'Needed for the projects lane, not for contests.'], '15': ['stretch', 'Needed for the projects lane, not for contests.'],
+    '14': ['stretch', 'Needed for the projects, not for contests.'], '15': ['stretch', 'Needed for the projects, not for contests.'],
     '16': ['essential', 'std::vector is the contest workhorse.'], '17': ['essential', 'Arrays are used in every contest.'],
     '18': ['stretch', 'Maps to STL algorithms; chapter still under construction.'], '19': ['optional', 'Contests rarely need manual allocation.'],
     '20': ['optional', 'Lambdas and function pointers, not needed early.'], '21': ['optional', 'Class design topic for later projects.'], '22': ['optional', 'Class design topic for later projects.'],

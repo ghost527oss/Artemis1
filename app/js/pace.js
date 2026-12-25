@@ -1894,7 +1894,7 @@
     if (e.itemId && !it) return { ok: false, error: 'Unknown item: ' + e.itemId };
     var hours = optNum(e.hours);
     if (hours === null || !isFinite(hours) || hours < 0 || hours > 24) return { ok: false, error: 'Hours must be between 0 and 24.' };
-    var entry = { id: e.id || 'L' + e.date + '-' + ((state.logs || []).length + 1), date: e.date, lane: it ? LANE_OF[it.book] : (e.lane === 'P' ? 'P' : 'M'),
+    var entry = { id: e.id || 'L' + e.date + '-' + ((state.logs || []).length + 1), date: e.date, lane: it ? LANE_OF[it.book] : (e.lane === 'P' ? 'P' : e.lane === 'other' ? 'other' : 'M'),
       topic: String(e.topic || (it ? itemLabel(it.id) : '')).trim().slice(0, 200), hours: hours };
     var ids = {}; (state.logs || []).forEach(function (l) { ids[l.id] = true; });
     var n = 1; while (ids[entry.id]) entry.id = 'L' + e.date + '-' + ((state.logs || []).length + (++n));
@@ -1920,6 +1920,18 @@
       if (v === null) continue;
       if (!isFinite(v) || v < 0) return { ok: false, error: 'Enter zero or more for ' + units[i] + '.' };
       entry[units[i]] = v;
+    }
+    // Your own units (Settings, Log session): {name: amount}. They are kept on the entry and listed; they do not move chapter progress.
+    if (e.counts && typeof e.counts === 'object') {
+      var counts = {}, any = false;
+      Object.keys(e.counts).forEach(function (k) {
+        var c = optNum(e.counts[k]);
+        if (c === null) return;
+        if (!isFinite(c) || c < 0) { any = null; return; }
+        counts[String(k).slice(0, 30)] = c; any = any === null ? null : true;
+      });
+      if (any === null) return { ok: false, error: 'Enter zero or more for your own units.' };
+      if (any) entry.counts = counts;
     }
     var next = Object.assign({}, state, { logs: (state.logs || []).concat([entry]) });
     if (topicId && e.topicDone) { var tt = setTopicDone(next, it.id, topicId, true, e.date); next.topics = tt.topics; next.progress = tt.progress; }

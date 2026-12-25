@@ -66,7 +66,7 @@ Every Sunday: take the top 2 tags from the last 4 weeks and turn them into a pre
 | Problem type | Think alone | Then |
 |---|---|---|
 | At your level | 20-30 min | Hint -> 15 more min -> editorial -> re-implement or re-write yourself without looking |
-| Stretch | 45-60 min | Same |
+| Above your level | 45-60 min | Same |
 | Proof | 20 min | Same |
 
 ## Hours that count

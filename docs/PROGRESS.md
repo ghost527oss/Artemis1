@@ -5,8 +5,7 @@ Last updated: 2026-12-25. Read this first when resuming. Say "continue from docs
 ## Where things stand
 - Live site (GitHub Pages, installable PWA): https://ghost527oss.github.io/Artemis1/ . It deploys from `main` only.
 - `main` has: roadmap docs, pace-based planner, Projects, goals/customisation, PWA with icon, Pages workflow.
-- **PR #9 (branch `ui-1a`) is open, not merged:** Guide-style redesign, step 1a. 262 tests pass.
-- Preview without merging: https://github.com/ghost527oss/Artemis1/archive/refs/heads/ui-1a.zip (open `app/index.html`).
+- PR #9 (step 1a) is merged. **Step 1b (branch `step-1b`) is in a PR:** restored tabs plus Study log, Syllabus, Projects, Milestones and the rough edges. Store version 12.
 - Check before any PR: `node --test tests/`, `node --check app/js/*.js app/sw.js`, `node scripts/gen-doc-tables.js --check`.
 - Workflow files and Pages settings: only through a PR; the user turned Pages on (Source: GitHub Actions).
 
@@ -17,24 +16,24 @@ Last updated: 2026-12-25. Read this first when resuming. Say "continue from docs
 - Do not remove pages unless asked. Remember the last page. Fewer clicks, more visuals, faster.
 - Keep notes in plain Markdown so Obsidian can open them. Exam mode is rule-based (no AI/OCR).
 
-## Pages today (PR #9)
-Bottom bar: Home, Targets, Timeline, Syllabus, More. **More** opens: Projects, Milestones, Risks, Deadlines, Study log, Check-in, **Settings**.
-- Folded into other pages earlier (approved in PR #7): Planner into Targets, Reports into Study log, Metrics into Milestones.
-- Removed in PR #9: Mistakes (data kept). Review became Check-in (old reviews kept).
-- OPEN QUESTION: the user says they asked to remove only 2 tabs. Ask which two, and whether to restore any. Idea: on wide screens show every page in the bar (no More).
+## Pages today (step 1b)
+Routes: `dashboard` (Home), `targets`, `planner`, `timeline`, `syllabus`, `projects`, `milestones`, `metrics`, `risks`, `deadlines`, `log` (Study log), `reports`, `checkin`, `settings`. Old links `#review` and `#problems` still work (to Check-in and Home).
+- On screens 900 px and wider the floating bar shows all 14 pages. Narrower: Home, Targets, Planner, Timeline, Syllabus and **More** (all the rest, Settings included). Settings > Look > "Pages in the menu" hides any page except Home and Settings. A small gear in every page title opens Settings.
+- Mistakes stays removed (the user asked for that; its data is kept). Planner, Reports and Metrics are their own pages again; Targets, Study log and Milestones link to them instead of repeating them.
 
 ## Done
+- Step 1b: Log session is one popup (notes, searchable chapter picker, one row of number fields, Enter moves on and saves on the last, your own units in Settings > Habits); Study log is a month ring with dots, speed sparklines, units this week with one-click ticks and a collapsible entry list; Syllabus has one card per subject; Projects has summary rows, a stage popup and a GitHub-style hours calendar (the internship line moved to a thin bar on Home and Risks); Milestones use bars; weekly targets spread over your study days (Settings > Habits) with at most 4 h per task; Rest day is in each day's menu.
 - Merged: roadmap docs; pace-based planner and risks; Projects (order-book lab); goal switches, per-chapter priority, holiday weeks, own resources, hide pages; Python and ML basics block; GATE 2030 main attempt; one schedule model; mastery soft gate; PWA, icon, Pages deploy.
 - In PR #9: 7 themes plus light/dark/system; floating bar; Home summary (status chips, what-if hours, rings, clickable hours chart with edit/add/delete, score trends, one risk line, tiles); Targets by day (tick logs and can Undo; remove/add/move task; rest day; habits by weekday; what's left); Risks one line each; Timeline chart only (key in an (i), deadline flags open a popup); Settings in tabs with Reminders and Decision rules; Check-in; last page remembered.
 
 ## Remaining, in order (one PR each)
-### Step 1b: Study log, layouts, rough edges
-- Log session: one popup, a single row of number fields, Enter moves to the next field, notes on top and short, searchable chapter picker, your own units (questions, whole exercise sets, sets).
+### Step 1b: DONE (see the PR). It was: Study log, layouts, rough edges
+- (done) Log session: one popup, a single row of number fields, Enter moves to the next field, notes on top and short, searchable chapter picker, your own units (questions, whole exercise sets, sets).
 - Study log page: remove the duplicate weekly totals and entries tables; hide weeks before the plan start; show rate against plan as small charts; month as a circle or dots; "units this week" shows chapters/topics done with one click.
 - Syllabus: one block per subject on the first screen with visible progress (GATE with PW lectures and past questions, Statistics, and so on); popups instead of long text; Revise card only when it has items.
 - Projects: summary rows with live numbers; calendar of project hours like GitHub (click a day, popup for stage, hours, note); the internship line becomes one thin bar on Home/Risks; key in an (i).
 - Milestones: visual layout. Deadlines: keep as is.
-- Rough edges: Home risk line cut off with "..."; "Rest day" on all 7 cards; tasks only on some days (spread evenly or let the user pick days); odd suggested hours (12 h for one lecture at 26 h/week); text in books.js/data.js still says "stretch" and "lane"; what-if placeholder differs from saved hours; no risk badge on the bar.
+- (done) Rough edges: Home risk line cut off with "..."; "Rest day" on all 7 cards; tasks only on some days (spread evenly or let the user pick days); odd suggested hours (12 h for one lecture at 26 h/week); text in books.js/data.js still says "stretch" and "lane"; what-if placeholder differs from saved hours; no risk badge on the bar.
 
 ### Step 2: your own plan (biggest)
 - Add, edit, delete, reorder parts, books, chapters, topics (confirm on delete, insert in between); edit the work left in a part.

@@ -214,7 +214,7 @@ function v5State() {
 test('migration to version 6 moves clear ticks to the PW row, archives the rest, and loses nothing', () => {
   const old = v5State();
   const st = store.normalize(JSON.parse(JSON.stringify(old)));
-  assert.equal(st.version, 11);
+  assert.equal(st.version, 12);
   // Ticks that map cleanly moved onto the official GATE topic (same-numbered topic of the PW row).
   assert.equal(st.topics['pw-AL:2'].done, '2027-02-01', 'clrs-3 was the only chapter of AL-2');
   assert.equal(st.topics['pw-PD:2'].done, '2027-03-03', 'clrs-4:4.1 was the only entry of PD-2');
@@ -320,7 +320,7 @@ test('older files (v1 to v5) reach version 6 the same way, and a file with no re
   delete plain.archived;
   plain.progress = { 'ross-2': { pagesRead: 10, exercisesDone: 0, unitsDone: 0, mastery: '', notes: '', startDate: '', doneDate: '' } };
   const st = store.normalize(plain);
-  assert.equal(st.version, 11);
+  assert.equal(st.version, 12);
   assert.deepEqual(st.archived, { entries: [], moved: [] });
   assert.equal(st.progress['ross-2'].pagesRead, 10);
   // A v3 file with a grouped CLRS finish mark: the mark reaches pw-AL:2 through the version 4 step and the version 6 step.
@@ -331,8 +331,8 @@ test('older files (v1 to v5) reach version 6 the same way, and a file with no re
   const m = store.normalize(v3);
   assert.equal(m.topics['pw-AL:2'].done, '2027-02-01');
   assert.equal(m.progress['clrs-3'], undefined);
-  assert.equal(store.VERSION, 11);
-  assert.equal(store.importText(JSON.stringify(Object.assign(fresh(), { version: 12 }))).ok, false);
+  assert.equal(store.VERSION, 12);
+  assert.equal(store.importText(JSON.stringify(Object.assign(fresh(), { version: 13 }))).ok, false);
 });
 
 test('the Settings line and the PW lecture fields exist in the app code', () => {
