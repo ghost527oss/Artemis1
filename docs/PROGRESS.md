@@ -1,11 +1,11 @@
 # Artemis1 progress tracker
 
-Last updated: 2026-12-25. Read this first when resuming. Say "continue from docs/PROGRESS.md".
+Last updated: 2026-12-26. Read this first when resuming. Say "continue from docs/PROGRESS.md".
 
 ## Where things stand
 - Live site (GitHub Pages, installable PWA): https://ghost527oss.github.io/Artemis1/ . It deploys from `main` only.
-- `main` has: roadmap docs, pace-based planner, Projects, goals/customisation, PWA with icon, Pages workflow.
-- PR #9 (step 1a) is merged. **Step 1b (branch `step-1b`) is in a PR:** restored tabs plus Study log, Syllabus, Projects, Milestones and the rough edges. Store version 12. Step 2a (branch `step-2a`) adds the plan overlay: store version 13.
+- `main` has: roadmap docs, pace-based planner, Projects, goals/customisation, PWA with icon, Pages workflow. Store version 14 (branch step-2b-3-4 in PR).
+- PR #12 (step-2b-3-4): own milestones, score tracks, own projects (Steps 2b), Exam page with rule-based question parser (Step 3), Notes page with IndexedDB and Obsidian vault link (Step 4). 329 tests.
 - Check before any PR: `node --test tests/`, `node --check app/js/*.js app/sw.js`, `node scripts/gen-doc-tables.js --check`.
 - Workflow files and Pages settings: only through a PR; the user turned Pages on (Source: GitHub Actions).
 
@@ -36,24 +36,25 @@ Routes: `dashboard` (Home), `targets`, `planner`, `timeline`, `syllabus`, `proje
 - (done) Rough edges: Home risk line cut off with "..."; "Rest day" on all 7 cards; tasks only on some days (spread evenly or let the user pick days); odd suggested hours (12 h for one lecture at 26 h/week); text in books.js/data.js still says "stretch" and "lane"; what-if placeholder differs from saved hours; no risk badge on the bar.
 
 ### Step 2a: DONE (PR step-2a). Your own plan: add, edit, move, delete, paste a syllabus, shift plan, needed-chapters review. Store version 13 (state.plan overlay, plan.js, outline.js).
-### Step 2: your own plan (biggest). Left for 2b: own milestones, score tracks, timeline following what you did, own projects.
-- Add, edit, delete, reorder parts, books, chapters, topics (confirm on delete, insert in between); edit the work left in a part.
-- Paste a syllabus (numbered lines or indents) and build chapters and topics; preview and fix by hand. Add-resource form: chapter name plus amount (pages, lectures or exercises).
-- Own milestones (e.g. "finish 10 chapters", "solve 1000 questions") counting any tracked unit, several at once; goal ladder continues past "exceptional" and adapts: ahead means a higher next goal, behind means a smaller step.
-- Own score tracks (any name: "Ross mock", "Rosen ch 1 test", Codeforces) with dated entries; Home shows small circles with % change and a graph popup; "not improving" badge; "+ Score" is obvious in every subject.
-- Timeline: a Shift plan control; the plan follows what you have done; fixed external deadlines stay fixed (ask the user how own deadlines should move).
-- Projects: your own projects and stages (order-book lab is a template); project hours inside the project view.
-- Review which chapters are really needed (show why: GATE topic, quant, project); warn about chapters in no part. Note: Applied Discrete Structures has only ch 11 and 15 because it covers just GATE groups/monoids.
-
-### Step 3: exam mode (rule-based)
-- Paste text (or a PDF with selectable text). Pick the numbering style (1., 1), (1), Q1, Ques 1, chapter-style 2.36; sub-parts a)/(A) stay inside the question). Preview the questions as blocks, merge/split/edit, confirm.
-- Paste answers in the same way and match by number; fix by hand.
-- Take in order or shuffled, with a timer; or practice mode that shows the answer at once. Score goes to the score tracks. No photos or scans (needs OCR).
-
-### Step 4: notes and Obsidian
-- Built-in notes editor: auto-continuing bullets and numbers, headings, checkboxes, ==highlight==, text colours, [[links]], Word-style toolbar, folders; stored as Markdown; notes on each chapter, test, project.
-- Obsidian: "Open in Obsidian" and "New note" buttons; on Chrome/Edge desktop pick the vault folder and show/sync .md files (folder access may ask permission each session). Not possible on phones.
-- Move notes to the browser's bigger database (IndexedDB, works offline); ask the browser for persistent storage; optional desktop folder with backups.
+### Step 2b: DONE (PR step-2b-3-4). Own milestones, score tracks, own projects. Store version 14.
+- Own milestones on the Milestones page ("+ New milestone"), with goal bar, goal-raised / step-down chips, tick-when-done mode.
+- Own score tracks on Metrics page ("Add track"), dated entries, line chart, "not improving" badge, auto-tracks from Exam results.
+- Own projects on Projects page ("+ New project"), stages with budget/dates/notes, per-stage logs.
+- Home score trends include custom track circles.
+### Step 3: DONE (PR step-2b-3-4). Exam mode (rule-based).
+- New Exam page. Paste text; auto-detects style (1. 1) (1) Q1 Ques 1 Question 1 2.36-ch.q). Live preview list; confirm questions.
+- Optional answer paste; match by number.
+- Test mode (order or shuffle), practice mode (answer shown at once). Timer display.
+- Score goes to an auto-created score track named after the exam.
+- Pure qparse.js module with 22 node tests covering all numbering styles, Windows endings, ch.q disambiguation, sub-parts.
+### Step 4: DONE (PR step-2b-3-4). Notes and Obsidian.
+- New Notes page. IndexedDB (notes.js) for note bodies; metadata in state.noteMeta.
+- Folder tree, inline editor (contenteditable), floating Bold/Italic/Underline toolbar on selection.
+- Auto-list continuation on Enter. Export note as Markdown.
+- Vault linking via showDirectoryPicker (desktop Chrome/Edge only). Vault section lists .md files; "Copy to Notes" imports them.
+- One-time migration from old state.notes if any.
+- Store version 14 (exams, scoreTracks, ownProjects, ownMilestones, noteMeta arrays; notes bodies in IndexedDB).
+- 329 tests pass.
 
 ## Later or declined
 - APK/EXE builds: the user chose the PWA instead.

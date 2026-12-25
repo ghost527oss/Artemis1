@@ -5,7 +5,11 @@
  * State is one JSON object under KEY. load() never throws: missing or corrupt
  * data falls back to defaults (and reports it via lastError).
  *
- * State shape (version 13; version 1 to 11 files and the artemis1.v1 key migrate on load, keeping blocksDone, ticks, progress and logs)
+ * State shape (version 14; version 1 to 11 files and the artemis1.v1 key migrate on load, keeping blocksDone, ticks, progress and logs)
+ *   Version 14 added: exams [{id, title, style, questions, answers, history}], scoreTracks [{id, name, type, note, entries}], ownProjects [{id, name, note, stages}],
+ *   ownMilestones [{id, name, metric, goal, unit, date, hidden}], and noteMeta [{id, title, folder, createdAt, updatedAt, linkedTo?}].
+ *   Note bodies move to IndexedDB (notes.js). Old state.notes (plain-text, if any) are migrated on first open.
+ *   Saves before version 14 get empty arrays. The store version in those saves accepted by [1..13].
  *   Version 13 added: plan (the overlay of plan.js: your own books, chapters, parts, edits, soft deletes, order, shiftWeeks) and customDeadlines[].moves (the deadline moves
  *   with Shift plan). Saves from before version 13 get the empty overlay; every other field, including customItems and customTopics, is kept as it was.
  *   Version 12 added: settings.studyDays [weekday 0-6, Monday = 0] (the days weekly targets are spread over, default Mon to Sat), settings.units [name] (your own
@@ -76,14 +80,14 @@
   var S = A1.schedule;
   var KEY = 'artemis1.v2';
   var LEGACY_KEY = 'artemis1.v1';
-  var VERSION = 13;
+  var VERSION = 14;
   var RECOVERY_KEY = 'artemis1.v2.recovery';   // raw copies of saved data that could not be read (at most RECOVERY_MAX); save() never writes it
   var RECOVERY_MAX = 2;
   var OLD_DEFAULT_START = '2026-12-21';
   var WEAK_CHECKS = ['concepts', 'mechanism', 'standard', 'unfamiliar', 'timed', 'retention'];   // the six mastery checks (pace.CHECKS)
   var UNIT_FIELDS = ['pages', 'exercises', 'problems', 'lectures', 'chapters'];
-  var ARRAYS = ['logs', 'problems', 'customDeadlines', 'metrics', 'reviews'];
-  var HIDEABLE = ['targets', 'planner', 'metrics', 'reports', 'milestones', 'risks', 'timeline', 'projects', 'syllabus', 'deadlines', 'log', 'problems', 'review', 'checkin'];   // problems and review stay accepted: old saves list them   // Dashboard and Settings cannot be hidden
+  var ARRAYS = ['logs', 'problems', 'customDeadlines', 'metrics', 'reviews', 'exams', 'scoreTracks', 'ownProjects', 'ownMilestones', 'noteMeta'];
+  var HIDEABLE = ['targets', 'planner', 'metrics', 'reports', 'milestones', 'risks', 'timeline', 'projects', 'syllabus', 'deadlines', 'log', 'problems', 'review', 'checkin', 'exam', 'notes'];   // problems and review stay accepted: old saves list them   // Dashboard and Settings cannot be hidden
   var HABIT_IDS = ['zetamac', 'anki', 'review', 'ga'];
   var OBJECTS = ['blocksDone', 'blocksAuto', 'blocksOpen', 'syllabus', 'deadlines', 'milestones', 'progress', 'ticks', 'topics', 'customTopics'];
 
@@ -163,14 +167,19 @@
       plan: A1.plan.emptyOverlay(),
       testScores: [],
       projects: { done: {}, ticks: {}, ext: {}, logs: [] },
-      archived: { entries: [], moved: [] }
+      archived: { entries: [], moved: [] },
+      exams: [],
+      scoreTracks: [],
+      ownProjects: [],
+      ownMilestones: [],
+      noteMeta: []
     };
   }
 
   // Coerce any parsed object into a safe state. Throws on wrong top-level shape.
   function normalize(raw) {
     if (!isObj(raw)) throw new Error('File is not a JSON object.');
-    if ([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13].indexOf(raw.version) < 0) throw new Error('Unsupported version: ' + raw.version + ' (expected ' + VERSION + ').');
+    if ([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14].indexOf(raw.version) < 0) throw new Error('Unsupported version: ' + raw.version + ' (expected ' + VERSION + ').');
     var st = defaults();
     var rs = isObj(raw.settings) ? raw.settings : {};
     // '' = automatic. Earlier versions stored the hard-coded default 2026-12-21; it was never a user choice, so it becomes automatic.
@@ -299,6 +308,14 @@
     readV10(st, raw);
     // Version 13: your plan overlay (plan.js). Older saves have none and get the empty one, so nothing changes for them.
     if (raw.version >= 13) st.plan = A1.plan.cleanOverlay(raw.plan);
+    // Version 14: exams, scoreTracks, ownProjects, ownMilestones, noteMeta. Older saves get empty arrays; the ARRAYS loop already applied.
+    if (raw.version >= 14) {
+      st.exams = cleanExams(raw.exams || []);
+      st.scoreTracks = cleanScoreTracks(raw.scoreTracks || []);
+      st.ownProjects = cleanOwnProjects(raw.ownProjects || []);
+      st.ownMilestones = cleanOwnMilestones(raw.ownMilestones || []);
+      st.noteMeta = cleanNoteMeta(raw.noteMeta || []);
+    }
     if (raw.version < 4) moveToChapters(st);
     if (raw.version < 5) { st.settings.rosenEdition = '8'; moveRosenTo8(st); }
     dropEmptyProgress(st);
@@ -312,6 +329,71 @@
     if (raw.version >= 7) readProjects(st, raw.projects);
     else moveProjects(st);
     return st;
+  }
+
+  /* ---- v14 cleaner helpers ---- */
+  function cleanExams(arr) {
+    if (!Array.isArray(arr)) return [];
+    var seen = {};
+    return arr.filter(isObj).filter(function (e) { return typeof e.id === 'string' && e.id && !seen[e.id] && (seen[e.id] = true); }).map(function (e) {
+      return {
+        id: e.id,
+        title: str(e.title, 100) || 'Untitled',
+        style: typeof e.style === 'string' ? e.style : null,
+        questions: Array.isArray(e.questions) ? e.questions.filter(isObj).map(function (q) { return { id: str(q.id, 20), num: str(q.num, 20), label: str(q.label, 80), body: Array.isArray(q.body) ? q.body.map(String) : [], parts: Array.isArray(q.parts) ? q.parts : [] }; }) : [],
+        answers: Array.isArray(e.answers) ? e.answers.map(function (a) { return String(a || ''); }) : [],
+        history: Array.isArray(e.history) ? e.history.filter(isObj).map(function (h) { return { id: str(h.id, 30), date: S.isISO(h.date) ? h.date : '', score: num(h.score, 0), total: num(h.total, 0), mode: str(h.mode, 20), trackId: str(h.trackId, 30) }; }) : []
+      };
+    });
+  }
+  function cleanScoreTracks(arr) {
+    if (!Array.isArray(arr)) return [];
+    var seen = {};
+    return arr.filter(isObj).filter(function (t) { return typeof t.id === 'string' && t.id && !seen[t.id] && (seen[t.id] = true); }).map(function (t) {
+      return {
+        id: t.id, name: str(t.name, 80) || 'Track', type: ['percentage', 'number', 'rating'].indexOf(t.type) >= 0 ? t.type : 'number',
+        note: str(t.note, 200), preset: t.preset === true,
+        entries: Array.isArray(t.entries) ? t.entries.filter(isObj).filter(function (e) { return S.isISO(e.date); }).map(function (e) { return { id: str(e.id, 30), date: e.date, value: num(e.value, 0), note: str(e.note, 200) }; }).sort(function (a, b) { return a.date < b.date ? -1 : 1; }) : []
+      };
+    });
+  }
+  function cleanOwnProjects(arr) {
+    if (!Array.isArray(arr)) return [];
+    var seen = {};
+    return arr.filter(isObj).filter(function (p) { return typeof p.id === 'string' && p.id && !seen[p.id] && (seen[p.id] = true); }).map(function (p) {
+      return {
+        id: p.id, name: str(p.name, 100) || 'Project', note: str(p.note, 500), preset: p.preset === true,
+        stages: Array.isArray(p.stages) ? p.stages.filter(isObj).map(function (s) {
+          return {
+            id: str(s.id, 30), name: str(s.name, 100), start: S.isISO(s.start) ? s.start : '', end: S.isISO(s.end) ? s.end : '',
+            budgetH: num(s.budgetH, 0), items: Array.isArray(s.items) ? s.items.map(function (i) { return { id: str(i.id, 30), text: str(i.text, 200), done: i.done === true }; }) : [],
+            learn: str(s.learn, 1000), interview: str(s.interview, 1000), measure: str(s.measure, 1000), mistakes: str(s.mistakes, 1000),
+            logs: Array.isArray(s.logs) ? s.logs.filter(isObj).filter(function (l) { return S.isISO(l.date); }).map(function (l) { return { id: str(l.id, 30), date: l.date, hours: num(l.hours, 0), note: str(l.note, 200) }; }) : []
+          };
+        }) : []
+      };
+    });
+  }
+  function cleanOwnMilestones(arr) {
+    if (!Array.isArray(arr)) return [];
+    var seen = {};
+    return arr.filter(isObj).filter(function (m) { return typeof m.id === 'string' && m.id && !seen[m.id] && (seen[m.id] = true); }).map(function (m) {
+      return {
+        id: m.id, name: str(m.name, 100) || 'Milestone', metric: str(m.metric, 80), goal: num(m.goal, 0), unit: str(m.unit, 40),
+        date: S.isISO(m.date) ? m.date : '', hidden: m.hidden === true, preset: m.preset === true,
+        bestValue: m.bestValue !== undefined ? num(m.bestValue, 0) : undefined,
+        prevGoal: m.prevGoal !== undefined ? num(m.prevGoal, 0) : undefined
+      };
+    });
+  }
+  function cleanNoteMeta(arr) {
+    if (!Array.isArray(arr)) return [];
+    var seen = {};
+    return arr.filter(isObj).filter(function (n) { return typeof n.id === 'string' && n.id && !seen[n.id] && (seen[n.id] = true); }).map(function (n) {
+      var o = { id: n.id, title: str(n.title, 150) || 'Untitled', folder: str(n.folder, 100), createdAt: n.createdAt || '', updatedAt: n.updatedAt || '' };
+      if (n.linkedTo) o.linkedTo = { type: str(n.linkedTo.type, 30), id: str(n.linkedTo.id, 50) };
+      return o;
+    });
   }
 
   // Version 6: GATE subjects are studied from PW lectures, and the books and blocks listed in books.removed are gone. Nothing is deleted.

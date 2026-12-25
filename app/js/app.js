@@ -1775,6 +1775,38 @@
       charts.push(cardOf(m.title, kids));
     });
     out.push(el('div', { className: 'cards' }, charts));
+
+    // Custom score tracks (v14)
+    out.push(el('h3', { text: 'Your score tracks' }));
+    var tracks = state.scoreTracks || [];
+    if (tracks.length) {
+      tracks.forEach(function (tr) {
+        var pts = tr.entries ? tr.entries.map(function (e) { return { id: e.id, date: e.date, value: Number(e.value), note: e.note || '' }; }) : [];
+        var kids2 = [
+          el('div', { className: 'cardhead' }, [el('h4', { text: tr.name + (tr.type === 'percentage' ? ' (%)' : '') }),
+            el('button', { type: 'button', className: 'small', text: '+ Entry', onclick: function (ev) { openAddTrackEntry(tr, ev.currentTarget); } }),
+            el('button', { type: 'button', className: 'roundbtn plain', 'aria-label': 'Edit track', onclick: function (ev) { openTrackEditor(tr, ev.currentTarget); } }, CH.icon('edit'))
+          ]),
+          pts.length >= 2 ? el('div', { className: 'chartwrap' }, CH.line(pts, { label: tr.name })) : el('p', { className: 'muted', text: 'Add at least 2 entries to see a chart.' })
+        ];
+        if (pts.length) {
+          var t2 = L.trend(pts), txt = t2 ? (t2.diff > 0 ? '+' : '') + t2.diff + (tr.type === 'percentage' ? '%' : '') : '';
+          kids2.push(el('p', { className: 'muted', text: 'Latest: ' + pts[pts.length - 1].value + (tr.type === 'percentage' ? '%' : '') + (txt ? ' (' + txt + ')' : '') + (L.notImproving(pts) ? ' — not improving' : '') }));
+          kids2.push(el('details', { className: 'tablebox' }, [el('summary', { 'data-key': 'tr-' + tr.id, text: 'Entries (' + pts.length + ')' }), table(['Date', 'Value', 'Note', ''], pts.slice().reverse().map(function (p) {
+            return [p.date, String(p.value), String(p.note || ''), el('button', { type: 'button', className: 'small', text: 'Delete', onclick: function () {
+              if (!root.confirm('Delete this entry?')) return;
+              state.scoreTracks = state.scoreTracks.map(function (t) { return t.id === tr.id ? Object.assign({}, t, { entries: (t.entries || []).filter(function (e) { return e.id !== p.id; }) }) : t; });
+              commit('Entry deleted.');
+            } })];
+          }))]));
+        }
+        out.push(el('div', { className: 'card' }, kids2));
+      });
+    } else {
+      out.push(empty('No tracks yet. Use "Add track" to create one.'));
+    }
+    out.push(el('div', { className: 'dactions' }, el('button', { type: 'button', className: 'primary', text: 'Add track', onclick: function (ev) { openTrackEditor(null, ev.currentTarget); } })));
+
     var exits = PC.testScoresOf(state).filter(function (t) { return t.kind === 'exit'; }).sort(byDate).reverse();
     out.push(el('details', { className: 'tablebox' }, [el('summary', { 'data-key': 'exit-scores', text: 'Exit test scores (' + exits.length + ')' }), exits.length ? table(['Date', 'Test', 'Score', 'Pass mark', 'Result', ''], exits.map(function (t) {
       var min = PC.exitMinOf(t.blockId);
@@ -2429,6 +2461,21 @@
         D.milestones.filter(function (m) { return m.period === per; }).map(function (m) { return yearRow(m, today); })]));
     });
 
+    // Own milestones (v14)
+    out.push(el('h3', { text: 'Your milestones' }));
+    var ownMs = (state.ownMilestones || []).filter(function (m) { return !m.hidden; });
+    if (ownMs.length) {
+      out.push(el('div', { className: 'card msbars' }, ownMs.map(function (m) {
+        var row = ownMilestoneBar(m);
+        var editBtn = el('button', { type: 'button', className: 'roundbtn plain', 'aria-label': 'Edit ' + m.name, onclick: function (ev) { openOwnMilestoneEditor(m, ev.currentTarget, render); } }, CH.icon('edit'));
+        append(row, editBtn);
+        return row;
+      })));
+    } else {
+      out.push(empty('No milestones yet.'));
+    }
+    out.push(el('div', { className: 'dactions' }, el('button', { type: 'button', className: 'primary', text: '+ New milestone', onclick: function (ev) { openOwnMilestoneEditor(null, ev.currentTarget, render); } })));
+
     return out;
   }
   // Reports: weekly and monthly summary of the Study log. Weeks before the plan starts are left out.
@@ -2837,6 +2884,41 @@
     out.push(el('details', { className: 'tablebox' }, [el('summary', { text: 'Mistakes to avoid, data and tools' }),
       el('ul', { className: 'plain' }, PRD.mistakes.map(function (m) { return el('li', null, [el('b', { text: m.tag }), ' (' + m.stages.map(function (id) { return PJ.stageById(id).short; }).join(', ') + ')']); })),
       el('ul', { className: 'plain' }, PRD.sources.map(function (x) { return el('li', null, [x.url ? link(x.name, x.url) : x.name, ' (' + x.cost + '). ' + x.note + '.']); }))]));
+
+    // Own projects (v14)
+    out.push(el('h3', { text: 'Your projects' }));
+    var ownProjs = state.ownProjects || [];
+    if (ownProjs.length) {
+      ownProjs.forEach(function (proj) {
+        var totalH = 0;
+        (proj.stages || []).forEach(function (s) { (s.logs || []).forEach(function (l) { totalH += l.hours || 0; }); });
+        var pdet = el('details', { className: 'card' }, [
+          el('summary', null, [el('b', { text: proj.name }), proj.note ? el('span', { className: 'msub', text: ' — ' + proj.note }) : '', el('span', { className: 'mono', text: ' ' + round1(totalH) + ' h logged' }),
+            el('button', { type: 'button', className: 'roundbtn plain', 'aria-label': 'Edit project', onclick: function (ev) { ev.stopPropagation(); openOwnProjectEditor(proj, ev.currentTarget); } }, CH.icon('edit'))]),
+        ]);
+        // Stages
+        var stageList = el('div', { className: 'prows' });
+        (proj.stages || []).forEach(function (s) {
+          var sh = 0; (s.logs || []).forEach(function (l) { sh += l.hours || 0; });
+          var doneCount = (s.items || []).filter(function (i) { return i.done; }).length;
+          var srow = el('div', { className: 'prow' }, [
+            el('span', { className: 'pn', text: s.name }),
+            s.start && s.end ? el('span', { className: 'msub', text: s.start + ' \u2013 ' + s.end }) : '',
+            el('span', { className: 'mono', text: round1(sh) + ' h ' + (s.budgetH ? '/ ' + s.budgetH + ' h' : '') }),
+            el('span', { className: 'mono', text: doneCount + '/' + ((s.items || []).length) + ' ticks' }),
+            el('button', { type: 'button', className: 'roundbtn plain', 'aria-label': 'Edit stage', onclick: function (ev) { openOwnStageEditor(proj, s, ev.currentTarget); } }, CH.icon('edit'))
+          ]);
+          stageList.appendChild(srow);
+        });
+        pdet.appendChild(stageList);
+        pdet.appendChild(el('button', { type: 'button', className: 'small', text: '+ Stage', onclick: function (ev) { openOwnStageEditor(proj, null, ev.currentTarget); } }));
+        out.push(pdet);
+      });
+    } else {
+      out.push(empty('No projects yet. The order-book lab above is the preset project.'));
+    }
+    out.push(el('div', { className: 'dactions' }, el('button', { type: 'button', className: 'primary', text: '+ New project', onclick: function (ev) { openOwnProjectEditor(null, ev.currentTarget); } })));
+
     return out;
   }
 
@@ -2876,11 +2958,657 @@
 
   // ---------- router ----------
 
+  // -------- own milestones helpers --------
+  function ownMilestoneValue(m, state) {
+    var metric = m.metric;
+    if (!metric) return null;
+    // A score track by id or name
+    var tracks = state.scoreTracks || [];
+    var tr = tracks.filter(function (t) { return t.id === metric || t.name === metric; })[0];
+    if (tr && tr.entries && tr.entries.length) return tr.entries[tr.entries.length - 1].value;
+    // Built-in metrics
+    var builtIn = { 'Codeforces rating': 'cf', 'Zetamac score': 'zetamac' };
+    if (builtIn[metric]) {
+      var pts = PC.metricSeries(state, builtIn[metric]);
+      if (pts.length) return pts[pts.length - 1].value;
+    }
+    return null;
+  }
+  function openOwnMilestoneEditor(ms, opener, onSave) {
+    // ms: existing milestone or null for new
+    openModal(ms ? 'Edit milestone' : 'New milestone', function (body, api) {
+      var nameIn = el('input', { type: 'text', maxlength: 100, value: ms ? ms.name : '', required: true, 'aria-label': 'Name' });
+      var metricIn = el('input', { type: 'text', maxlength: 80, value: ms ? (ms.metric || '') : '', placeholder: 'e.g. Codeforces rating, track name', 'aria-label': 'What to measure' });
+      var goalIn = el('input', { type: 'number', min: 0, step: 'any', value: ms ? String(ms.goal) : '', 'aria-label': 'Goal' });
+      var unitIn = el('input', { type: 'text', maxlength: 40, value: ms ? (ms.unit || '') : '', placeholder: 'e.g. chapters, points', 'aria-label': 'Unit' });
+      var dateIn2 = el('input', { type: 'date', value: ms ? (ms.date || '') : '', 'aria-label': 'Date' });
+      append(body, [field('Name', nameIn, true), field('What to measure', metricIn, true), field('Goal', goalIn), field('Unit', unitIn), field('Date', dateIn2)]);
+      if (ms && !ms.preset) {
+        append(body, el('div', { className: 'dactions' }, [
+          el('button', { type: 'button', className: 'danger', text: 'Delete', onclick: function () {
+            if (!root.confirm('Delete this milestone?')) return;
+            state.ownMilestones = state.ownMilestones.filter(function (x) { return x.id !== ms.id; });
+            commit('Milestone deleted'); api.close(); if (onSave) onSave();
+          } }),
+          el('button', { type: 'button', className: 'primary', text: 'Save', onclick: save })
+        ]));
+      } else {
+        append(body, el('div', { className: 'dactions' }, el('button', { type: 'button', className: 'primary', text: 'Save', onclick: save })));
+      }
+      function save() {
+        var name = nameIn.value.trim();
+        if (!name) { showMsg('Enter a name.'); return; }
+        var goal = Number(goalIn.value);
+        if (!isFinite(goal) || goal < 0) { showMsg('Enter a goal (a number of 0 or more).'); return; }
+        var rec = { id: ms ? ms.id : 'OM' + uid(), name: name, metric: metricIn.value.trim(), goal: goal, unit: unitIn.value.trim(), date: S.isISO(dateIn2.value) ? dateIn2.value : '', hidden: ms ? !!ms.hidden : false, preset: ms ? !!ms.preset : false };
+        if (ms) state.ownMilestones = state.ownMilestones.map(function (x) { return x.id === ms.id ? rec : x; });
+        else state.ownMilestones = (state.ownMilestones || []).concat([rec]);
+        commit('Milestone saved'); api.close(); if (onSave) onSave();
+      }
+    }, { opener: opener });
+  }
+
+  function ownMilestoneBar(m) {
+    var val = ownMilestoneValue(m, state), frac = 0, centerText = '0%', chips = [];
+    if (m.metric && val !== null) {
+      frac = m.goal > 0 ? val / m.goal : (val > 0 ? 1 : 0);
+      centerText = Math.round(100 * Math.min(frac, 9.99)) + '%';
+      if (frac >= 1 && m.bestValue !== undefined && m.bestValue > m.goal) chips.push(chipc('goal raised \u2192 ' + m.bestValue, 'tint'));
+      else if (frac < 1 && m.prevGoal !== undefined && m.prevGoal > m.goal) chips.push(chipc('step down from ' + m.prevGoal, 'muted'));
+    } else if (!m.metric) {
+      // tick-when-done style
+      frac = state.ticks['OM:' + m.id] ? 1 : 0;
+      centerText = frac ? 'Done' : 'To do';
+    }
+    var row = el('div', { className: 'msrow' });
+    append(row, [
+      el('span', { className: 'msn' }, [m.name, m.date ? el('span', { className: 'msub', text: ' \u00b7 ' + m.date }) : '']),
+      chips.length ? el('span', null, chips) : '',
+      meter(Math.round(100 * Math.min(1, frac)), frac >= 1 ? 'ok' : ''),
+      m.metric ? el('span', { className: 'mono', text: val !== null ? String(val) + ' / ' + m.goal + (m.unit ? ' ' + m.unit : '') : 'No value yet' }) :
+        el('input', { type: 'checkbox', checked: !!state.ticks['OM:' + m.id], 'aria-label': 'Done: ' + m.name, onchange: function (ev) { if (ev.target.checked) state.ticks['OM:' + m.id] = true; else delete state.ticks['OM:' + m.id]; commit(); } })
+    ]);
+    return row;
+  }
+
+  // -------- own score tracks helpers --------
+  function openAddTrackEntry(tr, opener) {
+    openModal('Add entry — ' + tr.name, function (body, api) {
+      var today2 = todayISO();
+      var dateIn2 = el('input', { type: 'date', value: today2, required: true, 'aria-label': 'Date', id: 'trdate' });
+      var valIn = el('input', { type: 'number', step: 'any', required: true, placeholder: tr.type === 'percentage' ? '0–100' : '', 'aria-label': 'Value', id: 'trval' });
+      var noteIn = el('input', { type: 'text', maxlength: 200, placeholder: 'Note (optional)', 'aria-label': 'Note' });
+      function save(ev) {
+        if (ev && ev.type === 'keydown' && ev.key !== 'Enter') return;
+        var v = Number(valIn.value);
+        if (valIn.value === '' || !isFinite(v)) { showMsg('Enter a value.'); return; }
+        var date = dateIn2.value;
+        if (!S.isISO(date)) { showMsg('Enter a date.'); return; }
+        var entry = { id: 'TE' + uid(), date: date, value: v, note: noteIn.value.trim() };
+        state.scoreTracks = state.scoreTracks.map(function (t) {
+          if (t.id !== tr.id) return t;
+          var entries = (t.entries || []).concat([entry]).sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+          return Object.assign({}, t, { entries: entries });
+        });
+        commit('Entry saved'); api.close();
+      }
+      noteIn.addEventListener('keydown', save);
+      append(body, [field('Date', dateIn2), field('Value', valIn), field('Note', noteIn, true)]);
+      append(body, el('div', { className: 'dactions' }, el('button', { type: 'button', className: 'primary', text: 'Save', onclick: save })));
+      root.setTimeout(function () { valIn.focus(); }, 50);
+    }, { opener: opener });
+  }
+  function openTrackEditor(tr, opener) {
+    openModal(tr ? 'Edit track' : 'Add track', function (body, api) {
+      var nameIn = el('input', { type: 'text', maxlength: 80, value: tr ? tr.name : '', required: true, 'aria-label': 'Name' });
+      var typeIn = select([{ value: 'number', text: 'Number' }, { value: 'percentage', text: 'Percentage (%)' }, { value: 'rating', text: 'Rating' }], tr ? tr.type : 'number', { 'aria-label': 'Type' });
+      var noteIn = el('input', { type: 'text', maxlength: 200, value: tr ? (tr.note || '') : '', placeholder: 'Note (optional)', 'aria-label': 'Note' });
+      append(body, [field('Name', nameIn, true), field('Type', typeIn), field('Note', noteIn, true)]);
+      if (tr && !tr.preset) {
+        append(body, el('div', { className: 'dactions' }, [
+          el('button', { type: 'button', className: 'danger', text: 'Delete', onclick: function () {
+            if (!root.confirm('Delete this track and all its entries?')) return;
+            state.scoreTracks = state.scoreTracks.filter(function (x) { return x.id !== tr.id; });
+            commit('Track deleted'); api.close();
+          } }),
+          el('button', { type: 'button', className: 'primary', text: 'Save', onclick: save })
+        ]));
+      } else {
+        append(body, el('div', { className: 'dactions' }, el('button', { type: 'button', className: 'primary', text: 'Save', onclick: save })));
+      }
+      function save() {
+        var name = nameIn.value.trim();
+        if (!name) { showMsg('Enter a name.'); return; }
+        var rec = { id: tr ? tr.id : 'TR' + uid(), name: name, type: typeIn.value, note: noteIn.value.trim(), preset: tr ? !!tr.preset : false, entries: tr ? (tr.entries || []) : [] };
+        if (tr) state.scoreTracks = state.scoreTracks.map(function (x) { return x.id === tr.id ? rec : x; });
+        else state.scoreTracks = (state.scoreTracks || []).concat([rec]);
+        commit('Track saved'); api.close();
+      }
+    }, { opener: opener });
+  }
+
+  // -------- own projects helpers --------
+  function openOwnProjectEditor(proj, opener) {
+    openModal(proj ? 'Edit project' : 'New project', function (body, api) {
+      var nameIn = el('input', { type: 'text', maxlength: 100, value: proj ? proj.name : '', required: true, 'aria-label': 'Name' });
+      var noteIn = el('textarea', { maxlength: 500, 'aria-label': 'Note' });
+      noteIn.value = proj ? (proj.note || '') : '';
+      append(body, [field('Name', nameIn, true), field('Note', noteIn, true)]);
+      if (proj && !proj.preset) {
+        append(body, el('div', { className: 'dactions' }, [
+          el('button', { type: 'button', className: 'danger', text: 'Delete', onclick: function () {
+            if (!root.confirm('Delete this project?')) return;
+            state.ownProjects = state.ownProjects.filter(function (x) { return x.id !== proj.id; });
+            commit('Project deleted'); api.close();
+          } }),
+          el('button', { type: 'button', className: 'primary', text: 'Save', onclick: save })
+        ]));
+      } else {
+        append(body, el('div', { className: 'dactions' }, el('button', { type: 'button', className: 'primary', text: 'Save', onclick: save })));
+      }
+      function save() {
+        var name = nameIn.value.trim();
+        if (!name) { showMsg('Enter a name.'); return; }
+        var rec = { id: proj ? proj.id : 'OP' + uid(), name: name, note: noteIn.value.trim(), preset: proj ? !!proj.preset : false, stages: proj ? (proj.stages || []) : [] };
+        if (proj) state.ownProjects = state.ownProjects.map(function (x) { return x.id === proj.id ? rec : x; });
+        else state.ownProjects = (state.ownProjects || []).concat([rec]);
+        commit('Project saved'); api.close();
+      }
+    }, { opener: opener });
+  }
+
+  function openOwnStageEditor(proj, stage, opener) {
+    openModal(stage ? 'Edit stage' : 'New stage', function (body, api) {
+      var nameIn = el('input', { type: 'text', maxlength: 100, value: stage ? stage.name : '', required: true, 'aria-label': 'Stage name' });
+      var startIn = el('input', { type: 'date', value: stage ? (stage.start || '') : '', 'aria-label': 'Start date' });
+      var endIn = el('input', { type: 'date', value: stage ? (stage.end || '') : '', 'aria-label': 'End date' });
+      var budgetIn = el('input', { type: 'number', min: 0, step: 'any', value: stage ? String(stage.budgetH || '') : '', 'aria-label': 'Budget hours' });
+      var learnIn = el('textarea', { maxlength: 1000, 'aria-label': 'What to learn' }); learnIn.value = stage ? (stage.learn || '') : '';
+      var interviewIn = el('textarea', { maxlength: 1000, 'aria-label': 'Interview prep' }); interviewIn.value = stage ? (stage.interview || '') : '';
+      var measureIn = el('textarea', { maxlength: 1000, 'aria-label': 'How to measure' }); measureIn.value = stage ? (stage.measure || '') : '';
+      var mistakesIn = el('textarea', { maxlength: 1000, 'aria-label': 'Mistakes to avoid' }); mistakesIn.value = stage ? (stage.mistakes || '') : '';
+      append(body, [field('Name', nameIn, true), field('Start', startIn), field('End', endIn), field('Budget (hours)', budgetIn)]);
+      append(body, el('details', null, [el('summary', { text: 'Notes' }), field('What to learn', learnIn, true), field('Interview prep', interviewIn, true), field('How to measure', measureIn, true), field('Mistakes', mistakesIn, true)]));
+      append(body, el('div', { className: 'dactions' }, [
+        stage && !proj.preset ? el('button', { type: 'button', className: 'danger', text: 'Delete stage', onclick: function () {
+          if (!root.confirm('Delete this stage?')) return;
+          state.ownProjects = state.ownProjects.map(function (p) {
+            if (p.id !== proj.id) return p;
+            return Object.assign({}, p, { stages: p.stages.filter(function (s) { return s.id !== stage.id; }) });
+          });
+          commit('Stage deleted'); api.close();
+        } }) : '',
+        el('button', { type: 'button', className: 'primary', text: 'Save', onclick: save })
+      ]));
+      function save() {
+        var name = nameIn.value.trim();
+        if (!name) { showMsg('Enter a stage name.'); return; }
+        var rec = { id: stage ? stage.id : 'OS' + uid(), name: name, start: S.isISO(startIn.value) ? startIn.value : '', end: S.isISO(endIn.value) ? endIn.value : '', budgetH: num(budgetIn.value, 0), items: stage ? (stage.items || []) : [], learn: learnIn.value.trim(), interview: interviewIn.value.trim(), measure: measureIn.value.trim(), mistakes: mistakesIn.value.trim(), logs: stage ? (stage.logs || []) : [] };
+        state.ownProjects = state.ownProjects.map(function (p) {
+          if (p.id !== proj.id) return p;
+          var stages = stage ? p.stages.map(function (s) { return s.id === stage.id ? rec : s; }) : (p.stages || []).concat([rec]);
+          return Object.assign({}, p, { stages: stages });
+        });
+        commit('Stage saved'); api.close();
+      }
+    }, { opener: opener });
+  }
+
+  // -------- Exam view --------
+  var QP = A1.qparse;
+  var examDraft = null;   // the in-progress exam (questions pasted, not yet confirmed)
+  var examSession = null; // active test session {examId, questions[], answers[], score, shuffled, mode, timer, started}
+  var examTimerID = 0, examTimerLeft = 0;
+
+  function viewExam(today) {
+    var out = [pagehead('Exam', 'Practice any question set')];
+    var exams = state.exams || [];
+    // Active test session
+    if (examSession) { out.push(examSessionView(today)); return out; }
+    // Paste / build a new exam
+    out.push(el('div', { className: 'card span2' }, [
+      el('div', { className: 'cardhead' }, [el('h4', { text: 'New question set' }), why('Paste numbered questions. The app detects the style (1. 1) (1) Q1 Ques 1 2.36). Confirm the blocks, then optionally paste answers.')]),
+      examBuilderForm(today)
+    ]));
+    // Saved sets
+    if (exams.length) {
+      out.push(el('h3', { text: 'Saved sets (' + exams.length + ')' }));
+      out.push(el('div', { className: 'card' }, exams.map(function (ex) {
+        var total = ex.questions ? ex.questions.length : 0, runs = ex.history ? ex.history.length : 0;
+        var lastRun = ex.history && ex.history.length ? ex.history[ex.history.length - 1] : null;
+        return el('div', { className: 'msrow' }, [
+          el('div', { className: 'mname' }, [el('b', { text: ex.title }), el('span', { className: 'msub', text: total + ' questions \u00b7 ' + runs + ' run' + (runs !== 1 ? 's' : '') + (lastRun ? ' \u00b7 last: ' + lastRun.score + '/' + lastRun.total : '') })]),
+          el('button', { type: 'button', className: 'small primary', text: 'Start', onclick: function () { startExamSession(ex, 'order', null); } }),
+          el('button', { type: 'button', className: 'small', text: 'Shuffle', onclick: function () { startExamSession(ex, 'shuffle', null); } }),
+          el('button', { type: 'button', className: 'small', text: 'Practice', onclick: function () { startExamSession(ex, 'practice', null); } }),
+          el('button', { type: 'button', className: 'roundbtn plain', 'aria-label': 'More options', onclick: function (ev) {
+            openMenu(ev.currentTarget, ex.title, [
+              { label: 'Edit title', fn: function () { var t = root.prompt('Title', ex.title); if (t && t.trim()) { state.exams = state.exams.map(function (x) { return x.id === ex.id ? Object.assign({}, x, { title: t.trim() }) : x; }); commit('Title saved'); } } },
+              { label: 'Delete', fn: function () { if (!root.confirm('Delete "' + ex.title + '"?')) return; state.exams = state.exams.filter(function (x) { return x.id !== ex.id; }); commit('Deleted'); } }
+            ]);
+          } }, CH.icon('more'))
+        ]);
+      })));
+    } else {
+      out.push(empty('Paste a question set above to get started.'));
+    }
+    return out;
+  }
+
+  function examBuilderForm(today) {
+    var body = el('div');
+    var titleIn = el('input', { type: 'text', maxlength: 100, placeholder: 'Title (e.g. Chapter 3 test)', 'aria-label': 'Set title' });
+    var pasteIn = el('textarea', { rows: 8, placeholder: 'Paste questions here...', 'aria-label': 'Questions text', className: 'wide' });
+    var styleChips = el('div', { className: 'seg', role: 'radiogroup', 'aria-label': 'Numbering style' });
+    var preview = el('div');
+    var confirmed = false;
+    var parsedQ = null, chosenStyle = null;
+    function rebuildStyleChips(detected) {
+      styleChips.textContent = '';
+      var styles = [{ value: '', text: 'Auto' }].concat(QP.STYLES.map(function (s) { return { value: s, text: s }; }));
+      styles.forEach(function (s) {
+        var on = detected ? (s.value === '' || s.value === detected) : s.value === '';
+        var btn = el('button', { type: 'button', role: 'radio', 'aria-checked': (s.value === chosenStyle || (s.value === '' && chosenStyle === null)) ? 'true' : 'false', text: s.text, onclick: function () {
+          chosenStyle = s.value === '' ? null : s.value;
+          rebuildStyleChips(detected);
+          parseAndPreview();
+        } });
+        styleChips.appendChild(btn);
+      });
+    }
+    function parseAndPreview() {
+      var text = pasteIn.value;
+      if (!text.trim()) { preview.textContent = ''; return; }
+      var result = QP.parseQuestions(text, chosenStyle);
+      parsedQ = result.questions;
+      confirmed = false;
+      rebuildStyleChips(result.style);
+      preview.textContent = '';
+      if (result.errors.length) append(preview, el('p', { className: 'muted', text: result.errors.join(' ') }));
+      append(preview, el('p', { className: 'muted', text: parsedQ.length + ' question' + (parsedQ.length !== 1 ? 's' : '') + ' detected (style: ' + (result.style || 'none') + ').' }));
+      var list = el('ol', { className: 'qlist' });
+      parsedQ.forEach(function (q, qi) {
+        var bodyText = q.body.join(' ').slice(0, 120);
+        var item = el('li', null, [el('span', { className: 'qnum', text: q.label + ' ' }), el('span', { className: 'qbody', text: bodyText + (q.body.join(' ').length > 120 ? '…' : '') })]);
+        list.appendChild(item);
+      });
+      append(preview, list);
+      var confirmBtn = el('button', { type: 'button', className: 'primary', text: 'Confirm questions', onclick: function () { confirmQuestions(today); } });
+      append(preview, confirmBtn);
+    }
+    var timer2 = 0;
+    pasteIn.addEventListener('input', function () { clearTimeout(timer2); timer2 = setTimeout(parseAndPreview, 300); });
+    rebuildStyleChips(null);
+    append(body, [field('Title', titleIn, true), el('label', { className: 'wide' }, ['Questions', pasteIn]), el('div', { className: 'segrow' }, ['Style: ', styleChips]), preview]);
+
+    function confirmQuestions(today) {
+      if (!parsedQ || !parsedQ.length) { showMsg('No questions detected.'); return; }
+      var title = titleIn.value.trim() || ('Exam ' + today);
+      examDraft = { id: 'EX' + uid(), title: title, style: chosenStyle, questions: parsedQ, answers: parsedQ.map(function () { return ''; }) };
+      // Show the answer paste step
+      body.textContent = '';
+      append(body, el('p', { className: 'muted', text: parsedQ.length + ' questions saved. Paste answers below (optional).' }));
+      var ansPaste = el('textarea', { rows: 6, placeholder: 'Paste answers (same numbering)...', 'aria-label': 'Answers text', className: 'wide' });
+      var ansPreview = el('div');
+      var ansTimer = 0;
+      ansPaste.addEventListener('input', function () {
+        clearTimeout(ansTimer);
+        ansTimer = setTimeout(function () {
+          var text = ansPaste.value.trim();
+          if (!text) { ansPreview.textContent = ''; return; }
+          var r = QP.parseAnswers(text, parsedQ.length);
+          examDraft.answers = r.answers;
+          ansPreview.textContent = '';
+          if (r.errors.length) append(ansPreview, el('p', { className: 'muted', text: r.errors.join(' ') }));
+          append(ansPreview, el('p', { className: 'muted', text: 'Matched ' + r.answers.filter(function (a) { return a; }).length + ' of ' + parsedQ.length + ' answers.' }));
+        }, 300);
+      });
+      append(body, [el('label', { className: 'wide' }, ['Answers (optional)', ansPaste]), ansPreview,
+        el('div', { className: 'dactions' }, [
+          el('button', { type: 'button', text: 'Skip answers', onclick: function () { saveExamDraft(); } }),
+          el('button', { type: 'button', className: 'primary', text: 'Save and start', onclick: function () { saveExamDraft(); startExamSession(examDraft, 'order', null); } })
+        ])
+      ]);
+    }
+    function saveExamDraft() {
+      if (!examDraft) return;
+      state.exams = (state.exams || []).concat([examDraft]);
+      commit('Question set saved');
+      examDraft = null;
+    }
+    return body;
+  }
+
+  function startExamSession(ex, mode, timerMin) {
+    var qs = ex.questions ? ex.questions.slice() : [];
+    if (mode === 'shuffle') qs = qs.slice().sort(function () { return Math.random() - 0.5; });
+    examSession = { examId: ex.id, questions: qs, userAnswers: qs.map(function () { return ''; }), score: 0, mode: mode || 'order', timerMin: timerMin, timerLeft: timerMin ? timerMin * 60 : 0, qIdx: 0, finished: false };
+    if (timerMin > 0) {
+      if (examTimerID) clearInterval(examTimerID);
+      examTimerID = setInterval(function () {
+        examSession.timerLeft--;
+        if (examSession.timerLeft <= 0) { clearInterval(examTimerID); examTimerID = 0; finishExam(); }
+        else render();
+      }, 1000);
+    }
+    render();
+  }
+
+  function finishExam() {
+    if (!examSession) return;
+    var ex = (state.exams || []).filter(function (e) { return e.id === examSession.examId; })[0];
+    if (!ex) { examSession = null; render(); return; }
+    // Score: compare user answers to saved answers (simple presence check if answer not set)
+    var score = 0, total = examSession.questions.length;
+    examSession.questions.forEach(function (q, i) {
+      var ua = (examSession.userAnswers[i] || '').trim().toLowerCase();
+      var sa = (ex.answers[examSession.questions[i]._origIdx !== undefined ? examSession.questions[i]._origIdx : i] || '').trim().toLowerCase();
+      if (ua && sa && ua === sa) score++;
+    });
+    // If no model answers: score = manually-entered count or 0
+    var manualScore = examSession.manualScore !== undefined ? examSession.manualScore : 0;
+    if (!ex.answers.some(function (a) { return a; })) score = manualScore;
+    // Save to history
+    var run = { id: 'ER' + uid(), date: today || todayISO(), score: score, total: total, mode: examSession.mode };
+    // Add to a score track named after the exam
+    var trackName = ex.title;
+    var tr = (state.scoreTracks || []).filter(function (t) { return t.name === trackName && t.preset !== true; })[0];
+    if (!tr) {
+      tr = { id: 'TR' + uid(), name: trackName, type: 'number', note: 'Auto-created from exam results', preset: false, entries: [] };
+      state.scoreTracks = (state.scoreTracks || []).concat([tr]);
+    }
+    var entry = { id: 'TE' + uid(), date: run.date, value: score, note: 'Mode: ' + run.mode };
+    run.trackId = tr.id;
+    state.scoreTracks = state.scoreTracks.map(function (t) {
+      if (t.id !== tr.id) return t;
+      return Object.assign({}, t, { entries: (t.entries || []).concat([entry]).sort(function (a, b) { return a.date < b.date ? -1 : 1; }) });
+    });
+    state.exams = state.exams.map(function (e) {
+      if (e.id !== ex.id) return e;
+      return Object.assign({}, e, { history: (e.history || []).concat([run]) });
+    });
+    examSession = null;
+    commit('Exam finished: ' + score + '/' + total);
+  }
+
+  function examSessionView(today) {
+    if (!examSession) return el('div');
+    var sess = examSession, qs = sess.questions, q = qs[sess.qIdx];
+    var out = el('div', { className: 'card span2' });
+    // Timer display
+    if (sess.timerMin > 0 && !sess.finished) {
+      var m = Math.floor(sess.timerLeft / 60), s = sess.timerLeft % 60;
+      append(out, el('div', { className: 'examtimer', 'aria-live': 'polite' }, m + ':' + (s < 10 ? '0' : '') + s));
+    }
+    if (sess.finished) {
+      var ex = (state.exams || []).filter(function (e) { return e.id === sess.examId; })[0];
+      var manualScoreIn = el('input', { type: 'number', min: 0, max: qs.length, step: 1, placeholder: '0', 'aria-label': 'Your score', value: sess.manualScore !== undefined ? String(sess.manualScore) : '' });
+      var hasAnswers = ex && ex.answers && ex.answers.some(function (a) { return a; });
+      append(out, [el('h4', { text: 'Finished! ' + qs.length + ' questions' }),
+        hasAnswers ? el('p', { className: 'muted', text: 'Score calculated from model answers.' }) :
+          el('div', null, [el('label', null, ['Enter your score out of ' + qs.length + ': ', manualScoreIn]), ' ',
+            el('button', { type: 'button', className: 'small', text: 'Save score', onclick: function () { sess.manualScore = Number(manualScoreIn.value) || 0; } })]),
+        el('button', { type: 'button', className: 'primary', text: 'Finish and save', onclick: function () { finishExam(); } }),
+        el('button', { type: 'button', className: 'small', text: 'Cancel', onclick: function () { if (examTimerID) clearInterval(examTimerID); examTimerID = 0; examSession = null; render(); } })
+      ]);
+      return out;
+    }
+    // Show current question
+    append(out, [
+      el('div', { className: 'examhd' }, [el('span', { className: 'muted', text: (sess.qIdx + 1) + ' of ' + qs.length }), el('button', { type: 'button', className: 'small', text: 'End test', onclick: function () { sess.finished = true; render(); } })]),
+      el('div', { className: 'qcard' }, [el('div', { className: 'qlabel', text: q.label }), el('div', { className: 'qbody' }, q.body.map(function (l) { return el('p', null, l || el('br')); })),
+        q.parts.length ? el('ul', null, q.parts.map(function (pt) { return el('li', null, [el('b', { text: '(' + pt.key + ') ' }), pt.body.join(' ')].filter(Boolean)); })) : ''])
+    ]);
+    if (sess.mode === 'practice') {
+      var ex2 = (state.exams || []).filter(function (e) { return e.id === sess.examId; })[0];
+      var modelAns = ex2 && ex2.answers ? ex2.answers[sess.qIdx] || '' : '';
+      if (modelAns) append(out, el('div', { className: 'card tint' }, el('p', { text: 'Answer: ' + modelAns })));
+    } else {
+      var ansIn = el('textarea', { rows: 3, className: 'wide', placeholder: 'Your answer...', 'aria-label': 'Your answer', value: sess.userAnswers[sess.qIdx] || '' });
+      ansIn.addEventListener('input', function () { sess.userAnswers[sess.qIdx] = ansIn.value; });
+      append(out, ansIn);
+    }
+    // Nav buttons
+    var nav = el('div', { className: 'dactions' });
+    if (sess.qIdx > 0) append(nav, el('button', { type: 'button', text: '\u2190 Prev', onclick: function () { sess.qIdx--; render(); } }));
+    if (sess.qIdx < qs.length - 1) append(nav, el('button', { type: 'button', className: 'primary', text: 'Next \u2192', onclick: function () { sess.qIdx++; render(); } }));
+    else append(nav, el('button', { type: 'button', className: 'primary', text: 'Finish', onclick: function () { sess.finished = true; render(); } }));
+    append(out, nav);
+    return out;
+  }
+
+  // -------- Notes view --------
+  var notesDB = A1.notes;
+  var currentNoteId = null;
+  var noteEditorBody = '';
+  var notesDBReady = false;
+  notesDB.open().then(function () {
+    notesDBReady = true;
+    // One-time migration from old state.notes if any
+    if (Array.isArray(state.notes) && state.notes.length) {
+      notesDB.migrateFromState(state.notes).then(function (ids) {
+        if (ids.length) {
+          // Update noteMeta for migrated notes
+          ids.forEach(function (id) {
+            var old = state.notes.filter(function (n) { return n.id === id; })[0];
+            if (old && !(state.noteMeta || []).some(function (m) { return m.id === id; })) {
+              state.noteMeta = (state.noteMeta || []).concat([{ id: id, title: old.title || 'Untitled', folder: '', createdAt: old.createdAt || '', updatedAt: old.updatedAt || '' }]);
+            }
+          });
+          delete state.notes;
+          commit();
+        }
+      }).catch(function () { /* non-fatal */ });
+    }
+  }).catch(function () { notesDBReady = false; });
+
+  function viewNotes(today) {
+    var meta = state.noteMeta || [];
+    var folders = [], seen = {};
+    meta.forEach(function (n) { if (n.folder && !seen[n.folder]) { folders.push(n.folder); seen[n.folder] = true; } });
+    var out = [pagehead('Notes')];
+    // Toolbar
+    var toolbar = el('div', { className: 'notestbar' }, [
+      el('button', { type: 'button', className: 'small primary', text: '+ Note', onclick: function () { openNoteEditor(null, today); } }),
+      el('button', { type: 'button', className: 'small', text: '+ Folder', onclick: function () {
+        var f = root.prompt('Folder name');
+        if (f && f.trim()) { showMsg('Folder "' + f.trim() + '" ready. Add a note to it.'); }
+      } }),
+      el('button', { type: 'button', className: 'small', text: 'Link vault', onclick: function () { linkVault(); } })
+    ]);
+    out.push(toolbar);
+    if (!notesDBReady) out.push(el('p', { className: 'muted', text: 'Notes storage is not available in this browser.' }));
+    // Notes by folder
+    var notesByFolder = {};
+    meta.forEach(function (n) { var f = n.folder || ''; (notesByFolder[f] = notesByFolder[f] || []).push(n); });
+    var allFolders = [''].concat(folders);
+    allFolders.forEach(function (f) {
+      var notes = notesByFolder[f] || [];
+      if (!notes.length && f !== '') return;
+      if (f) out.push(el('h4', { text: f }));
+      if (!notes.length) { out.push(el('p', { className: 'muted', text: 'No notes yet. Click "+ Note" to create one.' })); return; }
+      out.push(el('div', { className: 'card notelist' }, notes.map(function (n) {
+        return el('button', { type: 'button', className: 'noterow' + (n.id === currentNoteId ? ' active' : ''), 'aria-pressed': n.id === currentNoteId ? 'true' : 'false', onclick: function () { openNoteEditor(n, today); } }, [
+          el('span', { className: 'notetitle', text: n.title }),
+          n.updatedAt ? el('span', { className: 'muted mini', text: n.updatedAt.slice(0, 10) }) : '',
+          n.linkedTo ? el('span', { className: 'chip tint mini', text: n.linkedTo.type }) : ''
+        ]);
+      })));
+    });
+    // Vault section
+    out.push(el('details', { className: 'tablebox' }, [el('summary', { text: 'Vault (Obsidian link)' }), el('div', { id: 'vaultarea' }, el('p', { className: 'muted', text: 'Loading…' }))]));
+    // Lazy-load vault list when the section opens
+    var vaultDet = out[out.length - 1];
+    vaultDet.addEventListener('toggle', function () {
+      if (vaultDet.open) loadVaultArea();
+    });
+    return out;
+  }
+
+  function openNoteEditor(meta, today) {
+    currentNoteId = meta ? meta.id : null;
+    var id = meta ? meta.id : ('N' + uid());
+    var now = today || todayISO();
+    openModal(meta ? meta.title : 'New note', function (body, api) {
+      var titleIn = el('input', { type: 'text', maxlength: 150, value: meta ? meta.title : '', placeholder: 'Title', 'aria-label': 'Note title' });
+      var folderIn = el('input', { type: 'text', maxlength: 100, value: meta ? (meta.folder || '') : '', placeholder: 'Folder (optional)', 'aria-label': 'Folder' });
+      var editor = el('div', { className: 'noteeditor', contenteditable: 'true', 'aria-label': 'Note body', role: 'textbox', 'aria-multiline': 'true' });
+      // Load body
+      if (notesDBReady) {
+        notesDB.getNote(id).then(function (body2) { if (body2) editor.textContent = body2; }).catch(function () {});
+      }
+      // Keyboard shortcuts for Markdown-like behaviour
+      editor.addEventListener('keydown', function (ev) {
+        if (ev.key === 'Enter') {
+          // Continue list if on a list line
+          var sel = root.getSelection();
+          if (!sel || !sel.rangeCount) return;
+          var range = sel.getRangeAt(0);
+          var node = range.startContainer;
+          var lineText = node.textContent || '';
+          var m = /^(- |\d+\. )/.exec(lineText);
+          if (m) { ev.preventDefault(); document.execCommand('insertText', false, '\n' + m[1]); }
+        }
+      });
+      var saveTimer = 0;
+      function scheduleSave() {
+        clearTimeout(saveTimer);
+        saveTimer = setTimeout(function () {
+          var body3 = noteBodyToMd(editor);
+          if (notesDBReady) notesDB.putNote(id, body3).catch(function () {});
+          var title = titleIn.value.trim() || 'Untitled';
+          var existing = (state.noteMeta || []).filter(function (n) { return n.id === id; })[0];
+          var rec = { id: id, title: title, folder: folderIn.value.trim(), createdAt: existing ? existing.createdAt : now, updatedAt: now };
+          if (existing) state.noteMeta = state.noteMeta.map(function (n) { return n.id === id ? rec : n; });
+          else state.noteMeta = (state.noteMeta || []).concat([rec]);
+          store.save(state);
+        }, 500);
+      }
+      editor.addEventListener('input', scheduleSave);
+      titleIn.addEventListener('input', scheduleSave);
+      folderIn.addEventListener('input', scheduleSave);
+      // Floating toolbar on selection
+      var floatTb = el('div', { className: 'floattb', hidden: true }, [
+        el('button', { type: 'button', text: 'B', title: 'Bold', onclick: function () { document.execCommand('bold'); } }),
+        el('button', { type: 'button', text: 'I', title: 'Italic', onclick: function () { document.execCommand('italic'); } }),
+        el('button', { type: 'button', text: 'U', title: 'Underline', onclick: function () { document.execCommand('underline'); } })
+      ]);
+      editor.addEventListener('mouseup', function () {
+        var sel = root.getSelection();
+        floatTb.hidden = !sel || sel.isCollapsed;
+      });
+      var exportBtn = el('button', { type: 'button', className: 'small', text: 'Export Markdown', onclick: function () {
+        var md = noteBodyToMd(editor);
+        var blob = new Blob([md], { type: 'text/markdown' });
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement('a');
+        a.href = url; a.download = (titleIn.value.trim() || 'note') + '.md';
+        document.body.appendChild(a); a.click(); document.body.removeChild(a);
+        setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+      } });
+      var deleteBtn = meta ? el('button', { type: 'button', className: 'small danger', text: 'Delete', onclick: function () {
+        if (!root.confirm('Delete this note?')) return;
+        state.noteMeta = (state.noteMeta || []).filter(function (n) { return n.id !== id; });
+        if (notesDBReady) notesDB.deleteNote(id).catch(function () {});
+        commit('Note deleted'); api.close();
+      } }) : '';
+      append(body, [field('Title', titleIn, true), field('Folder', folderIn, true), floatTb, editor, el('div', { className: 'dactions' }, [deleteBtn, exportBtn])]);
+    }, { opener: null, onclose: function () { currentNoteId = null; } });
+  }
+
+  function noteBodyToMd(el2) {
+    // Simple conversion: textContent is good enough for now
+    return el2.innerText || el2.textContent || '';
+  }
+
+  function linkVault() {
+    if (!root.showDirectoryPicker) {
+      toast('Vault linking needs desktop Chrome or Edge.', null, 6000);
+      return;
+    }
+    root.showDirectoryPicker({ mode: 'read' }).then(function (handle) {
+      return notesDB.saveVaultHandle(handle).then(function () {
+        toast('Vault linked. Open the Vault section on the Notes page.');
+        loadVaultArea();
+      });
+    }).catch(function (e) {
+      if (e && e.name !== 'AbortError') toast('Could not link vault: ' + (e.message || e));
+    });
+  }
+
+  function loadVaultArea() {
+    var area = document.getElementById('vaultarea');
+    if (!area) return;
+    if (!notesDBReady) { area.textContent = ''; append(area, el('p', { className: 'muted', text: 'IndexedDB not available.' })); return; }
+    if (!root.showDirectoryPicker) {
+      area.textContent = '';
+      append(area, el('p', { className: 'muted', text: '(i) Vault linking needs desktop Chrome or Edge.' }));
+      return;
+    }
+    notesDB.getVaultHandle().then(function (handle) {
+      area.textContent = '';
+      if (!handle) {
+        append(area, [el('p', { className: 'muted', text: 'No vault linked yet.' }), el('button', { type: 'button', className: 'small', text: 'Link vault folder', onclick: function () { linkVault(); } })]);
+        return;
+      }
+      handle.requestPermission({ mode: 'read' }).then(function (perm) {
+        if (perm !== 'granted') { append(area, el('p', { className: 'muted', text: 'Permission not granted. Click the button to re-link.' })); return; }
+        var list = [];
+        var iter = handle.values();
+        function readNext() {
+          return iter.next().then(function (r) {
+            if (r.done) { renderVaultList(area, handle, list); return; }
+            if (r.value.kind === 'file' && /\.md$/.test(r.value.name)) list.push(r.value);
+            return readNext();
+          });
+        }
+        return readNext();
+      });
+    }).catch(function (e) {
+      area.textContent = '';
+      append(area, el('p', { className: 'muted', text: 'Could not read vault: ' + (e.message || e) }));
+    });
+  }
+
+  function renderVaultList(area, dirHandle, entries) {
+    area.textContent = '';
+    if (!entries.length) { append(area, el('p', { className: 'muted', text: 'No .md files found in vault.' })); return; }
+    append(area, el('p', { className: 'muted', text: entries.length + ' .md files in vault (read-only).' }));
+    append(area, el('ul', { className: 'clean' }, entries.slice(0, 50).map(function (fh) {
+      return el('li', null, [el('button', { type: 'button', className: 'link', text: fh.name, onclick: function () { openVaultFile(fh); } })]);
+    })));
+  }
+
+  function openVaultFile(fh) {
+    fh.getFile().then(function (file) {
+      return file.text();
+    }).then(function (text) {
+      openModal(fh.name, function (body, api) {
+        append(body, [el('pre', { className: 'vaultmd', text: text }),
+          el('div', { className: 'dactions' }, [
+            el('button', { type: 'button', className: 'primary', text: 'Copy to Notes', onclick: function () {
+              var id2 = 'N' + uid();
+              var title = fh.name.replace(/\.md$/, '');
+              var now2 = todayISO();
+              if (notesDBReady) notesDB.putNote(id2, text).catch(function () {});
+              state.noteMeta = (state.noteMeta || []).concat([{ id: id2, title: title, folder: 'Vault', createdAt: now2, updatedAt: now2 }]);
+              commit('Note copied'); api.close();
+            } }),
+            el('button', { type: 'button', text: 'Close', onclick: api.close })
+          ])
+        ]);
+      });
+    }).catch(function (e) {
+      toast('Could not read file: ' + (e.message || e));
+    });
+  }
+
   var VIEWS = {
     dashboard: viewDashboard, timeline: viewTimeline, syllabus: viewSyllabus,
     log: viewLog, deadlines: viewDeadlines,
     projects: viewProjects, checkin: viewCheckin, settings: viewSettings, targets: viewTargets, milestones: viewMilestones, risks: viewRisks,
-    planner: viewPlanner, reports: viewReports, metrics: viewMetrics
+    planner: viewPlanner, reports: viewReports, metrics: viewMetrics,
+    exam: viewExam, notes: viewNotes
   };
 
   // Visible notice while a recovery copy of unreadable saved data exists (store.js keeps it apart from normal saves).

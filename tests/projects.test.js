@@ -294,7 +294,7 @@ test('migration keeps data: P7 -> Stage 1, P11-b -> X1, project logs -> Stage 1,
     { id: 'L3', date: '2027-11-04', lane: 'P', topic: 'learncpp 13', hours: 1, itemId: 'learncpp-13' }
   ];
   const st = store.normalize(raw);
-  assert.equal(st.version, 13);
+  assert.equal(st.version, 14);
   assert.equal(st.projects.done.S1, '2027-12-01', 'earliest of the P7 marks');
   assert.equal(st.projects.ext.X1, '2028-04-20');
   assert.deepEqual(st.blocksDone, { P11: '2028-04-01', P1: '2027-01-20' }, 'P11 stays: GATE OS is still a block');
@@ -348,7 +348,7 @@ test('older files (v1 to v5) reach version 7 and keep their P7 done mark', () =>
     delete raw.archived;
     raw.blocksDone = { P7: '2027-12-01' };
     const st = store.normalize(raw);
-    assert.equal(st.version, 13, 'v' + v);
+    assert.equal(st.version, 14, 'v' + v);
     assert.equal(st.projects.done.S1, '2027-12-01', 'v' + v);
     assert.equal(st.blocksDone.P7, undefined);
   }

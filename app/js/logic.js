@@ -246,7 +246,7 @@
     ['dashboard', 'Home', 'home'], ['targets', 'Targets', 'targets'], ['planner', 'Planner', 'planner'], ['timeline', 'Timeline', 'timeline'],
     ['syllabus', 'Syllabus', 'syllabus'], ['projects', 'Projects', 'projects'], ['milestones', 'Milestones', 'milestones'], ['metrics', 'Metrics', 'metrics'],
     ['risks', 'Risks', 'risks'], ['deadlines', 'Deadlines', 'deadlines'], ['log', 'Study log', 'log'], ['reports', 'Reports', 'reports'],
-    ['checkin', 'Check-in', 'checkin'], ['settings', 'Settings', 'settings']
+    ['checkin', 'Check-in', 'checkin'], ['exam', 'Exam', 'exam'], ['notes', 'Notes', 'notes'], ['settings', 'Settings', 'settings']
   ];
   var WIDE_NAV = 900, NARROW_MAIN = 5;
   function pageHidden(settings, id) {
@@ -379,6 +379,12 @@
     Object.keys(by).sort().forEach(function (b) {
       var pts = by[b].sort(function (x, y) { return x.date < y.date ? -1 : x.date > y.date ? 1 : 0; }).map(function (t) { return { id: t.id, date: t.date, value: Number(t.score), note: t.note || '', source: 'test', ref: t }; });
       out.push({ key: 'exit:' + b, name: PC.blockName(b) + ' test', unit: '%', points: pts });
+    });
+    // Custom score tracks (v14).
+    (state.scoreTracks || []).forEach(function (tr) {
+      if (!tr.entries || !tr.entries.length) return;
+      var pts = tr.entries.map(function (e) { return { id: e.id, date: e.date, value: Number(e.value), note: e.note || '', source: 'track', trackId: tr.id }; });
+      out.push({ key: 'track:' + tr.id, name: tr.name, unit: tr.type === 'percentage' ? '%' : '', points: pts });
     });
     return out;
   }
