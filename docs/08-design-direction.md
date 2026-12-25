@@ -9,7 +9,7 @@ Nothing was copied from it; only the general feel was used.
 - Big rounded cards (24 px radius) with a soft shadow. A centred column, about 960 px wide, two cards across on a desktop, one on a phone.
 - Large bold page titles with a grey subtitle. Small uppercase section labels.
 - Round progress rings, purple-to-blue gradient main buttons, a round gradient **+** Log button at the bottom right, pill-shaped segmented controls.
-- A floating pill navigation at the bottom centre on every screen size: Home, Targets, Timeline, Syllabus, More. More opens a sheet with Projects, Milestones, Risks, Deadlines, Study log, Check-in and Settings. The old left rail is gone.
+- A floating pill navigation at the bottom centre. From 900 px up it lists all 14 pages (Home, Targets, Planner, Timeline, Syllabus, Projects, Milestones, Metrics, Risks, Deadlines, Study log, Reports, Check-in, Settings). Below 900 px it shows Home, Targets, Planner, Timeline, Syllabus and More, which lists the rest. A gear in every page title opens Settings. The old left rail is gone.
 - Line icons drawn as inline SVG. No emojis, no photos, no web fonts (system font stack).
 
 ## Themes
@@ -36,3 +36,7 @@ Targets is one week, day by day, with tick-to-log, per-day remove, move and rest
 Risks is one line each with a popup. Timeline is the chart only; its tables moved to Syllabus, Parts.
 Settings has six tabs. Mistakes is removed from the menu (its data stays). Review became Check-in.
 Study log, Syllabus, Projects and Deadlines keep their structure and are restyled through the same variables; their restructuring is a later step.
+
+## Step 1b
+
+Planner, Reports and Metrics are pages again (Mistakes stays removed). Log session is one popup with a single row of number fields. Study log shows the month as a ring with day dots, speed as sparklines and units this week; entries sit in a collapsed list. Syllabus opens with one ring card per subject. Projects shows summary rows (a row opens its stage in a popup) and a calendar of project hours. Weekly targets are spread over the study days, at most 4 hours a task.

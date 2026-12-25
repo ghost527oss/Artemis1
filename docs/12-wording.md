@@ -23,6 +23,10 @@ Internal ids and saved field names do not change (for example `scope`, `lane`, `
 | Review (quarterly) | Check-in |
 | Mistakes | Removed from the menu (data kept) |
 | Rate against plan | Speed against plan |
+| Lane M / Lane P in the weekly table, "trim stretch items", "projects lane" | Maths / Programming, "trim extra items", "the projects" |
+| Rest day (button on every day card) | "Rest day" item in each day's ... menu |
+| Pages read, Exercises done (Log session) | Pages, Questions; your own units (Settings, Habits) such as Whole exercise sets, Sets |
+| Study days | Settings, Habits: the days each weekly target is spread over |
 
 Explanations that used to be sentences under headings now open from an (i) button: hard hours, weekly hours, how much to cover,
 the hours chart, score trends, the status chips and the Timeline key.

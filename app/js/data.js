@@ -301,7 +301,7 @@
       { trigger: 'CF rating flat for 2 quarters', rule: 'Change the practice method first (problem band, upsolving, timing), not the hours' },
       { trigger: 'College exams', rule: 'Drills only (Anki + mental maths) from 1 week before mid-sems and 2 weeks before end-sems until the last paper. Replace the estimated window in the app with the real dates' },
       { trigger: 'Checkpoint 1, about Oct 2028 (estimate)', rule: 'Sit a full-length GATE mock. If the score is in your target band, sit GATE 2029 as a real attempt (Settings, Main GATE attempt: 2029). If not, keep GATE 2029 as practice and aim at GATE 2030' },
-      { trigger: 'Checkpoint 2, about 1 Sep 2029 (estimate)', rule: 'If the essential GATE content is not done, trim stretch items or accept the margin the app shows before GATE 2030. GATE 2030 is the main attempt: a score from Feb 2030 is in time for 2030 M.Tech admission' },
+      { trigger: 'Checkpoint 2, about 1 Sep 2029 (estimate)', rule: 'If the essential GATE content is not done, trim extra items or accept the margin the app shows before GATE 2030. GATE 2030 is the main attempt: a score from Feb 2030 is in time for 2030 M.Tech admission' },
       { trigger: 'If you chose GATE 2029 as the main attempt', rule: 'Compare the projected end of M15 and P12 with the first day of your sem 5 end-semester exams (the app takes it from your exam weeks starting on or after 1 Nov 2028, or the setting you enter; 27 Nov 2028 is assumed until then). If either ends on or after that date, or any GATE 2029 conflict shows: switch the main attempt back to GATE 2030' },
       { trigger: 'Block fails its exit test', rule: 'Mastery rule: max +3 weeks, then advance and carry the topic as weak' },
       { trigger: 'Strong GATE rank vs average SWE offer', rule: 'M.Tech at IISc / top IIT is likely better' },
@@ -334,13 +334,13 @@
 
     stuckRule: [
       { type: 'At your level', alone: '20-30 min', then: 'Hint -> 15 more min -> editorial -> re-implement or re-write without looking' },
-      { type: 'Stretch', alone: '45-60 min', then: 'Same' },
+      { type: 'Above your level', alone: '45-60 min', then: 'Same' },
       { type: 'Proof', alone: '20 min', then: 'Same' }
     ],
 
     weekly: [
-      { kind: 'college', hours: '~22', items: [{ item: 'Lane M', hours: '10-12' }, { item: 'Lane P (incl. 1-2 contests)', hours: '8-10' }, { item: 'Daily drills: Zetamac 10 min + Anki 15 min', hours: '~3' }, { item: 'Sunday review', hours: '1' }] },
-      { kind: 'holiday', hours: '35-40', items: [{ item: 'Lane M', hours: '16-18' }, { item: 'Lane P (incl. 2 contests)', hours: '14-16' }, { item: 'Drills', hours: '~3' }, { item: 'Sunday review', hours: '1' }] },
+      { kind: 'college', hours: '~22', items: [{ item: 'Maths', hours: '10-12' }, { item: 'Programming (incl. 1-2 contests)', hours: '8-10' }, { item: 'Daily drills: Zetamac 10 min + Anki 15 min', hours: '~3' }, { item: 'Sunday review', hours: '1' }] },
+      { kind: 'holiday', hours: '35-40', items: [{ item: 'Maths', hours: '16-18' }, { item: 'Programming (incl. 2 contests)', hours: '14-16' }, { item: 'Drills', hours: '~3' }, { item: 'Sunday review', hours: '1' }] },
       { kind: 'exam', hours: '0-5', items: [{ item: 'Anki + mental maths only (from 1 week before mid-sems, 2 weeks before end-sems)', hours: '0-5' }] },
       { kind: 'deload', hours: '~60% of normal', items: [{ item: 'No new material; retests and revision queue', hours: '' }, { item: 'Contests optional', hours: '' }] }
     ],
@@ -586,7 +586,7 @@
   // whose projected end is compared with the date.
   data.gateCheckpoints = [
     { id: 'mock29', date: '2028-10-15', title: 'Full-length GATE mock: decide whether to sit GATE 2029 as a real attempt', action: 'If the score is in your target band, switch Main GATE attempt to 2029 in Settings. If not, keep GATE 2029 as practice.' },
-    { id: 'content30', date: '2029-09-01', title: 'Check the essential GATE content is done before the final year', action: 'If it is not, trim stretch items or accept the margin shown before GATE 2030.', contentBlocks: ['M15', 'P12'] }
+    { id: 'content30', date: '2029-09-01', title: 'Check the essential GATE content is done before the final year', action: 'If it is not, trim extra items or accept the margin shown before GATE 2030.', contentBlocks: ['M15', 'P12'] }
   ];
   data.deadlineTitle = function (id, t, fallback) { return TITLES[target(t)][id] || fallback; };
 

@@ -5,7 +5,10 @@
  * State is one JSON object under KEY. load() never throws: missing or corrupt
  * data falls back to defaults (and reports it via lastError).
  *
- * State shape (version 11; version 1 to 10 files and the artemis1.v1 key migrate on load, keeping blocksDone, ticks, progress and logs)
+ * State shape (version 12; version 1 to 11 files and the artemis1.v1 key migrate on load, keeping blocksDone, ticks, progress and logs)
+ *   Version 12 added: settings.studyDays [weekday 0-6, Monday = 0] (the days weekly targets are spread over, default Mon to Sat), settings.units [name] (your own
+ *   units for Log session, for example 'Whole exercise sets'; at most 8, default two) and logs[].counts {unit name: number} (the amounts logged in those units).
+ *   Saves from before version 12 get the defaults; nothing else changes. Project hour entries (projects.logs) already carry date, stage, hours and note, so the project calendar needs no new field.
  *   Version 11 added: settings.density 'comfortable'|'compact', settings.habits {zetamac, anki, review, ga: [weekday 0-6, Monday = 0]} (the days each habit is
  *   suggested; the old fixed drills every day and the review and GATE aptitude set on Sunday are the defaults), settings.setup {goals, dismissed} (the Home
  *   "Set up" card), planner.over {iso: {rest: bool, hide: [taskKey], add: [taskKey]}} (per-day changes to the suggested tasks: removed, moved in, rest day),
@@ -71,14 +74,14 @@
   var S = A1.schedule;
   var KEY = 'artemis1.v2';
   var LEGACY_KEY = 'artemis1.v1';
-  var VERSION = 11;
+  var VERSION = 12;
   var RECOVERY_KEY = 'artemis1.v2.recovery';   // raw copies of saved data that could not be read (at most RECOVERY_MAX); save() never writes it
   var RECOVERY_MAX = 2;
   var OLD_DEFAULT_START = '2026-12-21';
   var WEAK_CHECKS = ['concepts', 'mechanism', 'standard', 'unfamiliar', 'timed', 'retention'];   // the six mastery checks (pace.CHECKS)
   var UNIT_FIELDS = ['pages', 'exercises', 'problems', 'lectures', 'chapters'];
   var ARRAYS = ['logs', 'problems', 'customDeadlines', 'metrics', 'reviews'];
-  var HIDEABLE = ['targets', 'milestones', 'risks', 'timeline', 'projects', 'syllabus', 'deadlines', 'log', 'problems', 'review', 'checkin'];   // problems and review stay accepted: old saves list them   // Dashboard and Settings cannot be hidden
+  var HIDEABLE = ['targets', 'planner', 'metrics', 'reports', 'milestones', 'risks', 'timeline', 'projects', 'syllabus', 'deadlines', 'log', 'problems', 'review', 'checkin'];   // problems and review stay accepted: old saves list them   // Dashboard and Settings cannot be hidden
   var HABIT_IDS = ['zetamac', 'anki', 'review', 'ga'];
   var OBJECTS = ['blocksDone', 'blocksAuto', 'blocksOpen', 'syllabus', 'deadlines', 'milestones', 'progress', 'ticks', 'topics', 'customTopics'];
 
@@ -91,6 +94,19 @@
   }
 
   function defaultHabits() { return { zetamac: [0, 1, 2, 3, 4, 5, 6], anki: [0, 1, 2, 3, 4, 5, 6], review: [6], ga: [6] }; }
+  function defaultUnits() { return ['Whole exercise sets', 'Sets']; }
+  function cleanUnits(v, d) {
+    if (!Array.isArray(v)) return d;
+    var out = [];
+    v.forEach(function (x) { var t = typeof x === 'string' ? x.trim().slice(0, 30) : ''; if (t && out.indexOf(t) < 0 && out.length < 8) out.push(t); });
+    return out;
+  }
+  function cleanCounts(v) {
+    if (!isObj(v)) return null;
+    var o = {}, n = 0;
+    Object.keys(v).forEach(function (k) { var x = Number(v[k]); if (k.trim() && k.length <= 30 && v[k] !== '' && v[k] !== null && isFinite(x) && x >= 0 && n < 8) { o[k] = x; n++; } });
+    return n ? o : null;
+  }
   function cleanDays(v, d) {
     if (!Array.isArray(v)) return d;
     var out = [];
@@ -119,6 +135,8 @@
         hiddenViews: [],
         density: 'comfortable',
         habits: defaultHabits(),
+        studyDays: [0, 1, 2, 3, 4, 5],
+        units: defaultUnits(),
         setup: { goals: false, dismissed: false }
       },
       blocksDone: {},
@@ -149,7 +167,7 @@
   // Coerce any parsed object into a safe state. Throws on wrong top-level shape.
   function normalize(raw) {
     if (!isObj(raw)) throw new Error('File is not a JSON object.');
-    if ([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].indexOf(raw.version) < 0) throw new Error('Unsupported version: ' + raw.version + ' (expected ' + VERSION + ').');
+    if ([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].indexOf(raw.version) < 0) throw new Error('Unsupported version: ' + raw.version + ' (expected ' + VERSION + ').');
     var st = defaults();
     var rs = isObj(raw.settings) ? raw.settings : {};
     // '' = automatic. Earlier versions stored the hard-coded default 2026-12-21; it was never a user choice, so it becomes automatic.
@@ -185,6 +203,11 @@
     }
     if (Array.isArray(rs.hiddenViews)) st.settings.hiddenViews = rs.hiddenViews.filter(function (v, i, a) { return HIDEABLE.indexOf(v) >= 0 && a.indexOf(v) === i; });
     if (rs.density === 'compact') st.settings.density = 'compact';
+    if (raw.version >= 12) {
+      var sd = cleanDays(rs.studyDays, st.settings.studyDays);
+      st.settings.studyDays = sd.length ? sd : st.settings.studyDays;   // at least one study day
+      st.settings.units = cleanUnits(rs.units, st.settings.units);
+    }
     if (isObj(rs.habits)) HABIT_IDS.forEach(function (h) { st.settings.habits[h] = cleanDays(rs.habits[h], st.settings.habits[h]); });
     if (isObj(rs.setup)) { st.settings.setup.goals = rs.setup.goals === true; st.settings.setup.dismissed = rs.setup.dismissed === true; }
     if (raw.version < 11) st.settings.setup.goals = true;   // an existing save already has its goals: no set-up nag
@@ -208,6 +231,8 @@
     filterValues(st.ticks, function (v) { return v === true; });
     st.logs.forEach(function (l) {
       if (typeof l.itemId !== 'string') delete l.itemId;
+      var cn = cleanCounts(l.counts);
+      if (cn) l.counts = cn; else delete l.counts;
       UNIT_FIELDS.forEach(function (f) {
         if (l[f] === undefined) return;
         var n = Number(l[f]);

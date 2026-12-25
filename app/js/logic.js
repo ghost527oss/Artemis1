@@ -238,6 +238,134 @@
     return { ok: true, state: next, removed: (state.logs || []).length - logs.length };
   }
 
+
+  /* ---------- pages and navigation ---------- */
+
+  // Every page, in menu order: [id, label, icon]. Home and Settings can never be hidden.
+  var PAGES = [
+    ['dashboard', 'Home', 'home'], ['targets', 'Targets', 'targets'], ['planner', 'Planner', 'planner'], ['timeline', 'Timeline', 'timeline'],
+    ['syllabus', 'Syllabus', 'syllabus'], ['projects', 'Projects', 'projects'], ['milestones', 'Milestones', 'milestones'], ['metrics', 'Metrics', 'metrics'],
+    ['risks', 'Risks', 'risks'], ['deadlines', 'Deadlines', 'deadlines'], ['log', 'Study log', 'log'], ['reports', 'Reports', 'reports'],
+    ['checkin', 'Check-in', 'checkin'], ['settings', 'Settings', 'settings']
+  ];
+  var WIDE_NAV = 900, NARROW_MAIN = 5;
+  function pageHidden(settings, id) {
+    var list = (settings && settings.hiddenViews) || [];
+    return id !== 'dashboard' && id !== 'settings' && (list.indexOf(id) >= 0 || (id === 'checkin' && list.indexOf('review') >= 0));
+  }
+  // The bar at a screen width: from 900 px up every shown page; below, the first 5 shown pages and the rest under More.
+  // The page you are on is always listed, even when switched off in Settings.
+  function navSplit(width, settings, route) {
+    var shown = PAGES.filter(function (p) { return !pageHidden(settings, p[0]) || p[0] === route; });
+    if (width >= WIDE_NAV) return { main: shown, more: [], wide: true };
+    return { main: shown.slice(0, NARROW_MAIN), more: shown.slice(NARROW_MAIN), wide: false };
+  }
+
+  /* ---------- study days and spreading a week's targets ---------- */
+
+  function studyDaysOf(settings) {
+    var d = settings && settings.studyDays;
+    if (!Array.isArray(d)) return [0, 1, 2, 3, 4, 5];
+    var out = d.filter(function (x) { return typeof x === 'number' && x >= 0 && x <= 6 && x === Math.floor(x); });
+    return out.length ? out : [0, 1, 2, 3, 4, 5];
+  }
+  var TASK_CAP = 4, MIN_SLICE = 0.25;
+  function round025(x) { return Math.max(MIN_SLICE, Math.round(x * 4) / 4); }
+  // Lay a week's study targets over the days you study, so every study day has a task. targets: [{key, hours, amount, units, exercises, done, status, ...}].
+  // blocked[i] true = no study that day (busy). Each target is cut into pieces of at most 4 hours (and about 45 minutes when the
+  // target is large enough), one piece per day on different days, and any study day left empty takes a further piece of the biggest target.
+  // Returns 7 arrays of pieces {key: target.key + '#' + k, target, k, p, hours, amount, units, exercises, done, status}.
+  function spreadWeek(targets, studyDays, blocked, opts) {
+    var cap = (opts && opts.cap) || TASK_CAP, out = [[], [], [], [], [], [], []];
+    var days = [];
+    for (var i = 0; i < 7; i++) if (studyDays.indexOf(i) >= 0 && !(blocked && blocked[i])) days.push(i);
+    var n = days.length;
+    if (!n || !targets.length) return out;
+    var pieces = targets.map(function (t) {
+      var h = Math.max(0, num(t.hours, 0));
+      return Math.min(n, Math.max(1, Math.ceil(h / cap - 1e-9), Math.round(h / 0.75)));
+    });
+    function placed(ti) {
+      var p = pieces[ti], pos = [], k;
+      for (k = 0; k < p; k++) pos.push((Math.floor(k * n / p) + ti) % n);
+      return pos.sort(function (a, b) { return a - b; });
+    }
+    function covered() {
+      var seen = {};
+      targets.forEach(function (t, ti) { placed(ti).forEach(function (q) { seen[q] = true; }); });
+      return seen;
+    }
+    var guard = 0;
+    for (;;) {
+      var seen = covered(), empty = days.some(function (d, q) { return !seen[q]; });
+      if (!empty || guard++ > 60) break;
+      var best = -1, bh = 0;
+      targets.forEach(function (t, ti) {
+        var per = num(t.hours, 0) / pieces[ti];
+        if (pieces[ti] < n && num(t.hours, 0) / (pieces[ti] + 1) >= MIN_SLICE && per > bh) { bh = per; best = ti; }
+      });
+      if (best < 0) break;
+      pieces[best]++;
+    }
+    targets.forEach(function (t, ti) {
+      var p = pieces[ti], pos = placed(ti), uPer = num(t.units, 0) / p, aPer = num(t.amount, 0) / p;
+      var amount = aPer >= 10 ? Math.round(aPer) : Math.max(0.1, Math.round(aPer * 10) / 10);
+      pos.forEach(function (q, k) {
+        var done = Math.max(0, Math.min(uPer, num(t.done, 0) - k * uPer)), full = uPer > 0 && done >= uPer - 1e-6;
+        out[days[q]].push({ key: t.key + '#' + k, target: t, k: k, p: p, hours: round025(num(t.hours, 0) / p), amount: amount, units: uPer,
+          exercises: t.exercises ? Math.round(t.exercises / p) : 0, done: done, status: full ? 'done' : t.status });
+      });
+    });
+    return out;
+  }
+
+  /* ---------- project hours calendar ---------- */
+
+  // Project hour entries by day for the last `weeks` weeks ending with the week of `today` (Monday first), for a GitHub-style grid.
+  // Returns {weeks: [[{date, hours, level 0-4, future}] x7], max, total}. Level: 0 none, then 1-4 by hours (up to 1, 2, 4, more).
+  function projectCalendar(state, today, weeks) {
+    var logs = ((state.projects || {}).logs || []).filter(function (l) { return l && S.isISO(l.date); }), by = {}, total = 0;
+    logs.forEach(function (l) { by[l.date] = (by[l.date] || 0) + num(l.hours, 0); });
+    var start = S.addDays(S.weekStart(today), -7 * (weeks - 1)), out = [], max = 0;
+    for (var w = 0; w < weeks; w++) {
+      var col = [];
+      for (var d = 0; d < 7; d++) {
+        var date = S.addDays(start, 7 * w + d), h = round1(by[date] || 0);
+        if (date <= today) total += h;
+        if (h > max) max = h;
+        col.push({ date: date, hours: h, level: h <= 0 ? 0 : h <= 1 ? 1 : h <= 2 ? 2 : h <= 4 ? 3 : 4, future: date > today });
+      }
+      out.push(col);
+    }
+    return { weeks: out, max: max, total: round1(total) };
+  }
+
+  /* ---------- Log session units ---------- */
+
+  // Amounts typed in your own units, as {name: number}; blank fields are left out. Returns null when none were typed.
+  function countsOf(values) {
+    var o = {}, any = false;
+    Object.keys(values || {}).forEach(function (k) {
+      var v = values[k];
+      if (v === '' || v === null || v === undefined) return;
+      var n = Number(v);
+      if (isFinite(n) && n >= 0) { o[k] = n; any = true; }
+    });
+    return any ? o : null;
+  }
+  // Items matching what you typed, for the chapter picker: every word must appear in the label (any order, ignoring case).
+  function filterItems(items, query) {
+    var words = String(query || '').toLowerCase().split(/\s+/).filter(Boolean);
+    if (!words.length) return items.slice();
+    return items.filter(function (it) { var t = String(it.label).toLowerCase(); return words.every(function (w) { return t.indexOf(w) >= 0; }); });
+  }
+  // Move to the next field on Enter, save on the last one. fields: array of enabled inputs in order. Returns 'next', 'save' or 'none'.
+  function enterAction(fields, current) {
+    var i = fields.indexOf(current);
+    if (i < 0) return 'none';
+    return i === fields.length - 1 ? 'save' : 'next';
+  }
+
   /* ---------- score trends ---------- */
 
   // Every tracked score as a list of points, oldest first: Codeforces, Zetamac, mock tests, and each exit test.
@@ -346,6 +474,8 @@
     unitField: unitField, tickLog: tickLog, undoTick: undoTick, autoLogs: autoLogs,
     scoreSeries: scoreSeries, trend: trend, notImproving: notImproving,
     checkinNumbers: checkinNumbers, quarterOf: quarterOf, addCheckin: addCheckin, deleteCheckin: deleteCheckin, DL_STATUS: DL_STATUS,
+    PAGES: PAGES, WIDE_NAV: WIDE_NAV, NARROW_MAIN: NARROW_MAIN, pageHidden: pageHidden, navSplit: navSplit, studyDaysOf: studyDaysOf, TASK_CAP: TASK_CAP, spreadWeek: spreadWeek,
+    projectCalendar: projectCalendar, countsOf: countsOf, filterItems: filterItems, enterAction: enterAction,
     achievements: achievements, reminders: reminders, setupSteps: setupSteps
   };
   A1.logic = logic;

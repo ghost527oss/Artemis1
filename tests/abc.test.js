@@ -21,6 +21,7 @@ const { EXAM_WINDOWS } = require('./fixtures.js');
 
 const TODAY = '2026-12-21';
 const app = fs.readFileSync(path.join(__dirname, '../app/js/app.js'), 'utf8');
+const logicSrc = fs.readFileSync(path.join(__dirname, '../app/js/logic.js'), 'utf8');
 const doc = (n) => fs.readFileSync(path.join(__dirname, '../docs', n), 'utf8');
 const mk = (over, settings) => Object.assign(store.defaults(), { settings: Object.assign(store.defaults().settings, { planStart: TODAY, capacity: { college: 22, holiday: 35, exam: 3 } }, settings || {}) }, over || {});
 const end = (st, id, opts) => P.project(st, TODAY, opts || {}).blocks.find((b) => b.id === id).likely.end;
@@ -28,10 +29,10 @@ const blk = (st, id, opts) => P.project(st, TODAY, opts || {}).blocks.find((b) =
 
 /* ---------- A1: Planner inside Targets, study task -> Log session -> derived done ---------- */
 
-test('A1: the Planner is a section of Targets; #planner redirects; the nav has no Planner, Reports or Metrics', () => {
-  assert.match(app, /var ALIAS = \{ planner: 'targets', reports: 'log', metrics: 'milestones', problems: 'dashboard', review: 'checkin' \}/);
-  assert.ok(!/\['planner', 'Planner'\]|\['reports', 'Reports'\]|\['metrics', 'Metrics'\]/.test(app));
-  assert.ok(!/function viewPlanner|function viewReports|function viewMetrics/.test(app));
+test('A1: Planner, Reports and Metrics are pages again; old #review and #problems links still redirect', () => {
+  assert.match(app, /var ALIAS = \{ problems: 'dashboard', review: 'checkin' \}/);
+  assert.match(app, /planner: viewPlanner, reports: viewReports, metrics: viewMetrics/);
+  assert.match(app, /function viewPlanner/); assert.match(app, /function viewReports/); assert.match(app, /function viewMetrics/);
   assert.match(app, /dayCard\(model, S\.addDays\(mon, i\)/);
   assert.match(app, /'Weekly summary'/);
   assert.match(app, /'Log a score'/);
@@ -39,8 +40,8 @@ test('A1: the Planner is a section of Targets; #planner redirects; the nav has n
 
 test('A1: the week section is built from weeklyTargets; a study task opens Log session with item, units and hours', () => {
   const sec = app.slice(app.indexOf('function weekModel'), app.indexOf('function leftRows'));
-  assert.ok(sec.includes('slot.targets'), 'tasks come from the planWeek slots of weeklyTargets');
-  assert.match(sec, /L\.tickLog\(state, \{ key: t\.key, itemId: t\.itemId/);
+  assert.ok(sec.includes('L.spreadWeek(wt.targets'), 'tasks come from weeklyTargets, spread over the study days');
+  assert.match(app, /L\.tickLog\(state, \{ key: t\.key, itemId: t\.itemId/);
   assert.match(sec, /L\.habitsOn\(state\.settings, i\)/);
   assert.match(sec, /state\.planner\.tasks\[day\]/);
 });
@@ -145,10 +146,9 @@ test('A3: numeric year milestones get their status from the scores; text milesto
 
 /* ---------- A4: pages folded ---------- */
 
-test('A4: Metrics data and Reports stay reachable in their new homes', () => {
-  assert.match(app, /function scoreSection/); assert.match(app, /function summarySection/);
-  assert.match(app, /scoreSection\(today\)\.forEach/);
-  assert.match(app, /pagehead\('Study log'\)\]\.concat\(summarySection\(today\)/);
+test('A4: Metrics data and Reports live on their own pages', () => {
+  assert.match(app, /function scoreForm/); assert.match(app, /function viewMetrics/); assert.match(app, /function viewReports/);
+  assert.match(app, /scoreForm\(today\)/);
   assert.match(app, /root\.location\.replace\('#' \+ ALIAS\[route\]\)/);
 });
 
@@ -338,8 +338,8 @@ test('B4: custom resources are cleaned on load and ids never repeat', () => {
 test('B5: hidden views only change the menu; Dashboard and Settings cannot be hidden; hidden pages still open', () => {
   const st = store.normalize(Object.assign(store.defaults(), { settings: Object.assign(store.defaults().settings, { hiddenViews: ['problems', 'dashboard', 'settings', 'review', 'nope', 'problems'] }) }));
   assert.deepEqual(st.settings.hiddenViews, ['problems', 'review']);
-  assert.match(app, /return id !== 'dashboard' && id !== 'settings' && \(list\.indexOf\(id\) >= 0/);
-  assert.match(app, /!isHidden\(it\[0\]\) \|\| it\[0\] === route/);
+  assert.match(logicSrc, /return id !== 'dashboard' && id !== 'settings' && \(list\.indexOf\(id\) >= 0/);
+  assert.match(logicSrc, /!pageHidden\(settings, p\[0\]\) \|\| p\[0\] === route/);
   assert.match(app, /if \(!VIEWS\[route\]\) route = 'dashboard'/);
   assert.ok(!/hiddenViews[^;]*delete/.test(app));
   assert.match(app, /It still opens from its address and its data stays/);
@@ -437,8 +437,8 @@ test('C3: the new block does not move GATE blocks of lane M and shifts lane P by
 
 /* ---------- migration v9 -> v10 ---------- */
 
-test('v10: older saves load with every field kept and the new fields empty; holiday default 38 becomes 35; versions above 10 are rejected', () => {
-  assert.equal(store.VERSION, 11);
+test('v10: older saves load with every field kept and the new fields empty; holiday default 38 becomes 35; versions above 12 are rejected', () => {
+  assert.equal(store.VERSION, 12);
   const d = store.defaults();
   assert.deepEqual(d.settings.goals, { gate: true, quant: true, aiml: true, swe: true });
   assert.deepEqual([d.settings.holidayWeeks, d.settings.hiddenViews, d.priorities, d.customItems, d.testScores], [[], [], {}, [], []]);
@@ -451,7 +451,7 @@ test('v10: older saves load with every field kept and the new fields empty; holi
     raw.ticks = { '2027-01|exit:M1': true }; raw.milestones = { 'End Y1 (Aug 2027)|Codeforces rating': 'hit' };
     raw.blocksDone = { M1: '2027-01-30' };
     const st = store.normalize(raw);
-    assert.equal(st.version, 11, 'v' + v);
+    assert.equal(st.version, 12, 'v' + v);
     assert.equal(st.settings.capacity.holiday, 35, 'v' + v); assert.equal(st.settings.capacity.college, 18);
     assert.equal(st.logs[0].hours, 2); assert.equal(st.ticks['2027-01|exit:M1'], true); assert.equal(st.milestones['End Y1 (Aug 2027)|Codeforces rating'], 'hit'); assert.equal(st.blocksDone.M1, '2027-01-30');
     assert.deepEqual(st.settings.goals, { gate: true, quant: true, aiml: true, swe: true });
@@ -460,7 +460,7 @@ test('v10: older saves load with every field kept and the new fields empty; holi
   // a holiday value the user chose is kept
   const raw = JSON.parse(JSON.stringify(store.defaults())); raw.version = 9; raw.settings.capacity = { college: 20, holiday: 40, exam: 3 };
   assert.equal(store.normalize(raw).settings.capacity.holiday, 40);
-  assert.throws(() => store.normalize({ version: 12 }), /Unsupported version/);
+  assert.throws(() => store.normalize({ version: 13 }), /Unsupported version/);
 });
 
 test('v10: new fields round-trip and are cleaned', () => {

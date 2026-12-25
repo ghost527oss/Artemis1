@@ -303,7 +303,7 @@ test('version 11: older saves get the default habits, drill ticks split in two, 
   raw.planner.tasks = { '2027-01-18': [{ id: 'x', text: 'mine', done: true }] };
   raw.logs = [{ id: 'l', date: '2027-01-02', lane: 'M', hours: 2 }];
   const st = store.normalize(raw);
-  assert.equal(st.version, 11);
+  assert.equal(st.version, 12);
   assert.deepEqual(st.settings.habits, { zetamac: [0, 1, 2, 3, 4, 5, 6], anki: [0, 1, 2, 3, 4, 5, 6], review: [6], ga: [6] });
   assert.equal(st.settings.density, 'comfortable'); assert.equal(st.settings.setup.goals, true); assert.equal(st.settings.setup.dismissed, false);
   assert.deepEqual(st.planner.checks, { '2027-01-18|zetamac': true, '2027-01-18|anki': true, '2027-01-24|review': true });
@@ -364,8 +364,8 @@ test('plain words: no banned jargon in any visible string of the app code; inter
 test('shell: five nav entries with icons and labels, a More sheet, the Log button, no left rail; offline files are precached', () => {
   const html = read('index.html');
   assert.ok(!/id="rail"|class="rail"|id="tabbar"/.test(html)); assert.match(html, /id="fnav"/); assert.match(html, /id="fab"/); assert.match(html, /id="sheet"/);
-  assert.match(app, /\['dashboard', 'Home', 'home'\], \['targets', 'Targets', 'targets'\], \['timeline', 'Timeline', 'timeline'\], \['syllabus', 'Syllabus', 'syllabus'\]/);
-  assert.match(app, /'Projects'\], \['milestones', 'Milestones'\], \['risks', 'Risks'\], \['deadlines', 'Deadlines'\], \['log', 'Study log'\], \['checkin', 'Check-in'\], \['settings', 'Settings'\]/);
+  assert.match(app, /L\.navSplit\(root\.innerWidth, state\.settings, route\)/);
+  assert.match(read('js/logic.js'), /\['dashboard', 'Home', 'home'\], \['targets', 'Targets', 'targets'\], \['planner', 'Planner', 'planner'\], \['timeline', 'Timeline', 'timeline'\]/);
   const sw = read('sw.js');
   for (const f of ['./themes.css', './js/logic.js']) assert.ok(sw.includes("'" + f + "'"), f);
   assert.ok(!/fetch\(\s*['"]https?:/.test(app + read('js/logic.js')), 'no network calls in the app code');
@@ -373,5 +373,5 @@ test('shell: five nav entries with icons and labels, a More sheet, the Log butto
 
 test('Study log: a missing number shows blank, never the word undefined', () => {
   assert.match(app, /function blankNum\(v\) \{ return v === undefined \|\| v === null \|\| v === '' \? '' : String\(v\); \}/);
-  assert.match(app, /blankNum\(l\.attempted\)/); assert.match(app, /blankNum\(l\.solved\)/);
+  assert.match(app, /blankNum\(l\.hHours\)/);
 });
