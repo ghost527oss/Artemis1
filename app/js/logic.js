@@ -1,0 +1,353 @@
+/*
+ * logic.js - pure helpers behind the Home, Targets, Risks, Settings and Check-in pages (no DOM, no storage unless one is passed in).
+ *
+ * Classic script. In the browser it sets window.A1.logic; in Node, require('./app/js/logic.js') returns the same object.
+ * Needs schedule.js, data.js and pace.js. Every function takes `state` (and `today`, an ISO date) and returns new values: state
+ * changing functions return {ok, state, ...} and never write to storage; the app saves the result with store.save().
+ *
+ *   Pages and look:   resolveRoute, THEMES, MODES, prefsFromText, resolveMode
+ *   Status chips:     parseHours, marginWords, gateChips (the what-if field re-computes these without saving)
+ *   Sessions:         weekBars, weekSessions, setSessionHours, deleteSession, addSession  (the week hours popup)
+ *   Planner days:     HABITS, visibleKeys, removeTask, moveTask, setRest, addOwnTask, moveOwnTask, removeOwnTask
+ *   Tick to log:      unitField, tickLog, undoTick, autoLogs
+ *   Scores:           scoreSeries, trend, notImproving
+ *   Check-in:         checkinNumbers, quarterOf, addCheckin, deleteCheckin
+ *   Home extras:      achievements, reminders, setupSteps
+ */
+(function (root) {
+  'use strict';
+
+  var A1 = root.A1 = root.A1 || {};
+  var S, D, PC;
+  if (typeof require === 'function' && typeof module !== 'undefined') { S = require('./schedule.js'); D = require('./data.js'); PC = require('./pace.js'); }
+  else { S = A1.schedule; D = A1.data; PC = A1.pace; }
+
+  function num(v, d) { var n = Number(v); return v !== '' && v !== null && v !== undefined && isFinite(n) ? n : d; }
+  function round1(n) { return Math.round(n * 10) / 10; }
+  function isObj(v) { return v !== null && typeof v === 'object' && !Array.isArray(v); }
+  function copyPlanner(state) { return Object.assign({}, state.planner || {}, { over: Object.assign({}, (state.planner && state.planner.over) || {}) }); }
+  function withPlanner(state, planner) { return Object.assign({}, state, { planner: planner }); }
+
+  /* ---------- pages and look ---------- */
+
+  // Which page opens: an address with a hash always wins (a shortcut or a link), else the page you had open last, else Home.
+  function resolveRoute(hash, stored, valid) {
+    var h = String(hash || '').replace(/^#/, '');
+    if (h) return h;
+    return stored && (valid || []).indexOf(stored) >= 0 ? stored : 'dashboard';
+  }
+  var THEMES = [
+    { id: 'violet', name: 'Violet' }, { id: 'ocean', name: 'Ocean' }, { id: 'forest', name: 'Forest' }, { id: 'rose', name: 'Rose' },
+    { id: 'amber', name: 'Amber' }, { id: 'mono', name: 'Mono' }, { id: 'paper', name: 'Paper' }
+  ];
+  var MODES = ['system', 'light', 'dark'];
+  // Saved look (its own storage key, not the planner data): {theme, mode, density}. Anything unreadable falls back to Violet, System, comfortable.
+  function prefsFromText(text) {
+    var o = {};
+    try { o = JSON.parse(text || 'null') || {}; } catch (e) { o = {}; }
+    var ok = THEMES.some(function (t) { return t.id === o.theme; });
+    return { theme: ok ? o.theme : 'violet', mode: MODES.indexOf(o.mode) >= 0 ? o.mode : 'system', density: o.density === 'compact' ? 'compact' : 'comfortable' };
+  }
+  function resolveMode(mode, prefersDark) { return mode === 'dark' || (mode !== 'light' && !!prefersDark) ? 'dark' : 'light'; }
+
+  /* ---------- status chips and what-if ---------- */
+
+  // A typed weekly hours figure, or null when it is not a number from 1 to 80.
+  function parseHours(text) {
+    var n = num(String(text === undefined || text === null ? '' : text).trim().replace(',', '.'), null);
+    return n !== null && n >= 1 && n <= 80 ? n : null;
+  }
+  // 16 -> '16 days to spare', -37 -> '37 days late'; long spans in months or years.
+  function marginWords(d) {
+    if (d === null || d === undefined || !isFinite(d)) return '';
+    var a = Math.abs(Math.round(d));
+    if (a < 120) return PC.marginText(d);
+    return (a < 730 ? 'about ' + Math.round(a / 30.4) + ' months' : 'about ' + (Math.round(a / 36.5) / 10) + ' years') + (d > 0 ? ' to spare' : ' late');
+  }
+  // One chip per GATE attempt: {year, role, margin, best, worst, date, hoursUsed, workLeft, tone: 'ok'|'tight'|'late', text}.
+  // hours (optional, from parseHours) re-runs the plan at that weekly figure; nothing is saved. opts.projection reuses the main year's projection.
+  function gateChips(state, today, hours, opts) {
+    var st = state.settings || {}, o = opts || {};
+    if (!PC.gateOn(st)) return [];
+    var ids = PC.gateIds(st), out = [];
+    [ids.mainYear, ids.practiceYear].forEach(function (year) {
+      var p = !hours && o.projection && o.projection.gateTarget === year ? o.projection : PC.project(state, today, { gateTarget: year, hours: hours || undefined });
+      var id = D.mainGate(year), rows = p.deadlines.filter(function (d) { return d.deadlineId === id; });
+      if (!rows.length) return;
+      var worst = rows.reduce(function (a, b) { return b.margin.likely < a.margin.likely ? b : a; });
+      var best = Math.min.apply(null, rows.map(function (d) { return d.margin.optimistic; })), bad = Math.min.apply(null, rows.map(function (d) { return d.margin.pessimistic; }));
+      var post = {};
+      D.blocksFor(year).forEach(function (b) { if (b.post) post[b.id] = true; });
+      var left = 0;
+      p.blocks.forEach(function (b) { if (!b.done && !b.skipped && !post[b.id]) left += b.hours; });
+      var m = worst.margin.likely, role = year === ids.mainYear ? 'main' : 'practice';
+      out.push({ year: year, role: role, margin: m, best: best, worst: bad, date: worst.date, hoursUsed: round1(hours || p.hours.likely), workLeft: round1(left), tone: m >= 0 ? (bad >= 0 ? 'ok' : 'tight') : 'late',
+        text: 'GATE ' + year + (role === 'practice' ? ' (practice)' : '') + ' \u00b7 ' + marginWords(m) });
+    });
+    return out;
+  }
+
+  /* ---------- sessions (the week hours popup) ---------- */
+
+  // Last n weeks of logged hours against the target, oldest first: [{mon, label, value, target}].
+  function weekBars(state, today, n) {
+    var cur = S.weekStart(today), first = S.weekStart(PC.planStartOf(state, today)), list = [];
+    for (var i = n - 1; i >= 0; i--) {
+      var mon = S.addDays(cur, -7 * i);
+      if (mon < first) continue;
+      var rep = PC.weeklyReport(state, mon, today);
+      list.push({ mon: mon, label: mon.slice(5), value: rep.hours, target: rep.targetHours });
+    }
+    return list;
+  }
+  function subjectOf(l) {
+    if (l.itemId) { try { return PC.itemLabel(l.itemId); } catch (e) { /* fall through */ } }
+    var lane = l.lane === 'other' ? 'Other' : l.lane ? PC.laneName(l.lane) : 'Other';
+    return l.topic ? lane + ': ' + l.topic : lane;
+  }
+  // The sessions of one Monday-to-Sunday week, oldest first: [{id, date, subject, hours}].
+  function weekSessions(state, mon) {
+    var end = S.addDays(mon, 6);
+    return (state.logs || []).filter(function (l) { return l && S.isISO(l.date) && l.date >= mon && l.date <= end; })
+      .sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; })
+      .map(function (l) { return { id: l.id, date: l.date, subject: subjectOf(l), hours: num(l.hours, 0), auto: l.auto || '' }; });
+  }
+  function setSessionHours(state, id, hours) {
+    var h = num(hours, null);
+    if (h === null || h <= 0 || h > 24) return { ok: false, error: 'Hours must be more than 0 and at most 24.' };
+    var found = false, logs = (state.logs || []).map(function (l) {
+      if (l.id !== id) return l;
+      found = true;
+      var c = Object.assign({}, l, { hours: h });
+      if (num(c.hHours, 0) > h) c.hHours = h;
+      return c;
+    });
+    return found ? { ok: true, state: Object.assign({}, state, { logs: logs }) } : { ok: false, error: 'Session not found.' };
+  }
+  function deleteSession(state, id) {
+    var logs = (state.logs || []).filter(function (l) { return l.id !== id; });
+    return logs.length === (state.logs || []).length ? { ok: false, error: 'Session not found.' } : { ok: true, state: Object.assign({}, state, { logs: logs }) };
+  }
+  // Hours with no chapter (subject: 'M' Maths, 'P' Programming or 'other').
+  function addSession(state, input) {
+    var e = input || {}, h = num(e.hours, null);
+    if (!S.isISO(e.date)) return { ok: false, error: 'Enter a valid date.' };
+    if (h === null || h <= 0 || h > 24) return { ok: false, error: 'Hours must be more than 0 and at most 24.' };
+    var lane = e.lane === 'P' ? 'P' : e.lane === 'other' ? 'other' : 'M', ids = {}, n = (state.logs || []).length + 1;
+    (state.logs || []).forEach(function (l) { ids[l.id] = true; });
+    var id = 'L' + e.date + '-' + n; while (ids[id]) id = 'L' + e.date + '-' + (++n);
+    var entry = { id: id, date: e.date, lane: lane, topic: '', hours: h, hHours: 0, attempted: 0, solved: 0, fatigue: '', sleep: '', notes: '' };
+    return { ok: true, state: Object.assign({}, state, { logs: (state.logs || []).concat([entry]) }), entry: entry };
+  }
+
+  /* ---------- planner days: habits, remove, move, rest ---------- */
+
+  var HABITS = [
+    { id: 'zetamac', name: 'Zetamac', task: 'Zetamac, 10 min' },
+    { id: 'anki', name: 'Anki', task: 'Anki, 15 min' },
+    { id: 'review', name: 'Sunday review', task: 'Weekly review, 1 h' },
+    { id: 'ga', name: 'GATE aptitude set', task: 'GATE aptitude set, 45 min' }
+  ];
+  function habitKey(id) { return 'habit:' + id; }
+  // Habit ids suggested on a weekday (0 = Monday).
+  function habitsOn(settings, weekday) {
+    var h = (settings && settings.habits) || {};
+    return HABITS.filter(function (x) { return Array.isArray(h[x.id]) && h[x.id].indexOf(weekday) >= 0; }).map(function (x) { return x.id; });
+  }
+  // The task keys shown on a day: the natural ones minus the removed, plus the ones moved in. A rest day shows none.
+  function visibleKeys(state, day, natural) {
+    var o = ((state.planner || {}).over || {})[day] || {};
+    if (o.rest) return [];
+    var hide = o.hide || [];
+    return natural.filter(function (k) { return hide.indexOf(k) < 0; }).concat((o.add || []).filter(function (k) { return natural.indexOf(k) < 0; }));
+  }
+  function setOver(state, day, fn) {
+    var pl = copyPlanner(state), cur = pl.over[day] || {}, o = { rest: !!cur.rest, hide: (cur.hide || []).slice(), add: (cur.add || []).slice() };
+    fn(o);
+    if (o.rest || o.hide.length || o.add.length) pl.over[day] = o; else delete pl.over[day];
+    return withPlanner(state, pl);
+  }
+  function drop(list, k) { var i = list.indexOf(k); if (i >= 0) list.splice(i, 1); }
+  // Remove a suggested task for that day only. A task that was moved in just goes back out.
+  function removeTask(state, day, key, natural) {
+    return setOver(state, day, function (o) {
+      if (o.add.indexOf(key) >= 0) drop(o.add, key);
+      else if (natural.indexOf(key) >= 0 && o.hide.indexOf(key) < 0) o.hide.push(key);
+    });
+  }
+  // Move a suggested task to another day of the same week. naturalOf(day) gives that day's own suggested keys.
+  function moveTask(state, key, from, to, naturalOf) {
+    if (from === to) return state;
+    var st = removeTask(state, from, key, naturalOf(from));
+    return setOver(st, to, function (o) {
+      if (o.hide.indexOf(key) >= 0) drop(o.hide, key);
+      else if (naturalOf(to).indexOf(key) < 0 && o.add.indexOf(key) < 0) o.add.push(key);
+    });
+  }
+  function setRest(state, day, on) { return setOver(state, day, function (o) { o.rest = !!on; }); }
+  function addOwnTask(state, day, text, id) {
+    var t = String(text || '').trim().slice(0, 200);
+    if (!S.isISO(day) || !t) return { ok: false, error: 'Enter a task.' };
+    var pl = copyPlanner(state);
+    pl.tasks = Object.assign({}, pl.tasks); pl.tasks[day] = (pl.tasks[day] || []).concat([{ id: id, text: t, done: false }]);
+    return { ok: true, state: withPlanner(state, pl) };
+  }
+  function removeOwnTask(state, day, id) {
+    var pl = copyPlanner(state); pl.tasks = Object.assign({}, pl.tasks);
+    pl.tasks[day] = (pl.tasks[day] || []).filter(function (t) { return t.id !== id; });
+    if (!pl.tasks[day].length) delete pl.tasks[day];
+    return withPlanner(state, pl);
+  }
+  function moveOwnTask(state, id, from, to) {
+    var t = ((state.planner || {}).tasks || {})[from] || [];
+    var task = t.filter(function (x) { return x.id === id; })[0];
+    if (!task || from === to) return state;
+    var st = removeOwnTask(state, from, id), pl = copyPlanner(st);
+    pl.tasks = Object.assign({}, pl.tasks); pl.tasks[to] = (pl.tasks[to] || []).concat([task]);
+    return withPlanner(st, pl);
+  }
+
+  /* ---------- tick to log ---------- */
+
+  var UNIT_FIELD = { pages: 'pages', chapters: 'pages', problems: 'problems', lectures: 'lectures', exercises: 'exercises' };
+  function unitField(unit) { return UNIT_FIELD[unit] || 'pages'; }
+  // Log a study task in one step. task: {key, itemId, unit, count, hours, exercises}. The entry remembers day|key so Undo or un-ticking can remove it.
+  function tickLog(state, task, day, today) {
+    var it = PC.allItems(state).filter(function (i) { return i.id === task.itemId; })[0];
+    var field = unitField(it ? it.unit : task.unit), date = day <= today ? day : today;
+    var input = { date: date, itemId: task.itemId, hours: task.hours };
+    input[field] = task.count;
+    var exField = it && it.unit === 'exercises' ? null : 'exercises';
+    if (exField && task.exercises !== '' && task.exercises !== undefined && num(task.exercises, 0) > 0) input.exercises = task.exercises;
+    var r = PC.logSession(state, input, today);
+    if (!r.ok) return r;
+    r.entry.auto = day + '|' + task.key;
+    var word = field === 'pages' ? 'pages' : field;
+    var parts = [num(task.count, 0) + ' ' + (num(task.count, 0) === 1 ? word.replace(/s$/, '') : word)];
+    if (input.exercises) parts.push(input.exercises + ' exercises');
+    parts.push(round1(num(task.hours, 0)) + ' h');
+    return { ok: true, state: r.state, entry: r.entry, summary: 'Logged ' + parts.join(', ') };
+  }
+  function autoLogs(state, auto) { return (state.logs || []).filter(function (l) { return l && l.auto === auto; }); }
+  // Remove what a tick logged (un-tick or Undo). Blocks marked done by that log follow the log again.
+  function undoTick(state, auto, today) {
+    var logs = (state.logs || []).filter(function (l) { return !(l && l.auto === auto); });
+    if (logs.length === (state.logs || []).length) return { ok: false, error: 'Nothing to undo.', state: state };
+    var next = Object.assign({}, state, { logs: logs });
+    try { var sy = PC.syncBlocks(next, today); next.blocksDone = sy.blocksDone; next.blocksAuto = sy.blocksAuto; } catch (e) { /* keep as is */ }
+    return { ok: true, state: next, removed: (state.logs || []).length - logs.length };
+  }
+
+  /* ---------- score trends ---------- */
+
+  // Every tracked score as a list of points, oldest first: Codeforces, Zetamac, mock tests, and each exit test.
+  function scoreSeries(state) {
+    var out = [];
+    [['cf', 'Codeforces'], ['zetamac', 'Zetamac'], ['mock', 'Mock tests']].forEach(function (k) {
+      out.push({ key: k[0], name: k[1], unit: k[0] === 'mock' ? '%' : '', points: PC.metricSeries(state, k[0]) });
+    });
+    var by = {};
+    PC.testScoresOf(state).filter(function (t) { return t.kind === 'exit' && t.blockId; }).forEach(function (t) { (by[t.blockId] = by[t.blockId] || []).push(t); });
+    Object.keys(by).sort().forEach(function (b) {
+      var pts = by[b].sort(function (x, y) { return x.date < y.date ? -1 : x.date > y.date ? 1 : 0; }).map(function (t) { return { id: t.id, date: t.date, value: Number(t.score), note: t.note || '', source: 'test', ref: t }; });
+      out.push({ key: 'exit:' + b, name: PC.blockName(b) + ' test', unit: '%', points: pts });
+    });
+    return out;
+  }
+  // Change from the first entry to the latest: percent (null when the first is 0), the plain difference, and a direction.
+  function trend(points) {
+    if (!points || points.length < 2) return null;
+    var first = points[0].value, last = points[points.length - 1].value, diff = last - first;
+    return { first: first, last: last, diff: round1(diff), pct: first !== 0 ? Math.round(100 * diff / Math.abs(first)) : null, dir: diff > 0 ? 'up' : diff < 0 ? 'down' : 'flat', notImproving: notImproving(points) };
+  }
+  // The last 4 entries show no gain: the newest is not above the first of those four.
+  function notImproving(points) {
+    if (!points || points.length < 4) return false;
+    var l = points.slice(-4);
+    return l[3].value <= l[0].value;
+  }
+
+  /* ---------- check-in ---------- */
+
+  function quarterOf(iso) {
+    if (!S.isISO(iso)) return '';
+    return iso.slice(0, 4) + ' Q' + (Math.floor((Number(iso.slice(5, 7)) - 1) / 3) + 1);
+  }
+  function median(a) {
+    if (!a.length) return null;
+    var s = a.slice().sort(function (x, y) { return x - y; }), m = Math.floor(s.length / 2);
+    return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+  }
+  var DL_STATUS = ['watching', 'applied', 'interview', 'result'];
+  // The numbers filled in on the Check-in page: last 91 days of hours and hard hours, Codeforces average of the last 10, Zetamac median of the last 10, deadlines by status.
+  function checkinNumbers(state, today) {
+    var from = S.addDays(today, -90), logs = (state.logs || []).filter(function (l) { return l && S.isISO(l.date) && l.date >= from && l.date <= today; });
+    function sum(k) { return round1(logs.reduce(function (s, l) { return s + num(l[k], 0); }, 0)); }
+    function last10(kind) { return (state.metrics || []).filter(function (x) { return x && x.kind === kind && S.isISO(x.date) && x.date <= today && isFinite(Number(x.value)); }).sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; }).slice(-10).map(function (x) { return Number(x.value); }); }
+    var cf = last10('cf'), z = last10('zetamac'), apps = {};
+    DL_STATUS.forEach(function (s) { apps[s] = 0; });
+    D.deadlines.filter(function (d) { return !PC.deadlineHidden(state.settings, d.id); }).forEach(function (d) {
+      var s = (state.deadlines || {})[d.id] && (state.deadlines[d.id] || {}).status; apps[DL_STATUS.indexOf(s) >= 0 ? s : 'watching']++;
+    });
+    (state.customDeadlines || []).forEach(function (d) { apps[DL_STATUS.indexOf(d.status) >= 0 ? d.status : 'watching']++; });
+    return { hours: sum('hours'), hardHours: sum('hHours'), cfAverage: cf.length ? Math.round(cf.reduce(function (a, b) { return a + b; }, 0) / cf.length) : null, zetamacMedian: median(z), applications: apps };
+  }
+  function addCheckin(state, input, id) {
+    var e = input || {};
+    if (!S.isISO(e.date)) return { ok: false, error: 'Enter a valid date.' };
+    var entry = { id: id, date: e.date, quarter: String(e.quarter || '').trim().slice(0, 40) || quarterOf(e.date), went: String(e.went || '').trim().slice(0, 2000), focus: String(e.focus || '').trim().slice(0, 2000), drop: String(e.drop || '').trim().slice(0, 2000) };
+    if (!entry.went && !entry.focus && !entry.drop) return { ok: false, error: 'Write at least one line.' };
+    return { ok: true, state: Object.assign({}, state, { checkins: (state.checkins || []).concat([entry]) }), entry: entry };
+  }
+  function deleteCheckin(state, id) { return Object.assign({}, state, { checkins: (state.checkins || []).filter(function (c) { return c.id !== id; }) }); }
+
+  /* ---------- Home extras ---------- */
+
+  function achievements(state, today) {
+    var month = today.slice(0, 7), hours = 0;
+    (state.logs || []).forEach(function (l) { if (l && S.isISO(l.date) && l.date.slice(0, 7) === month && l.date <= today) hours += num(l.hours, 0); });
+    var items = PC.itemList(state, today, { scope: 'all' }), chapters = items.filter(function (i) { return i.finished && !i.goalOff && !i.userSkip && !i.track && !i.project; }).length;
+    var cses = PC.milestoneCurrent(state, today, 'CSES solved');
+    var passed = {};
+    D.blocks.forEach(function (b) { if (typeof b.exitMin === 'number' && (PC.scorePassed(state, b.id) || PC.exitTestPassed(state, b.id))) passed[b.id] = true; });
+    return { hours: round1(hours), chapters: chapters, cses: cses || 0, tests: Object.keys(passed).length };
+  }
+  // Dated reminders from the plan (the old yellow "estimate" boxes): [{id, date, text, why, daysLeft}]. Only while GATE is on.
+  function reminders(state, today, projection) {
+    if (!PC.gateOn(state.settings)) return [];
+    var out = [], ids = PC.gateIds(state.settings);
+    if (ids.mainYear === 2029) {
+      var c = PC.gate2030Checkpoint(state, today, { projection: projection });
+      if (c && c.applies) out.push({ id: 'checkpoint', date: c.date, daysLeft: S.diffDays(c.date, today), text: 'GATE 2030 checkpoint', why: 'If the last maths and programming blocks would end after this date, the plan says to make GATE 2030 your main attempt. ' + (c.marginDays === null ? 'No data yet.' : PC.marginText(c.marginDays) + '.') });
+    } else {
+      PC.checkpoints(state, today, { projection: projection }).forEach(function (c) {
+        out.push({ id: c.id, date: c.date, daysLeft: c.daysLeft, text: c.title, why: c.action + ' This date is an estimate, not an official one.' + (c.marginDays === null ? '' : ' GATE content ends ' + marginWords(c.marginDays) + ' this date.') });
+      });
+    }
+    return out.sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+  }
+  // The three Home set-up steps and whether the card still shows.
+  function setupSteps(state, today, projection) {
+    var st = state.settings || {}, p = projection || PC.project(state, today, {});
+    var steps = [
+      { id: 'hours', done: PC.hoursSetting(st) !== null, text: 'Set hours per week' },
+      { id: 'exams', done: !!p.exam.entered, text: 'Add exam weeks' },
+      { id: 'goals', done: !!(st.setup && st.setup.goals), text: 'Choose goals' }
+    ];
+    return { steps: steps, show: !(st.setup && st.setup.dismissed) && steps.some(function (s) { return !s.done; }) };
+  }
+
+  var logic = {
+    resolveRoute: resolveRoute, THEMES: THEMES, MODES: MODES, prefsFromText: prefsFromText, resolveMode: resolveMode,
+    parseHours: parseHours, marginWords: marginWords, gateChips: gateChips,
+    weekBars: weekBars, weekSessions: weekSessions, setSessionHours: setSessionHours, deleteSession: deleteSession, addSession: addSession,
+    HABITS: HABITS, habitKey: habitKey, habitsOn: habitsOn, visibleKeys: visibleKeys, removeTask: removeTask, moveTask: moveTask, setRest: setRest,
+    addOwnTask: addOwnTask, removeOwnTask: removeOwnTask, moveOwnTask: moveOwnTask,
+    unitField: unitField, tickLog: tickLog, undoTick: undoTick, autoLogs: autoLogs,
+    scoreSeries: scoreSeries, trend: trend, notImproving: notImproving,
+    checkinNumbers: checkinNumbers, quarterOf: quarterOf, addCheckin: addCheckin, deleteCheckin: deleteCheckin, DL_STATUS: DL_STATUS,
+    achievements: achievements, reminders: reminders, setupSteps: setupSteps
+  };
+  A1.logic = logic;
+  if (typeof module !== 'undefined' && module.exports) module.exports = logic;
+})(typeof window !== 'undefined' ? window : globalThis);

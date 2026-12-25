@@ -254,11 +254,12 @@ test('risks: stale log, falling pace, and sleep/fatigue cause analysis', () => {
   assert.match(P.risks(over, '2027-02-08').find((x) => x.id === 'wellness').fix, /Volume is the likely cause/);
 });
 
-test('risks: retests due and recurring mistake tags', () => {
+test('risks: the Mistakes page is gone, so retests and mistake tags no longer raise risks (the data stays)', () => {
   const st = mk({ problems: [1, 2, 3].map((i) => ({ id: 'p' + i, date: '2027-01-01', result: 'M', tags: ['proof-gap'], resolveDone: [false, false] })) });
   const r = P.risks(st, '2027-01-20');
-  assert.ok(r.find((x) => x.id === 'retests-due'));
-  assert.ok(r.find((x) => x.id === 'tag-proof-gap'));
+  assert.ok(!r.find((x) => x.id === 'retests-due'));
+  assert.ok(!r.find((x) => /^tag-/.test(x.id)));
+  assert.equal(st.problems.length, 3);
 });
 
 test('weekly targets are concrete units, fixed during the week, and recompute from achievement', () => {
@@ -582,7 +583,7 @@ test('plain names: blocks, lanes, plan size, margin text', () => {
   assert.equal(P.blockName('zzz'), 'zzz');
   assert.equal(P.laneName('M'), 'Maths');
   assert.equal(P.laneName('P'), 'Programming');
-  assert.deepEqual(['all', 'core', 'essential'].map(P.scopeName), ['All', 'Standard', 'Essential']);
+  assert.deepEqual(['all', 'core', 'essential'].map(P.scopeName), ['Everything', 'Must-do + extra', 'Must-do only']);
   assert.equal(P.marginText(12), '12 days to spare');
   assert.equal(P.marginText(1), '1 day to spare');
   assert.equal(P.marginText(-1), '1 day late');
@@ -616,7 +617,7 @@ test('logSession rejects bad input and keeps ids unique', () => {
   assert.match(P.logSession(st, Object.assign({}, ok, { itemId: 'nope' }), TODAY).error, /Unknown item/);
   assert.match(P.logSession(st, Object.assign({}, ok, { hours: '' }), TODAY).error, /Hours/);
   assert.match(P.logSession(st, Object.assign({}, ok, { hours: 25 }), TODAY).error, /Hours/);
-  assert.match(P.logSession(st, Object.assign({}, ok, { hHours: 2 }), TODAY).error, /H-hours/);
+  assert.match(P.logSession(st, Object.assign({}, ok, { hHours: 2 }), TODAY).error, /Hard hours/);
   assert.match(P.logSession(st, Object.assign({}, ok, { fatigue: 9 }), TODAY).error, /Fatigue/);
   assert.match(P.logSession(st, Object.assign({}, ok, { sleep: -1 }), TODAY).error, /Sleep/);
   assert.match(P.logSession(st, Object.assign({}, ok, { pages: -3 }), TODAY).error, /pages/);
@@ -752,6 +753,6 @@ test('plainNames converts whole block ids only and leaves the CSES counts string
   assert.equal(cses, 'P1 10, P2 34, P3 44, P4 52, P5 68');
   assert.equal(P.plainNames(cses), cses);
   assert.equal(P.plainNames('M5 and P13 slip'), 'Probability I and GATE mocks and revision slip');
-  assert.equal(P.plainNames('M-extra, M99, scope core'), 'Maths extras, M99, plan size Standard');
+  assert.equal(P.plainNames('M-extra, M99, scope core'), 'Maths extras, M99, covering must-do + extra');
   assert.equal(P.plainNames('see docs/06'), 'see the plan notes');
 });

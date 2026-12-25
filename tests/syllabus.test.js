@@ -51,7 +51,7 @@ test('rows show priority words, goal names, a block name and a month; skipped ro
   const books = P.syllabusBooks(mk(), TODAY);
   for (const b of books) {
     for (const r of b.rows) {
-      assert.ok(['Essential', 'Stretch', 'Optional'].includes(r.priority), r.id);
+      assert.ok(['Must-do', 'Extra', 'Optional'].includes(r.priority), r.id);
       assert.ok(r.goalNames.every((g) => ['GATE', 'Quant', 'AI/ML', 'SWE'].includes(g)) && r.goalNames.length >= 1, r.id);
       assert.ok(r.blockName && r.when.startsWith(r.blockName), r.id);
       assert.ok(/by [A-Z][a-z]{2} \d{4}$|if time allows$|done$|project hours\)$/.test(r.when), r.id + ' ' + r.when);

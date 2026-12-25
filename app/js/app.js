@@ -19,10 +19,11 @@
   var SVG_NS = 'http://www.w3.org/2000/svg';
   var CH = A1.charts;
   var BK = A1.books;
+  var L = A1.logic;
   var PRD0 = A1.data.projects;
 
   var state = store.load();
-  var ALIAS = { planner: 'targets', reports: 'log', metrics: 'milestones' };   // pages folded into others: old links still work
+  var ALIAS = { planner: 'targets', reports: 'log', metrics: 'milestones', problems: 'dashboard', review: 'checkin' };   // pages folded into others or removed: old links still work
   var lastRoute = '', prevRoute = '';
 
   var RESULTS = ['S', 'S*', 'M', 'T'];
@@ -109,6 +110,120 @@
   function chartBox(svg, caption) {
     return [el('div', { className: 'chartwrap' }, svg), caption ? el('p', { className: 'legend', text: caption }) : ''];
   }
+  // ---------- shared UI: (i) popover, menus, dialogs, toast, tabs ----------
+
+  var live = null;   // the one open popover or menu: {node, btn}
+  function closePop(back) {
+    if (!live) return;
+    var l = live; live = null;
+    if (l.node.parentNode) l.node.parentNode.removeChild(l.node);
+    l.btn.setAttribute('aria-expanded', 'false');
+    if (back && l.btn.isConnected && l.btn.focus) l.btn.focus();
+  }
+  function placePop(node, btn) {
+    var r = btn.getBoundingClientRect(), vw = root.innerWidth, vh = root.innerHeight, w = node.offsetWidth, h = node.offsetHeight;
+    var left = Math.max(8, Math.min(r.left + r.width / 2 - w / 2, vw - w - 8));
+    var top = r.bottom + 6;
+    if (top + h > vh - 8 && r.top - h - 6 > 8) top = r.top - h - 6;
+    node.style.left = left + 'px'; node.style.top = Math.max(8, top) + 'px';
+  }
+  function showPop(btn, node) {
+    closePop();
+    node.style.position = 'fixed'; node.style.visibility = 'hidden';
+    (btn.closest('dialog') || document.body).appendChild(node);
+    placePop(node, btn);
+    node.style.visibility = '';
+    live = { node: node, btn: btn };
+    btn.setAttribute('aria-expanded', 'true');
+  }
+  // (i) button: opens a small popover with the explanation. Closes on Escape, on a click outside, or on a second press.
+  // content: text, a node, or a function that returns either (built each time it opens).
+  function popover(content, label) {
+    var btn = el('button', { type: 'button', className: 'ibtn', 'aria-label': label || 'More information', 'aria-expanded': 'false', text: 'i' });
+    btn.addEventListener('click', function (ev) {
+      ev.stopPropagation();
+      if (live && live.btn === btn) { closePop(true); return; }
+      var c = typeof content === 'function' ? content() : content;
+      showPop(btn, el('div', { className: 'pop', role: 'note' }, typeof c === 'string' ? el('p', { text: c }) : c));
+    });
+    return btn;
+  }
+  function why(kids) { return popover(kids); }
+  // Small menu under a button: items [{label, fn}].
+  function openMenu(btn, title, items) {
+    if (live && live.btn === btn) { closePop(true); return; }
+    var node = el('div', { className: 'menu', role: 'menu' }, [title ? el('div', { className: 'mh', text: title }) : ''].concat(items.map(function (it) {
+      return el('button', { type: 'button', role: 'menuitem', text: it.label, onclick: function () { closePop(true); it.fn(); } });
+    })));
+    showPop(btn, node);
+    var first = node.querySelector('button'); if (first) first.focus();
+  }
+  root.document.addEventListener('keydown', function (ev) {
+    if (ev.key === 'Escape' && live) { ev.preventDefault(); ev.stopPropagation(); closePop(true); }
+  }, true);
+  root.document.addEventListener('click', function (ev) {
+    if (live && !live.node.contains(ev.target) && !live.btn.contains(ev.target)) closePop();
+  });
+  root.addEventListener('resize', function () { closePop(); });
+  root.addEventListener('scroll', function (ev) { if (live && !live.node.contains(ev.target)) closePop(); }, true);
+
+  // A modal popup. build(body, api) fills it; api.rebuild() redraws it after a change; api.close() closes it.
+  function openModal(title, build, opts) {
+    var o = opts || {}, id = 'dlg-' + uid(), opener = o.opener || document.activeElement;
+    closePop();
+    Array.prototype.forEach.call(document.querySelectorAll('dialog.dlg'), function (d) { if (d.close) d.close(); });
+    var dlg = el('dialog', { className: 'dlg ' + (o.cls || ''), 'aria-labelledby': id });
+    if (o.id) dlg.id = o.id;
+    var body = el('div', { className: 'dbody' });
+    function close() { if (dlg.close) dlg.close(); else { dlg.removeAttribute('open'); dlg.dispatchEvent(new Event('close')); } }
+    append(dlg, [el('div', { className: 'dhead' }, [el('h2', { id: id, text: title }), el('button', { type: 'button', className: 'roundbtn plain', 'aria-label': 'Close', onclick: close }, CH.icon('close'))]), body]);
+    dlg.addEventListener('close', function () {
+      closePop();
+      if (dlg.parentNode) dlg.parentNode.removeChild(dlg);
+      if (o.onclose) o.onclose();
+      if (opener && opener.isConnected && opener.focus) opener.focus();
+    });
+    dlg.addEventListener('click', function (ev) { if (ev.target === dlg) close(); });
+    document.body.appendChild(dlg);
+    var api = { dlg: dlg, body: body, close: close, rebuild: function () { body.textContent = ''; build(body, api); } };
+    api.rebuild();
+    if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open', '');
+    return api;
+  }
+
+  var toastNode = null, toastTimer = 0;
+  function clearToast() {
+    if (toastTimer) { root.clearTimeout(toastTimer); toastTimer = 0; }
+    if (toastNode && toastNode.parentNode) toastNode.parentNode.removeChild(toastNode);
+    toastNode = null;
+  }
+  // A short message at the bottom, with optional buttons: actions [{label, fn}].
+  function toast(text, actions, ms) {
+    clearToast();
+    toastNode = el('div', { className: 'toast', role: 'status' }, [el('span', { text: text })].concat((actions || []).map(function (a) {
+      return el('button', { type: 'button', text: a.label, onclick: function () { clearToast(); a.fn(); } });
+    })));
+    document.body.appendChild(toastNode);
+    toastTimer = root.setTimeout(clearToast, ms || 9000);
+  }
+
+  // Pill-shaped segmented control. kind 'tab' for page tabs, 'radio' for a choice. options: [{value, text}].
+  function seg(options, value, onpick, label, kind) {
+    var radio = kind === 'radio';
+    return el('div', { className: 'seg', role: radio ? 'radiogroup' : 'tablist', 'aria-label': label }, options.map(function (o) {
+      var on = o.value === value, p = { type: 'button', role: radio ? 'radio' : 'tab', text: o.text, onclick: function () { if (o.value !== value) onpick(o.value); } };
+      p[radio ? 'aria-checked' : 'aria-selected'] = on ? 'true' : 'false';
+      return el('button', p);
+    }));
+  }
+  function pagehead(title, sub, extra) {
+    return el('div', { className: 'pagehead' }, [el('div', { className: 'titlerow' }, [el('h2', { text: title }), extra || '']), sub ? el('p', { className: 'sub', text: sub }) : '']);
+  }
+  function cardOf(title, kids, cls, tip) {
+    return el('div', { className: 'card ' + (cls || '') }, [el('div', { className: 'cardhead' }, [el('h4', { text: title }), tip || '']), kids]);
+  }
+  function iconBadge(name) { return el('span', { className: 'rbadge' }, CH.icon(name)); }
+
   var bookById = {};
   BK.books.forEach(function (b) { bookById[b.id] = b; });
   var itemMeta = {};
@@ -137,20 +252,15 @@
   function sum(list, k) { return list.reduce(function (s, x) { return s + num(x[k], 0); }, 0); }
   function round1(n) { return Math.round(n * 10) / 10; }
   // An average that may not exist (no entry had the value): shown blank, never as 0.
+  // A stored number shown as text; a missing one (undefined, null, '') shows blank, never the word undefined.
+  function blankNum(v) { return v === undefined || v === null || v === '' ? '' : String(v); }
   function blankOr(v) { return v === null || v === undefined ? '' : String(round1(v)); }
 
   // ---------- plain wording and shared pieces ----------
 
   // Internal ids (M5, P13, scope core, docs/06) become plain names in anything shown on screen.
   function plain(text) { return PC.plainNames(text); }
-  // Margin in days as words; long spans read as months or years.
-  function marginLabel(d) {
-    if (d === null || d === undefined || !isFinite(d)) return '';
-    var a = Math.abs(d);
-    if (a < 120) return PC.marginText(d);
-    return (a < 730 ? 'about ' + Math.round(a / 30.4) + ' months' : 'about ' + (Math.round(a / 36.5) / 10) + ' years') + (d > 0 ? ' to spare' : ' late');
-  }
-  function why(kids) { return el('details', { className: 'why' }, [el('summary', { text: 'Why?' }), el('div', null, kids)]); }
+  function marginLabel(d) { return L.marginWords(d); }
   function chipc(text, cls) { return el('span', { className: 'chip ' + cls, text: text }); }
   var STATUS_TEXT = { overdue: 'Past plan date', current: 'In progress', upcoming: 'Not started', done: 'Done', skipped: 'Skipped (goals)' };
   function statusChip(st) { return chipc(STATUS_TEXT[st] || st, String(st).toLowerCase().replace(/[^a-z]+/g, '-')); }
@@ -159,7 +269,7 @@
 
   // Width in px for a chart that fills `share` of the page content, so text stays readable on phones.
   function chartW(share) {
-    var w = root.innerWidth || 1024, avail = Math.min(1056, w >= 900 ? w - 232 - 64 : w - 32);
+    var w = root.innerWidth || 1024, avail = Math.min(928, w - 32);
     return Math.max(260, Math.floor(avail * (share || 1) - 34));
   }
 
@@ -188,59 +298,26 @@
   function ringBox(frac, center, name, sub, extra) {
     return el('div', { className: 'ringbox' }, [CH.ring(frac, { center: center, label: name + ': ' + sub }), el('div', { className: 'rn', text: name }), el('div', { className: 'rs', text: sub }), extra || '']);
   }
-  // Hours ring, one ring per unit target, one tick ring per exit test. max limits the count.
+  // Hours ring, then up to `max` subject rings (the biggest targets first). Tests are task chips on Targets, not rings.
   function weekRings(wt, wr, max) {
-    var boxes = [], room = max ? max - (wt.exam || wt.beforeStart || !(wt.hours > 0) ? 0 : 1) - wt.tests.length : 99;
+    var boxes = [];
     if (!wt.exam && !wt.beforeStart && wt.hours > 0) {
       var hp = wr.hours / wt.hours;
       boxes.push(ringBox(hp, Math.round(100 * Math.min(hp, 9.99)) + '%', 'Hours', round1(wr.hours) + ' of ' + wt.hours + ' h'));
     }
-    wt.targets.slice(0, Math.max(0, room)).forEach(function (t) {
+    wt.targets.slice(0, Math.max(0, max || 3)).forEach(function (t) {
       var s = targetShape(t), f = t.units > 0 ? t.done / t.units : 0;
-      boxes.push(ringBox(f, Math.round(100 * Math.min(f, 9.99)) + '%', PC.itemLabel(t.itemId), s.done + ' of ' + s.goal + ' ' + s.unit));
-    });
-    wt.tests.forEach(function (t) {
-      var on = !!t.done;
-      boxes.push(ringBox(on ? 1 : 0, on ? 'Done' : 'To do', 'Exit test: ' + PC.blockName(t.blockId), '',
-        el('label', { className: 'check' }, [tick(t.key, 'Passed the exit test for ' + PC.blockName(t.blockId)), 'Passed'])));
+      boxes.push(ringBox(f, Math.round(100 * Math.min(f, 9.99)) + '%', shortItem(t.itemId), s.done + ' of ' + s.goal + ' ' + s.unit));
     });
     return boxes;
   }
-  function aboutGoal(extra) {
-    var gate = gateDl(gateIds().main);
-    return el('section', { className: 'about' }, [el('h3', { text: 'About this goal' }),
-      el('p', { text: (PC.gateOn(state.settings) ? 'Sit GATE ' + gateIds().mainYear + (gate ? ' (exam ' + gate.date + ')' : '') + ' with a solid maths and programming base,' : 'Build a solid maths and programming base,')+ ' and build the contest rating, C++ project and competition record that quant and software employers can check.' + (PC.gateOn(state.settings) && gateIds().mainYear === 2030 ? ' GATE 2029 is an optional practice try.' : '') + ' Two lanes run side by side: maths and programming. Each lane is a row of blocks; each block is a few chapters or lectures plus a timed test.' }),
-      extra || '',
-      el('p', null, [el('a', { href: '#milestones', text: 'Milestones' }), ' | ', el('a', { href: '#timeline', text: 'Timeline' }), ' | ', el('a', { href: '#syllabus', text: 'Syllabus' }), ' | ', el('a', { href: '#projects', text: 'Projects' })])]);
-  }
-  function fitShort(g, p) {
-    if (!g) return 'The GATE date is missing from the plan data.';
-    var tail = p.hours.usingPlan ? ' This uses a reference pace until two weeks are logged.' : '';
-    return (g.likely >= 0 ? 'At this pace the plan finishes ' + approx(g.likely) + ' before GATE ' + g.year + '.' : 'At this pace the plan finishes ' + approx(g.likely) + ' after GATE ' + g.year + '.') + tail;
-  }
-  // Small second line: the other GATE year, shown as practice while 2030 is the main attempt.
-  function practiceLine(gp) {
-    if (!gp) return '';
-    var main = gateIds().mainYear === gp.year;
-    return 'GATE ' + gp.year + (main ? '' : ' (practice)') + ': ' + approx(gp.likely) + (gp.likely >= 0 ? ' before' : ' after');
-  }
+
   function mergedRisks(today) {
     var c = derived(today);
     if (!c.mr) c.mr = PC.mergeRisks(riskList(today));
     return c.mr;
   }
   function riskMargin(r) { return r.marginDays === null || r.marginDays === undefined ? '' : marginLabel(r.marginDays); }
-  function riskRow(r) {
-    return el('details', { className: 'rrow ' + r.severity }, [
-      el('summary', null, [chip(r.severity), el('span', { className: 'rt', text: plain(r.title), title: plain(r.title) }), el('span', { className: 'rm', text: riskMargin(r) }), el('span', { className: 'rf', text: plain(r.fix) })]),
-      el('div', { className: 'rbody' }, [
-        el('p', null, [el('b', { text: 'What to do: ' }), plain(r.fix)]),
-        el('p', null, [el('b', { text: 'Evidence: ' }), plain(r.evidence)]),
-        r.blockIds ? el('p', { className: 'muted', text: 'Blocks involved: ' + r.blockIds.map(PC.blockName).join(', ') + '.' }) : '',
-        r.href ? el('p', null, el('a', { href: r.href, text: 'Open the revision queue' })) : ''
-      ])]);
-  }
-
   // ---------- mastery (soft gate, docs/05) ----------
 
   function masteryOf(today) {
@@ -257,30 +334,6 @@
     if (PC.exitTestPending(state, blockId, done, current)) out.push(chipc('Exit test pending', 'pending'));
     return out;
   }
-  function extraText(q) {
-    if (q.extra.state === 'adding') return '+' + q.extra.hours + ' h on the plan';
-    if (q.extra.state === 'carried') return 'Carried forward: no extra time';
-    if (q.extra.state === 'ended') return '3 weeks passed: no extra time';
-    return q.status === 'low' ? 'No extra time' : 'No extra time (revise)';
-  }
-  // The Revision queue: chapters scored below 10/12, lowest first. Shown on Targets and on the Syllabus.
-  function revisionBox(today) {
-    var m = masteryOf(today), q = m.queue;
-    var kids = [el('h3', { text: 'Revision queue' })];
-    if (!q.length) kids.push(el('p', { className: 'muted', text: 'Nothing to revise. A chapter you score below 10 out of 12 is listed here, lowest first.' }));
-    else {
-      kids.push(el('p', { className: 'muted', text: 'Chapters scored below 10 out of 12, lowest first. A score of 8 to 9 means revise it soon. Below 8 adds 25% of the chapter\'s time to the plan, up to 3 weeks a block; the extra time stops 3 weeks after its block ends, or when you carry it forward. A chapter stays here until it scores 8 or more.' }));
-      kids.push(table(['Score', 'Chapter', 'Why', 'Plan', ''], q.map(function (r) {
-        var btn = r.extra.state === 'adding' && r.status === 'low' ? el('button', { type: 'button', className: 'small', text: 'Carry forward', 'aria-label': 'Carry forward: ' + r.title, onclick: function () {
-          state.progress = PC.carryForward(state, r.id, today); commit('Carried forward: ' + r.title + '. No extra time is added; it stays in the queue until it scores 8.');
-        } }) : '';
-        return [mChip(r.status, 1, r.score), [el('a', { href: '#syllabus', text: r.title }), el('span', { className: 'msub', text: r.blockName })], r.reason || 'Weakest check not recorded', extraText(r), btn];
-      }), null, true));
-    }
-    if (m.notScored) kids.push(el('p', { className: 'muted mini', text: m.notScored + (m.notScored === 1 ? ' chapter' : ' chapters') + ' not scored. Score a finished chapter in the Syllabus (open the chapter, then "Pages, exercises, mastery, dates, notes").' }));
-    return el('div', { className: 'revq' }, kids);
-  }
-
   function showMsg(text) {
     var m = document.getElementById('msg');
     m.textContent = text || '';
@@ -425,7 +478,7 @@
   function hoursSplitText(total) {
     var sp = PC.hoursSplit(total), drills = Math.round(sp.drills), review = Math.round(sp.review * 10) / 10;
     var lanes = Math.round((sp.total - drills - review) * 10) / 10;
-    return round1(sp.total) + ' h = about ' + lanes + ' h for lanes + ' + drills + ' h drills + ' + review + ' h review';
+    return round1(sp.total) + ' h = about ' + lanes + ' h for study + ' + drills + ' h drills + ' + review + ' h review';
   }
   function days(n) { return Math.abs(n) + (Math.abs(n) === 1 ? ' day' : ' days'); }
   // Short spans stay in days; long spans read as weeks, months or years so a big number is not alarming nonsense.
@@ -438,126 +491,151 @@
   }
   // 'about 16 days' (span already says 'about' for months and years).
   function approx(n) { var t = span(n); return /^about/.test(t) ? t : 'about ' + t; }
-  function fitSentence(g, p) {
-    if (!g) return 'GATE deadline not found in the plan data.';
-    if (p && p.hours.usingPlan) {
-      return 'Based on ' + (p.hours.hoursSet ? 'your ' + p.hours.planned + ' h/week' : 'a reference ' + p.hours.planned + ' h/week (set yours in Settings)') + ' until about ' + K_MIN_WEEKS + ' weeks are logged, the plan finishes '
-        + (g.likely >= 0 ? span(g.likely) + ' before' : span(g.likely) + ' after') + ' the GATE ' + g.year + ' deadline (' + g.row.date + '). This is not your pace yet.';
-    }
-    var o = g.optimistic >= 0 ? span(g.optimistic) + ' early' : span(g.optimistic) + ' late';
-    var q = g.pessimistic >= 0 ? span(g.pessimistic) + ' early' : span(g.pessimistic) + ' late';
-    return (g.likely >= 0 ? 'At your pace the plan finishes ' + span(g.likely) + ' before' : 'At your pace the plan finishes ' + span(g.likely) + ' after')
-      + ' the GATE ' + g.year + ' deadline (' + g.row.date + '). Range: ' + o + ' to ' + q + '.';
-  }
-  function fitHelp(g, today, p) {
-    if (!g || g.likely >= 0) return '';
-    var need = PC.hoursNeeded(state, today, gateIds().main, {});
-    var s = p.hours.usingPlan ? '' : 'Why: the whole plan is sized for about ' + D.planHoursPerWeek + ' h/week (' + hoursSplitText(D.planHoursPerWeek) + '), and you are logging ' + round1(p.hours.likely) + ' h/week, so it stretches in proportion. ';
-    return s + (need !== null ? 'About ' + need + ' h/week would meet the deadline; the Risks page shows which items to cut if that is not possible.' : 'More hours alone cannot close it; the Risks page shows which items to cut.');
-  }
   function addExamWeekAt(iso, buffer) {
     state.settings.examWeeks = PC.addExamWeek(state.settings.examWeeks, iso, { buffer: !!buffer });
     commit('Exam week added (Monday to Sunday' + (buffer ? ', plus 7 buffer days' : '') + '). Projections updated.');
   }
-
-  function weekBars(today, n) {
-    var cur = S.weekStart(today), list = [], first = S.weekStart(PC.planStartOf(state, today));
-    for (var i = n - 1; i >= 0; i--) {
-      var mon = S.addDays(cur, -7 * i), rep;
-      if (mon < first) continue;
-      rep = PC.weeklyReport(state, mon, today);
-      list.push({ label: mon.slice(5), value: rep.hours, target: rep.targetHours });
+  // The what-if figure and the chips that follow it. Typing a weekly hours number re-runs the plan without saving; "Use this" saves it.
+  function chipFacts(g, p) {
+    var rows = [['Hours per week used', g.hoursUsed + ' h'], ['Work left', g.workLeft + ' h'], ['Deadline', g.date], ['Best case', marginLabel(g.best)], ['Worst case', marginLabel(g.worst)]];
+    var kids = [el('dl', null, rows.map(function (r) { return [el('dt', { text: r[0] }), el('dd', { text: r[1] })]; }))];
+    if (p && p.hours.usingPlan && PC.hoursSetting(state.settings) === null) kids.push(el('p', { className: 'muted', text: 'A reference pace until you set your hours.' }));
+    return kids;
+  }
+  function statusBox(today, opts) {
+    var o = opts || {}, p = derived(today).p, base = L.gateChips(state, today, null, { projection: p });
+    var box = el('div', { className: 'statusbox' }), row = el('div', { className: 'schips' }), res = el('span', { className: 'res', 'aria-live': 'polite' });
+    function draw(chips) {
+      row.textContent = '';
+      if (!chips.length) {
+        var a = PC.statusAnchor(state, today, p), txt = a.kind === 'hft' ? 'HFT postings \u00b7 ' + (a.daysLeft >= 0 ? 'in ' + days(a.daysLeft) : days(a.daysLeft) + ' ago') : 'Plan ends ' + a.date;
+        append(row, el('span', { className: 'sc' }, txt));
+        return;
+      }
+      chips.forEach(function (g) {
+        append(row, el('span', { className: 'sc ' + g.tone }, [g.text, popover(function () { return chipFacts(g, p); }, 'Numbers behind GATE ' + g.year)]));
+      });
     }
-    return list;
+    draw(base);
+    box.appendChild(row);
+    if (L.gateChips(state, today, null, { projection: p }).length || PC.gateOn(state.settings)) {
+      var inp = el('input', { type: 'number', min: 1, max: 80, step: 0.5, inputmode: 'decimal', 'aria-label': 'Hours per week to try', placeholder: String(round1(p.hours.likely)) });
+      var use = el('button', { type: 'button', className: 'small primary', text: 'Use this', hidden: true });
+      var timer = 0, cur = null;
+      use.addEventListener('click', function () {
+        if (cur === null) return;
+        state.settings.capacity.college = cur;
+        commit('Saved ' + cur + ' h per week');
+      });
+      inp.addEventListener('input', function () {
+        if (timer) root.clearTimeout(timer);
+        timer = root.setTimeout(function () {
+          timer = 0;
+          cur = L.parseHours(inp.value);
+          if (cur === null) { draw(base); res.textContent = inp.value === '' ? '' : 'Enter 1 to 80'; use.hidden = true; return; }
+          draw(L.gateChips(state, today, cur));
+          res.textContent = 'Not saved';
+          use.hidden = cur === PC.hoursSetting(state.settings);
+        }, 120);
+      });
+      append(box, el('div', { className: 'whatif' }, [el('label', { className: 'check' }, ['What if I study', inp, 'h/week']), res, use]));
+    }
+    return box;
   }
 
-  function hoursPrompt() {
-    var inp = el('input', { type: 'number', min: 1, max: 80, step: 0.5, placeholder: 'e.g. 15', 'aria-label': 'Hours I can study per week' });
-    return el('form', { className: 'dismiss', onsubmit: function (ev) {
-      ev.preventDefault();
-      var n = num(inp.value, 0);
-      if (!(n > 0 && n <= 80)) { showMsg('Enter hours per week between 1 and 80.'); return; }
-      state.settings.capacity.college = n;
-      commit('Weekly hours saved. Projections and targets now use ' + n + ' h/week.');
-    } }, [el('span', null, [el('b', { text: 'How many hours a week can you study? ' }), 'This is your total study time: lanes, drills and the Sunday review. Targets and the GATE check are computed from it. Until then a reference ' + D.planHoursPerWeek + ' h is used.']),
-      inp, el('button', { type: 'submit', className: 'small', text: 'Save' }), dismissBtn('hours')]);
+  function setupCard(today, sp) {
+    var steps = sp.steps, byId = {};
+    steps.forEach(function (s) { byId[s.id] = s; });
+    function tickMark(on) { return el('span', { className: 'tickc' + (on ? ' on' : ''), 'aria-hidden': 'true' }, on ? CH.icon('check') : ''); }
+    var hin = el('input', { type: 'number', min: 1, max: 80, step: 0.5, inputmode: 'decimal', 'aria-label': 'Hours per week', placeholder: 'e.g. 15' });
+    var li = [];
+    li.push(el('li', null, [tickMark(byId.hours.done), el('span', { text: byId.hours.text }), byId.hours.done ? '' : [hin, el('button', { type: 'button', className: 'small primary', text: 'Save', onclick: function () {
+      var n = L.parseHours(hin.value);
+      if (n === null) { showMsg('Enter hours per week from 1 to 80.'); return; }
+      state.settings.capacity.college = n; commit('Saved ' + n + ' h per week');
+    } })]]));
+    li.push(el('li', null, [tickMark(byId.exams.done), el('span', { text: byId.exams.text }), byId.exams.done ? '' : [el('button', { type: 'button', className: 'small', text: 'Add current week', onclick: function () { addExamWeekAt(today, false); } }),
+      el('a', { href: '#settings', text: 'Settings', onclick: function () { settingsTab = 'weeks'; } })]]));
+    li.push(el('li', null, [tickMark(byId.goals.done), el('span', { text: byId.goals.text }), byId.goals.done ? '' : [el('button', { type: 'button', className: 'small', text: 'Keep all', onclick: function () { state.settings.setup.goals = true; commit(); } }),
+      el('a', { href: '#settings', text: 'Choose', onclick: function () { settingsTab = 'plan'; state.settings.setup.goals = true; store.save(state); } })]]));
+    return el('div', { className: 'card setup span2' }, [el('div', { className: 'cardhead' }, [el('h4', { text: 'Set up' }),
+      el('button', { type: 'button', className: 'roundbtn plain', 'aria-label': 'Hide set up', onclick: function () { state.settings.setup.dismissed = true; commit(); } }, CH.icon('close'))]), el('ul', null, li)]);
   }
 
+  function trendCircle(sr, today) {
+    var t = L.trend(sr.points), txt = t.pct !== null ? (t.diff > 0 ? '+' : '') + t.pct + '%' : (t.diff > 0 ? '+' : '') + t.diff;
+    var btn = el('button', { type: 'button', className: 'trend', 'aria-label': sr.name + ': ' + txt + (t.notImproving ? ', not improving' : '') + '. Open', onclick: function (ev) { openTrend(sr, ev.currentTarget); } }, [
+      el('span', { className: 'tcirc ' + t.dir }, [txt, t.notImproving ? el('span', { className: 'chip medium tflag', text: 'not improving' }) : '']),
+      el('span', { className: 'tname', text: sr.name })]);
+    return btn;
+  }
+  function openTrend(sr, opener) {
+    openModal(sr.name, function (body, api) {
+      var cur = L.scoreSeries(state).filter(function (x) { return x.key === sr.key; })[0] || sr, pts = cur.points;
+      if (pts.length < 2) { append(body, empty('Add a second score to see the line.')); }
+      else append(body, [el('div', { className: 'chartwrap' }, CH.line(pts, { label: sr.name }))]);
+      var t = L.trend(pts);
+      if (t) append(body, el('p', { className: 'muted', text: 'First ' + t.first + ', latest ' + t.last + ' (' + (t.diff > 0 ? '+' : '') + t.diff + (t.pct !== null ? ', ' + (t.pct > 0 ? '+' : '') + t.pct + '%' : '') + ')' + (t.notImproving ? '. Last 4 entries: no gain.' : '') }));
+      append(body, table(['Date', 'Value', 'Note', ''], pts.slice().reverse().map(function (p) {
+        return [p.date, String(p.value), String(p.note || ''), el('button', { type: 'button', className: 'small danger', text: 'Delete', onclick: function () {
+          if (!root.confirm('Delete this entry?')) return;
+          if (p.source === 'test') state.testScores = state.testScores.filter(function (x) { return x.id !== p.id; });
+          else state.metrics = state.metrics.filter(function (x) { return x !== p.ref && x.id !== p.id; });
+          commit('Entry deleted');
+          if (L.scoreSeries(state).filter(function (x) { return x.key === sr.key; })[0].points.length) api.rebuild(); else api.close();
+        } })];
+      }), null, true));
+    }, { opener: opener });
+  }
+
+  // The Home page: where you are now. Setup card, status chips, this week, hours, score trends, risk line, next deadline, tiles.
   function viewDashboard(today) {
-    var c = derived(today), p = c.p, g = gateMain(today), gp = gatePractice(today);
-    var mon = S.weekStart(today), wt = PC.weeklyTargets(state, mon, today), wr = PC.weeklyReport(state, mon, today);
-    var rs = mergedRisks(today), rc = PC.riskCounts(riskList(today));
-    var out = [el('div', { className: 'pagehead' }, [el('h2', { text: 'Dashboard' }),
-      el('p', { className: 'muted mono', text: today + ' | plan started ' + PC.planStartOf(state, today) + ' | plan size ' + PC.scopeName(state.settings.scope) })])];
+    var c = derived(today), p = c.p, mon = S.weekStart(today), wt = PC.weeklyTargets(state, mon, today), wr = PC.weeklyReport(state, mon, today);
+    var out = [pagehead('Home', 'Where you are now')], cards = [];
+    var sp = L.setupSteps(state, today, p);
+    if (sp.show) cards.push(setupCard(today, sp));
+    cards.push(el('div', { className: 'card span2' }, [el('div', { className: 'cardhead' }, [el('h4', { text: 'Status' }), popover('Each chip is one GATE attempt. Tap (i) on a chip for the numbers behind it. The field below tries other weekly hours without saving.', 'About the status chips')]), statusBox(today)]));
 
-    if (PC.hoursSetting(state.settings) === null && !isDismissed('hours')) out.push(hoursPrompt());
-    if (!p.exam.entered && !isDismissed('exam')) {
-      out.push(el('div', { className: 'dismiss' }, [el('span', null, [el('b', { text: 'Exam weeks not entered. ' }), 'Dates are optimistic. ' + PC.examAllowanceText(p.exam)]),
-        el('button', { type: 'button', className: 'small', text: 'Add this week as exam week', onclick: function () { addExamWeekAt(today, false); } }),
-        el('a', { href: '#settings', text: 'Pick other weeks' }), dismissBtn('exam')]));
-    }
-
-    // Visuals first: this week's rings and hours against target.
     var weekBody;
-    if (wt.beforeStart) weekBody = el('p', { className: 'muted', text: 'The plan starts ' + PC.planStartOf(state, today) + '. Nothing is graded before then.' });
-    else if (wt.exam) weekBody = el('p', { className: 'muted', text: 'Exam week: no study target. Rest and revise lightly.' });
+    if (wt.beforeStart) weekBody = el('p', { className: 'muted', text: 'Starts ' + PC.planStartOf(state, today) });
+    else if (wt.exam) weekBody = el('p', { className: 'muted', text: 'Exam week. Rest and revise.' });
     else {
-      var rings = weekRings(wt, wr, 5);
-      weekBody = rings.length ? el('div', { className: 'rings' }, rings) : el('p', { className: 'muted', text: 'No open items this week. Add chapter totals in the Syllabus.' });
+      var rings = weekRings(wt, wr, 4);
+      weekBody = rings.length ? el('a', { className: 'cardlink', href: '#targets', 'aria-label': 'This week. Open Targets' }, el('div', { className: 'rings big' }, rings)) : el('p', { className: 'muted', text: 'Add chapter totals in the Syllabus.' });
     }
-    var weeks = weekBars(today, 8);
-    out.push(el('div', { className: 'hero' }, [
-      card('', [el('h4', { text: 'This week' }), weekBody, el('p', { className: 'mini' }, [el('a', { href: '#targets', text: 'All targets' }), ' ', why('Rings show what you have logged against the goal for the week. Goals are sized from your own pace and the weekly hours you set. Week status: ' + wt.status + '.')])]),
-      card('', [el('h4', { text: 'Hours against target, last 8 weeks' }), weeks.length ? el('div', null, CH.bars(weeks)) : el('p', { className: 'muted', text: 'Log a session to see weekly hours.' })])
-    ]));
+    cards.push(cardOf('This week', weekBody));
+    var weeks = L.weekBars(state, today, 8);
+    cards.push(cardOf('Hours, last 8 weeks', weeks.length ? el('div', null, CH.bars(weeks, { onPick: function (w, b) { openWeekHours(w.mon, b); } })) : el('p', { className: 'muted', text: 'Log a session to see hours.' }),
+      '', popover('The dashed line is your target. A bar above the line is extra time. Tap a bar to edit or add sessions for that week.', 'About the hours chart')));
 
-    // Where you are now: the current block of each lane, with its mastery and exit-test state.
-    var sched0 = schedule(today), nowRows = [];
-    D.lanes.forEach(function (l) {
-      var e = currentEntry(sched0, l.id, today);
-      if (!e || e.done || (blockDef(e.id) && blockDef(e.id).post)) return;
-      var st = statusOf(e, today), live = st === 'current' || st === 'overdue';
-      nowRows.push(el('div', { className: 'oneline' }, [el('span', { className: 't', text: PC.laneName(l.id) + ': ' + PC.blockName(e.id) + (live ? ', until ' + e.projectedEnd : ', from ' + e.projectedStart) }),
-        blockMasteryChips(e.id, today, false, live)]));
-    });
-    var mrep = masteryOf(today);
-    if (nowRows.length || mrep.notScored) {
-      out.push(card('', [el('h4', { text: 'Now' }), nowRows, mrep.notScored ? el('p', { className: 'muted mini' }, [mrep.notScored + (mrep.notScored === 1 ? ' chapter' : ' chapters') + ' not scored. ', el('a', { href: '#targets', text: 'Revision queue' })]) : '']));
+    var series = L.scoreSeries(state).filter(function (x) { return x.points.length >= 2; });
+    cards.push(el('div', { className: 'card span2' }, [el('div', { className: 'cardhead' }, [el('h4', { text: 'Score trends' }), popover('Change from your first entry to the latest. "Not improving" means the last 4 entries show no gain.', 'About score trends')]),
+      series.length ? el('div', { className: 'trends' }, series.map(function (sr) { return trendCircle(sr, today); }))
+        : el('div', { className: 'oneline' }, [el('span', { className: 't', text: 'Log a score to see trends' }), el('a', { className: 'chip tint', href: '#milestones', text: 'Log a score' })])]));
+
+    var rs = mergedRisks(today), open = rs.filter(function (r) { return r.severity !== 'info'; }), top = open[0];
+    var riskBody;
+    if (!top) riskBody = el('p', { className: 'muted', text: 'No risks' });
+    else {
+      var bits = [plain(top.title)];
+      if (top.marginDays !== null && top.marginDays !== undefined) bits.push(riskMargin(top));
+      if (top.short) bits.push(top.short + (top.marginDays < 0 && /h\/week|drop/.test(top.short) ? ' would fix it' : ''));
+      riskBody = el('a', { className: 'cardlink', href: '#risks', 'aria-label': open.length + ' risks. Open Risks' }, [el('div', { className: 'bigline' }, el('b', { text: open.length + (open.length === 1 ? ' risk' : ' risks') })),
+        el('div', { className: 'oneline' }, [chip(top.severity), el('span', { className: 't', title: bits.join(' \u00b7 '), text: bits.join(' \u00b7 ') })])]);
     }
+    cards.push(cardOf('Risks', riskBody));
 
-    // Status line, top two risks, small timeline strip, next deadline.
-    var anchor = PC.statusAnchor(state, today, p), noGate = anchor.kind !== 'gate';
-    var fitCls = noGate || !g ? 'info' : g.likely >= 0 && g.pessimistic >= 0 ? 'ok' : g.likely >= 0 ? 'medium' : 'high';
-    var top = rs.filter(function (r) { return r.severity !== 'info'; }).slice(0, 2);
-    var up = S.upcomingDeadlines(deadlines(), today)[0];
-    var gdate = gateDl(gateIds().main);
-    var rows = D.lanes.map(function (l) {
-      var bl = p.blocks.filter(function (b) { return b.lane === l.id && !b.done && !b.skipped && !(blockDef(b.id) && blockDef(b.id).post); });
-      if (!bl.length) return null;
-      return { label: PC.laneName(l.id), start: bl[0].likely.start, end: bl[bl.length - 1].likely.end, cls: l.id === 'P' ? 'p' : '' };
-    }).filter(Boolean);
-    var stripFrom = S.addDays(today, -7), stripTo = gdate ? S.addDays(gdate.date, 45) : S.addDays(anchor.date && anchor.date > today ? anchor.date : today, 45);
-    var sw = chartW(0.44), marks = [{ date: today, label: 'Today' }];
-    if (gdate) marks.push({ date: gdate.date, label: 'GATE ' + gateIds().mainYear });
-    else if (anchor.kind === 'hft') marks.push({ date: anchor.date, label: 'HFT postings' });
-    out.push(el('div', { className: 'hero' }, [
-      card(fitCls, [el('h4', { text: 'Status' }),
-        el('div', { className: 'statusline' }, [noGate ? chip(anchor.kind === 'hft' ? 'quant date' : 'plan end') : (g ? chip(g.likely >= 0 ? (g.pessimistic >= 0 ? 'fits' : 'tight') : 'late') : ''), el('span', { className: 'sentence', text: noGate ? anchorSentence(anchor) : fitShort(g, p) })]),
-        gp ? el('p', { className: 'mini muted practice', text: practiceLine(gp) }) : '',
-        why([noGate ? 'GATE is switched off in Settings (My goals), so the status line uses ' + (anchor.kind === 'hft' ? 'the next main date of your other goals.' : 'the projected end of the plan.') : [fitSentence(g, p), ' ', fitHelp(g, today, p)], ' Pace: ' + p.hours.source + '. Lanes get ' + hoursSplitText(p.hours.likely) + '. Computed from hours and units, not a fixed calendar.']),
-        el('h4', { text: rc.open + ' open risk' + (rc.open === 1 ? '' : 's') + (rc.high ? ', ' + rc.high + ' high' : ''), style: 'margin-top:10px' }),
-        top.length ? top.map(function (r) {
-          return el('div', { className: 'oneline' }, [chip(r.severity), el('a', { className: 't', href: '#risks', text: plain(r.title) }), el('span', { className: 'm', text: riskMargin(r) })]);
-        }) : el('p', { className: 'muted mini', text: 'No active risks.' }),
-        rc.open > top.length ? el('p', { className: 'mini' }, el('a', { href: '#risks', text: 'All ' + rc.open + ' open risks' })) : '']),
-      card('', [el('h4', { text: 'Plan timeline' }),
-        rows.length ? el('div', null, CH.gantt(rows, { from: stripFrom, to: stripTo, width: sw, rowH: 18, groupH: 0, labelW: sw < 400 ? 84 : 96, marks: marks, label: 'Plan timeline by lane' })) : el('p', { className: 'muted', text: 'All blocks are done.' }),
-        el('p', { className: 'mini' }, up ? [el('b', { text: 'Next deadline: ' }), shortTitle(up.title) + ', ' + up.date + ' (' + up.daysLeft + (up.daysLeft === 1 ? ' day' : ' days') + ')'] : 'No upcoming dated deadlines.'),
-        el('p', { className: 'mini' }, el('a', { href: '#timeline', text: 'Full timeline' }))])
-    ]));
-    out.push(aboutGoal());
+    var up = S.upcomingDeadlines(deadlines(), today)[0], rem = L.reminders(state, today, p).filter(function (r) { return r.daysLeft >= 0 && r.daysLeft <= 30; });
+    cards.push(cardOf('Next deadline', el('div', { className: 'nextdl' }, [up ? el('a', { href: '#deadlines', text: shortTitle(up.title) + ' \u00b7 ' + up.date + ' \u00b7 ' + days(up.daysLeft) }) : el('span', { className: 'muted', text: 'None coming up' })]
+      .concat(rem.map(function (r) { return el('span', { className: 'chip tint' }, ['Checkpoint in ' + days(r.daysLeft), popover(plain(r.why), 'About this checkpoint')]); })))));
+
+    var ac = L.achievements(state, today);
+    cards.push(el('div', { className: 'card span2' }, [el('div', { className: 'cardhead' }, el('h4', { text: 'Achieved' })), el('div', { className: 'tiles' }, [
+      tile(ac.hours, 'Hours this month'), tile(ac.chapters, 'Chapters done'), tile(ac.cses, 'CSES solved'), tile(ac.tests, 'Tests passed')])]));
+    out.push(el('div', { className: 'cards' }, cards));
     return out;
   }
+  function tile(v, label) { return el('div', { className: 'tile' }, [el('b', { text: String(v) }), el('span', { text: label })]); }
 
   // Status line when GATE is off: the HFT postings date (Quant on), else the projected end of the plan.
   function anchorSentence(a) {
@@ -578,15 +656,80 @@
     marks.push({ date: today, label: 'Today', cls: '' });
     return marks;
   }
+  // ---------- Risks ----------
 
+  function riskLine(r) {
+    var m = r.marginDays === null || r.marginDays === undefined ? '' : riskMargin(r);
+    return el('button', { type: 'button', className: 'rline', 'aria-label': plain(r.title) + (m ? ', ' + m : '') + (r.short ? ', ' + r.short : '') + '. Open details', onclick: function (ev) { openRisk(r, ev.currentTarget); } }, [
+      chip(r.severity), el('span', { className: 'rt', title: plain(r.title), text: plain(r.title) }), el('span', { className: 'rm', text: m }), el('span', { className: 'rf', text: r.short || '' })]);
+  }
+  // The numbers behind one risk, short and in label-value form.
+  function openRisk(r, opener) {
+    openModal(plain(r.title), function (body) {
+      var rows = [['How serious', r.severity]];
+      if (r.marginDays !== null && r.marginDays !== undefined) rows.push([r.marginDays < 0 ? 'Days late' : 'Days to spare', riskMargin(r).replace(/ (late|to spare)$/, '')]);
+      if (r.short) rows.push(['Fix', r.short]);
+      if (r.hoursNeeded) rows.push(['Hours needed', r.hoursNeeded + ' h/week']);
+      if (r.dropCount) rows.push(['Or drop', r.dropCount + ' extra ' + (r.dropCount === 1 ? 'chapter' : 'chapters')]);
+      if (r.blockIds) rows.push(['Parts', r.blockIds.map(PC.blockName).join(', ')]);
+      append(body, el('dl', { className: 'facts' }, rows.map(function (x) { return [el('dt', { text: x[0] }), el('dd', { text: x[1] })]; })));
+      append(body, [el('p', null, [el('b', { text: 'Why: ' }), plain(r.evidence)]), r.fix && !r.short ? el('p', null, [el('b', { text: 'Fix: ' }), plain(r.fix)]) : '']);
+      if (r.fix && r.short) append(body, el('p', { className: 'muted', text: plain(r.fix) }));
+      if (r.href) append(body, el('p', null, el('a', { href: r.href, text: 'Open Targets' })));
+    }, { opener: opener });
+  }
+  function viewRisks(today) {
+    var rs = mergedRisks(today), p = derived(today).p;
+    var out = [pagehead('Risks'), el('div', { className: 'cards' }, el('div', { className: 'card span2' }, [el('div', { className: 'cardhead' }, el('h4', { text: 'What if' })), statusBox(today)]))];
+    var open = rs.filter(function (r) { return r.severity !== 'info'; }), notes = rs.filter(function (r) { return r.severity === 'info'; });
+    out.push(open.length ? el('div', { className: 'card' }, open.map(riskLine)) : empty('No risks'));
+    if (notes.length) out.push(el('h3', { text: 'Notes' }), el('div', { className: 'card' }, notes.map(riskLine)));
+    var fb = PC.gateOn(state.settings) ? PC.fitBoth(state, today, {}) : null;
+    function fitTable(rows, year, role) {
+      var cp = year === 2029 && gateIds().mainYear === 2029;
+      out.push(el('h3', null, ['GATE ' + year + ' \u00b7 ' + role + ' ', popover('Days to spare or days late for each choice of "How much to cover". Change it in Settings, Plan.', 'About this table')]));
+      out.push(table(['Cover', 'Fits', 'Days', 'Best case', 'Worst case'].concat(cp ? ['Checkpoint'] : []), rows.map(function (r) {
+        return [PC.scopeName(r.scope), chip(r.fits ? 'fits' : 'late'), marginLabel(r.marginDays), marginLabel(r.optimistic), marginLabel(r.pessimistic)].concat(cp ? [r.checkpointTripped ? chipc('Missed', 'high') : marginLabel(r.checkpointMargin)] : []);
+      }), null, true));
+    }
+    if (fb) { fitTable(fb.main, fb.mainYear, 'main'); fitTable(fb.practice, fb.practiceYear, 'practice'); }
+    if (p.notices.length) {
+      out.push(el('details', { className: 'tablebox' }, [el('summary', { text: 'Assumptions' }), el('ul', { className: 'plain' }, p.notices.map(function (n) { return el('li', { text: plain(n) }); }))]));
+    }
+    return out;
+  }
+
+  // ---------- Timeline ----------
+
+  function setDeadline(d, k, v) {
+    if (d.seeded) { var o = state.deadlines[d.id] = state.deadlines[d.id] || {}; o[k] = v; }
+    else state.customDeadlines.forEach(function (c) { if (c.id === d.id) c[k] = v; });
+    commit();
+  }
+  // The popup behind a flag: date, notes, links and the status selector from the Deadlines page.
+  function openDeadline(id, opener) {
+    openModal('Deadline', function (body, api) {
+      var d = deadlines().filter(function (x) { return x.id === id; })[0];
+      if (!d) { append(body, empty('Deadline not found')); return; }
+      var left = d.date ? S.diffDays(d.date, todayISO()) : null;
+      append(body, [el('h3', { text: shortTitle(d.title) }),
+        el('dl', { className: 'facts' }, [el('dt', { text: 'Date' }), el('dd', { text: d.date || 'weekly' }), el('dt', { text: 'Left' }), el('dd', { text: left === null ? '' : left < 0 ? 'passed' : days(left) })]),
+        d.note ? el('p', { className: 'muted', text: d.note }) : '',
+        d.links.length ? el('p', null, d.links.map(function (l, i) { return [i ? ', ' : '', link(l.label, l.url)]; })) : '',
+        el('div', { className: 'row' }, [field('Status', select(DL_STATUS, d.status, { 'aria-label': 'Status ' + d.id, onchange: function (ev) { setDeadline(d, 'status', ev.target.value); api.rebuild(); } })),
+          field('Notes', el('input', { type: 'text', value: d.notes, maxlength: 500, 'aria-label': 'Notes ' + d.id, onchange: function (ev) { setDeadline(d, 'notes', ev.target.value); } }), true)])]);
+    }, { opener: opener });
+  }
+  function timelineLegend() {
+    return el('ul', { className: 'legendlist' }, [
+      el('li', null, [el('span', { className: 'sw' }), 'Maths']), el('li', null, [el('span', { className: 'sw p' }), 'Programming']),
+      el('li', null, [el('span', { className: 'sw late' }), 'Red: ends after the exam it feeds']), el('li', { text: 'Flags: fixed deadlines. Tap one to open it.' }), el('li', { text: 'Dashed line: today' })]);
+  }
   function viewTimeline(today) {
-    var sched = schedule(today);
-    var pr = derived(today).p, ids = gateIds(), mainYear = ids.mainYear;
-    var gate = gateDl(ids.main);
-    var out = [el('div', { className: 'pagehead' }, [el('h2', { text: 'Timeline' }), el('p', { className: 'muted', text: 'When each block is projected to finish, at your pace' })])];
+    var pr = derived(today).p, ids = gateIds(), gate = gateDl(ids.main);
+    var out = [pagehead('Timeline', '', popover(timelineLegend, 'Chart key'))];
     var from = S.addDays(today < PC.planStartOf(state, today) ? today : PC.planStartOf(state, today), -7), to = gate ? S.addDays(gate.date, 60) : S.addDays(today, 900);
-    var dls = deadlines();
-    var rows = [];
+    var dls = deadlines(), rows = [];
     D.lanes.forEach(function (l) {
       pr.blocks.filter(function (b) { return b.lane === l.id && !b.done && !b.skipped; }).forEach(function (b) {
         var def = blockDef(b.id), post = !!(def && def.post);
@@ -596,29 +739,20 @@
       });
     });
     to = S.addDays(to, 21);
-    var flags = dls.filter(function (d) { return d.id !== ids.main && d.date; }).map(function (d) { return { date: d.date, label: shortTitle(d.title) }; });
+    var flags = dls.filter(function (d) { return d.id !== ids.main && d.date; }).map(function (d) { return { id: d.id, date: d.date, label: shortTitle(d.title) }; });
     var marks = gateMarks(today);
-    var w = chartW(1);
-    out.push(rows.length ? el('div', { className: 'chartwrap' }, CH.gantt(rows, { from: from, to: to, width: w, flags: flags, marks: marks, rowH: 18, label: 'Projected block dates' })) : empty('All blocks are done.'));
-    out.push(el('p', { className: 'legend' }, [el('span', { className: 'sw' }), 'Maths ', el('span', { className: 'sw p' }), 'Programming. ', 'Red bars end after the GATE ' + mainYear + ' exam they feed. ' + (mainYear === 2030 ? 'GATE 2029 is a practice try. Statistics and interview prep run before the final GATE revision. ' : 'Dashed bars run only if needed. Blocks after GATE 2029 are the rest of the degree: statistics and interview prep. ') + 'Hover a name for the full title. Flags are deadlines, which never move.']));
-    if (!PC.gateOn(state.settings)) {
-      out.push(el('p', { className: 'muted', text: 'GATE is switched off in Settings (My goals): GATE blocks are skipped and GATE dates are hidden.' }));
-    } else if (mainYear === 2029) {
-      var cpt = PC.gate2030Checkpoint(state, today, { projection: pr });
-      out.push(el('div', { className: 'alert' + (cpt.tripped ? ' bad' : '') }, [chipc(cpt.tripped ? 'Missed' : 'Clear', cpt.tripped ? 'high' : 'ok'), ' Checkpoint on ' + cpt.date + ': ' +
-        (cpt.marginDays === null ? 'no data yet' : marginLabel(cpt.marginDays) + ' for ' + PC.blockName('M15') + ' and ' + PC.blockName('P12')) + '. ',
-        why('GATE 2029 is the main attempt you chose. If ' + PC.blockName('M15') + ' or ' + PC.blockName('P12') + ' would end after the checkpoint date, the plan says to switch the main attempt to GATE 2030 in Settings. Dates here use your hours, your exam weeks, your logged pace and done ticks.')]));
-    } else {
-      PC.checkpoints(state, today, { projection: pr }).forEach(function (c) {
-        out.push(el('div', { className: 'alert' }, [chipc('Estimate', 'info'), ' About ' + c.date + ' (' + (c.daysLeft >= 0 ? 'in ' + days(c.daysLeft) : days(c.daysLeft) + ' ago') + '): ' + c.title + '. ' + (c.marginDays === null ? '' : 'GATE content ends ' + marginLabel(c.marginDays) + ' before this date. '),
-          why(c.action + ' This date is an estimate, not an official one.')]));
-      });
-    }
+    out.push(rows.length ? el('div', { className: 'card' }, el('div', { className: 'chartwrap' }, CH.gantt(rows, { from: from, to: to, width: chartW(1) + 20, flags: flags, marks: marks, rowH: 18, label: 'Expected end dates', onFlag: function (f, node) { openDeadline(f.id, node); } }))) : empty('All parts are done'));
+    return out;
+  }
 
+  // ---------- Syllabus, Parts tab: the part dates and checklists that used to sit under Timeline ----------
+
+  function partsTab(today) {
+    var sched = schedule(today), pr = derived(today).p, mainYear = gateIds().mainYear, dls = deadlines(), out = [];
     D.lanes.forEach(function (l) {
       var list = sched.filter(function (e) { return e.lane === l.id; });
-      out.push(el('details', { className: 'tablebox' }, [el('summary', { text: PC.laneName(l.id) + ' block dates' }),
-        table(['Block', 'Work left', 'Projected', 'Status', 'Mastery', 'Done'], list.map(function (e) {
+      out.push(el('details', { className: 'tablebox' }, [el('summary', { text: PC.laneName(l.id) + ' parts' }),
+        table(['Part', 'Work left', 'Expected', 'Status', 'Score', 'Done'], list.map(function (e) {
           var box = el('input', { type: 'checkbox', checked: !!state.blocksDone[e.id], 'aria-label': 'Done: ' + PC.blockName(e.id), onchange: function (ev) {
             var r = PC.setBlockDone(state, e.id, ev.target.checked, today);
             state.blocksDone = r.blocksDone; state.blocksAuto = r.blocksAuto; state.blocksOpen = r.blocksOpen;
@@ -630,18 +764,16 @@
             statusCell(e, today), blockMasteryChips(e.id, today, !!e.done, st === 'current' || st === 'overdue'), [box, state.blocksDone[e.id] ? ' ' + state.blocksDone[e.id] + (state.blocksAuto && state.blocksAuto[e.id] ? ' (automatic)' : '') : '']];
         }), function (i) { var st = statusOf(list[i], today); return st === 'current' || st === 'overdue' ? 'current' : ''; })]));
     });
-    out.push(el('p', { className: 'muted mini', text: 'Every date comes from one calculation: the work left in each block, divided by the lane hours you have (' + hoursSplitText(pr.hours.likely) + '), with your exam weeks taken out. Blocks with a start date wait for it. Hours you log and blocks you tick move the dates.' }));
-
     out.push(blockChecklist(sched, today));
     var conflicts = PC.conflicts(state, today, { projection: pr });
-    out.push(el('details', { className: 'tablebox' }, [el('summary', { text: 'Blocks that end after a deadline (' + conflicts.length + ')' }),
-      conflicts.length ? table(['Block', 'Projected end', 'Deadline', 'Deadline date', 'Days late'], conflicts.map(function (c) {
+    out.push(el('details', { className: 'tablebox' }, [el('summary', { text: 'Parts that end after a deadline (' + conflicts.length + ')' }),
+      conflicts.length ? table(['Part', 'Expected end', 'Deadline', 'Deadline date', 'Days late'], conflicts.map(function (c) {
         var d = dls.filter(function (x) { return x.id === c.deadlineId; })[0];
         return [PC.blockName(c.blockId), c.projectedEnd, [chipc('Late', 'conflict'), ' ', d ? d.title : c.title], c.deadlineDate, String(c.daysLate)];
-      }), null, true) : empty('None: every feeder block ends before its deadline.')]));
+      }), null, true) : empty('None: every part ends before its deadline.')]));
     out.push(el('details', { className: 'tablebox' }, [el('summary', { text: 'All deadlines (' + dls.length + ')' }),
       table(['Date', 'Deadline', 'Kind'], dls.map(function (d) { return [d.date || 'recurring', d.title, d.kind]; }), null, true)]));
-    out.push(el('details', { className: 'tablebox' }, [el('summary', { text: 'After the scheduled blocks (outline)' }),
+    out.push(el('details', { className: 'tablebox' }, [el('summary', { text: 'After these parts' }),
       table(['Period', 'Maths', 'Programming', 'Notes'], D.outlineFor(mainYear).map(function (o) { return [o.period, plain(o.laneM), plain(o.laneP), plain(o.notes)]; }), null, true)]));
     return out;
   }
@@ -649,8 +781,7 @@
   // ---------- block checklist (a collapsed section in Timeline) ----------
 
   function blockChecklist(sched, today) {
-    var kids = [el('summary', { text: 'Block checklist: what each block covers' }),
-      el('p', { className: 'muted', text: 'Per-block items, mastery and sign-off. The Syllabus lists chapters by book; this lists the work by block.' })];
+    var kids = [el('summary', { text: 'Part checklist' })];
     D.lanes.forEach(function (l) {
       kids.push(el('h4', { text: PC.laneName(l.id) + ': ' + l.title }));
       blocksNow().filter(function (b) { return b.lane === l.id; }).forEach(function (b) {
@@ -660,15 +791,15 @@
         var st = statusOf(e, today);
         kids.push(el('details', { open: st === 'current' || st === 'overdue' }, [
           el('summary', { 'data-key': 'blk-' + b.id, text: b.title + ' (' + doneN + '/' + items.length + ' done, ' + (STATUS_TEXT[st] || st).toLowerCase() + ')' }),
-          el('p', { className: 'muted', text: 'Sources: ' + plain(b.sources) + '. Exit test: ' + plain(b.exitTest) + '.' + (b.note ? ' ' + b.note : '') }),
-          table(['Item', 'Source', 'Guidance', 'Target', 'Status', 'Done on', 'Mastery /12', 'Decision'], items.map(function (it) {
+          el('p', { className: 'muted', text: 'Sources: ' + plain(b.sources) + '. Test: ' + plain(b.exitTest) + '.' + (b.note ? ' ' + plain(b.note) : '') }),
+          table(['Item', 'Source', 'Guidance', 'Target', 'Status', 'Done on', 'Score /12', 'Decision'], items.map(function (it) {
             var s = itemState(it.id);
             var sel = select(ITEM_STATUS, s.status, { 'aria-label': 'Status ' + it.id, onchange: function (ev) {
               var v = ev.target.value;
               setItem(it.id, { status: v, doneDate: v === 'done' ? (s.doneDate || today) : '' });
               commit();
             } });
-            var m = el('input', { type: 'number', min: 0, max: 12, step: 1, value: s.mastery, 'aria-label': 'Mastery ' + it.id, onchange: function (ev) {
+            var m = el('input', { type: 'number', min: 0, max: 12, step: 1, value: s.mastery, 'aria-label': 'Score ' + it.id, onchange: function (ev) {
               var v = num(ev.target.value, '');
               if (v !== '') v = Math.max(0, Math.min(12, Math.round(v)));
               setItem(it.id, { mastery: v });
@@ -816,7 +947,7 @@
       if (ev.target.value === '' || !isFinite(v) || v < 0) { showMsg('Enter a number of 0 or more.'); render(); return; }
       setProg(r.id, { exercisesDone: Math.max(0, round1(v - (it.exDone - it.exEntered))) }); commit();
     } })));
-    fields.push(field('Mastery /12', numIn(r.id, 'mastery', 'Mastery', pr.mastery === undefined ? '' : pr.mastery, null, 0, 12)));
+    fields.push(field('Score out of 12', numIn(r.id, 'mastery', 'Score', pr.mastery === undefined ? '' : pr.mastery, null, 0, 12)));
     fields.push(field('Weakest check', select([{ value: '', text: 'Not recorded' }].concat(PC.CHECKS.map(function (c) { return { value: c.id, text: c.name }; })), pr.weak || '', { 'aria-label': 'Weakest check ' + r.id, onchange: function (ev) {
       state.progress = PC.setWeakCheck(state, r.id, ev.target.value); commit();
     } })));
@@ -828,7 +959,7 @@
       if (!r.track && it.total !== null) patch[isPages ? 'pagesRead' : 'unitsDone'] = Math.max(0, round1((isPages ? it.total : (isCh ? 1 : it.total)) - it.logged));
       setProg(r.id, patch); commit('Marked finished.');
     } });
-    return el('details', { className: 'cdetails' }, [el('summary', { 'data-key': 'ced-' + r.id, text: 'Pages, exercises, mastery, dates, notes' }), el('div', { className: 'ceditor' }, [el('div', { className: 'cform' }, fields), el('div', { className: 'row' }, [mark])])]);
+    return el('details', { className: 'cdetails' }, [el('summary', { 'data-key': 'ced-' + r.id, text: 'Pages, exercises, score, dates, notes' }), el('div', { className: 'ceditor' }, [el('div', { className: 'cform' }, fields), el('div', { className: 'row' }, [mark])])]);
   }
 
   // The one line that says where a chapter's percentage comes from. Every figure is read from the same item.
@@ -848,7 +979,7 @@
 
   // Priority of one chapter: Essential, Stretch, Optional or Skip. Skip asks for a short reason. The plan's own tag is kept, so Reset works.
   function priorityControl(r) {
-    var cur = r.override ? r.override : (r.skip ? 'skip' : r.tag), names = { essential: 'Essential', stretch: 'Stretch', optional: 'Optional', skip: 'Skip (not needed)' };
+    var cur = r.override ? r.override : (r.skip ? 'skip' : r.tag), names = { essential: 'Must-do', stretch: 'Extra', optional: 'Optional', skip: 'Skip (not needed)' };
     var reason = el('input', { type: 'text', maxlength: 200, placeholder: 'Why skip it? (a few words)', 'aria-label': 'Reason to skip ' + r.title, value: r.overrideReason || '' });
     var reasonRow = el('span', { className: 'prioreason', hidden: cur !== 'skip' || !!r.override }, [reason, el('button', { type: 'button', className: 'small', text: 'Skip it', onclick: function () { apply('skip'); } })]);
     function apply(v) {
@@ -941,7 +1072,7 @@
       title: el('input', { type: 'text', maxlength: 80, required: true, value: rec ? rec.title : '' }),
       unit: select([{ value: 'pages', text: 'Pages' }, { value: 'lectures', text: 'Lectures' }, { value: 'exercises', text: 'Exercises' }, { value: 'problems', text: 'Problems' }], rec ? rec.unit : 'pages'),
       lane: select([{ value: 'M', text: 'Maths' }, { value: 'P', text: 'Programming' }], rec ? rec.lane : 'M'),
-      priority: select([{ value: 'essential', text: 'Essential' }, { value: 'stretch', text: 'Stretch' }, { value: 'optional', text: 'Optional' }], rec ? rec.priority : 'stretch'),
+      priority: select([{ value: 'essential', text: 'Must-do' }, { value: 'stretch', text: 'Extra' }, { value: 'optional', text: 'Optional' }], rec ? rec.priority : 'stretch'),
       chapters: el('textarea', { rows: 4, required: true, maxlength: 4000, placeholder: 'One chapter per line: name, total\nChapter 1, 30\nChapter 2, 45', 'aria-label': 'Chapters, one per line as name and total',
         value: rec ? rec.chapters.map(function (c) { return c.name + ', ' + c.total; }).join('\n') : '' })
     };
@@ -963,8 +1094,8 @@
       if (!clean) { showMsg('Add a title and at least one chapter with a total.'); return; }
       state.customItems = rec ? list.map(function (r) { return r.id === rec.id ? clean : r; }) : list.concat([clean]);
       editingCustom = '';
-      commit((rec ? 'Resource updated: ' : 'Resource added: ') + clean.title + '. It is scheduled after the last movable block of its lane.');
-    } }, [field('Title', f.title), field('Unit', f.unit), field('Lane', f.lane), field('Priority', f.priority),
+      commit((rec ? 'Resource updated: ' : 'Resource added: ') + clean.title + '. It is scheduled after your last chapter in that subject.');
+    } }, [field('Title', f.title), field('Unit', f.unit), field('Subject', f.lane), field('Priority', f.priority),
       el('div', { className: 'wide' }, [el('span', { text: 'Goals (none ticked: always needed)' }), el('div', { className: 'row' }, goalBoxes)]),
       field('Chapters (name, total)', f.chapters, true),
       el('button', { type: 'submit', className: 'primary', text: rec ? 'Save changes' : 'Add resource' }),
@@ -981,7 +1112,7 @@
         } })]);
     });
     return el('details', { className: 'tablebox customsec', open: !!rec }, [el('summary', { 'data-key': 'custom-add', text: 'Add your own resource' + (list.length ? ' (' + list.length + ' added)' : '') }),
-      el('p', { className: 'muted', text: 'A book, course or problem set that is not in the plan. Each chapter becomes a row in its own book above. The hours use an assumed rate per ' + 'unit until you log sessions, and the rows run after the last movable block of their lane.' }),
+
       mine.length ? el('ul', { className: 'plain' }, mine) : '', form]);
   }
 
@@ -991,10 +1122,10 @@
     var shown = books.filter(function (b) { return b.counts.needed > 0; }), hidden = books.filter(function (b) { return b.counts.needed === 0; });
     var needed = 0, done = 0;
     shown.forEach(function (b) { needed += b.counts.needed; done += b.counts.done; });
-    var out = [el('div', { className: 'pagehead' }, [el('h2', { text: 'Syllabus' }),
-      el('p', { className: 'muted', text: 'Every chapter you need to finish by the end of your degree, book by book: ' + done + ' of ' + needed + ' done.' })]),
-      el('p', { className: 'muted', text: 'Open a book to see its chapters, and a chapter to see its topics. Progress is whichever is higher: topics ticked or pages read. Mark finished ticks every topic.' }),
-      revisionBox(today), PC.gateOn(state.settings) ? gateSection(today, pr.items) : ''];
+    var out = [pagehead('Syllabus', done + ' of ' + needed + ' chapters done'),
+      seg([{ value: 'books', text: 'Books' }, { value: 'parts', text: 'Parts' }], syllabusTab, function (v) { syllabusTab = v; render(); }, 'Syllabus view', 'tab')];
+    if (syllabusTab === 'parts') return out.concat(partsTab(today));
+    out.push(revisionBox(today), PC.gateOn(state.settings) ? gateSection(today, pr.items) : '');
     shown.forEach(function (b) {
       var holder = el('div', { className: 'chapters' });
       var det = el('details', { className: 'bookbox' }, [bookSummary(b)]);
@@ -1017,13 +1148,13 @@
     var off = [];
     books.forEach(function (b) { b.goalOff.forEach(function (r) { off.push({ book: b, row: r }); }); });
     if (off.length) {
-      out.push(el('details', { className: 'notneeded' }, [el('summary', { 'data-key': 'skip-goals', text: 'Not needed (goal switched off) (' + off.length + ')' }),
-        el('p', { className: 'muted', text: 'Every goal tag of these chapters is switched off in Settings (My goals), so they are left out of the hours and dates. A chapter with another goal still on stays in the plan.' }),
+      out.push(el('details', { className: 'notneeded' }, [el('summary', { 'data-key': 'skip-goals', text: 'Not needed: goal off (' + off.length + ')' }),
+        
         el('ul', { className: 'plain' }, off.map(function (x) { return el('li', null, [el('b', { text: x.book.title + ', ' + x.row.title + ': ' }), x.row.goalNames.join(', ')]); }))]));
     }
     out.push(customSection(today));
-    out.push(el('details', { className: 'tablebox' }, [el('summary', { text: 'How mastery is scored' }),
-      el('p', { className: 'muted', text: 'Mastery is scored out of 12 with the rubric below. 10+ advance, 8-9 advance and revise, below 8 stay.' }),
+    out.push(el('details', { className: 'tablebox' }, [el('summary', { text: 'How scores work' }),
+      el('p', { className: 'muted', text: 'Score out of 12. 10 or more: move on. 8 to 9: move on and revise. Below 8: stay.' }),
       table(['Criterion', '0', '1', '2'], D.rubric.map(function (r) { return [r.criterion].concat(r.levels); }))]));
     return out;
   }
@@ -1064,77 +1195,6 @@
     var sh = targetShape(t), left = Math.max(0, sh.goal - sh.done), frac = sh.goal > 0 ? Math.min(1, left / sh.goal) : 1;
     return { itemId: t.itemId, count: Math.max(1, Math.ceil(left)), hours: Math.max(0.25, Math.round(t.hours * frac * 4) / 4), exercises: t.exercises ? Math.round(t.exercises * frac) : '' };
   }
-  function weekPlanSection(today, mon, wt) {
-    var out = [el('h3', { text: mon === S.weekStart(today) ? 'This week, day by day' : 'Week of ' + mon + ', day by day' })];
-    if (wt.beforeStart) return out.concat(empty('The plan starts ' + PC.planStartOf(state, today) + '. Nothing to do this week.'));
-    out.push(el('p', { className: 'muted', text: 'Tick a study task to log it: Log session opens with the item, the units and the hours filled in, and the task shows done once your logged units cover it. ' +
-      (wt.holiday ? 'Holiday week: ' + wt.hours + ' h. ' : wt.exam ? '' : 'Your week: ' + hoursSplitText(PC.weeklyBase(state.settings)) + '. ') + 'Drills and the review are plain ticks.' }));
-    var plan = planWeek(wt, mon), seen = [], cards = [];
-    for (var i = 0; i < 7; i++) cards.push(dayCard(plan, S.addDays(mon, i), i, today, wt, seen));
-    out.push(el('div', { className: 'days' }, cards));
-    return out;
-  }
-
-  function dayCard(plan, day, i, today, wt, seen) {
-    var busy = busyOn(day) || (wt.exam ? { label: 'Exam week' } : null);
-    var study = [], habits = [];
-    if (busy) habits.push({ key: 'busy', text: 'Busy: ' + (busy.label || 'exam/busy') + '. Drills only.' });
-    else {
-      D.lanes.forEach(function (l) {
-        var slot = plan[l.id][i];
-        if (!slot) return;
-        slot.targets.forEach(function (t) { if (seen.indexOf(t.key) < 0) { seen.push(t.key); study.push(t); } });
-      });
-    }
-    habits.push({ key: 'drills', text: 'Drills: Zetamac 10 min + Anki 15 min' });
-    if (i === 6) {
-      habits.push({ key: 'review', text: 'Sunday review (1 h): totals, re-solves, next week' });
-      var gate = deadlines().filter(function (d) { return d.id === gateIds().main; })[0];
-      if (!busy && PC.gateOn(state.settings) && day >= D.gaFromFor(gateIds().mainYear) && gate && day < gate.date) {
-        habits.push({ key: 'ga', text: 'GATE General Aptitude: one timed past-paper section (45 min)' });
-      }
-    }
-    var checks = state.planner.checks;
-    var tasks = state.planner.tasks[day] || [];
-    var input = el('input', { type: 'text', placeholder: 'Add task', 'aria-label': 'Task for ' + day, maxlength: 200 });
-    var studyLis = study.map(function (t) {
-      var sh = targetShape(t), done = t.status === 'done', line = targetLine(t);
-      return el('li', { className: 'study' + (done ? ' done' : '') }, el('label', { className: 'check' }, [
-        el('input', { type: 'checkbox', checked: done, disabled: done, 'aria-label': (done ? 'Done from your log: ' : 'Log this task: ') + line, onchange: function (ev) {
-          ev.target.checked = false;
-          openLog(ev.target, logPrefill(t));
-        } }), line + ' (' + sh.done + ' of ' + sh.goal + ' ' + sh.unit + ', about ' + t.hours + ' h) ', done ? chip('done') : '']));
-    });
-    var habitLis = habits.map(function (h) {
-      var k = day + '|' + h.key;
-      return el('li', null, el('label', { className: 'check' }, [
-        el('input', { type: 'checkbox', checked: !!checks[k], onchange: function (ev) {
-          if (ev.target.checked) checks[k] = true; else delete checks[k];
-          commit();
-        } }), h.text]));
-    });
-    return el('div', { className: 'day' + (day === today ? ' today' : '') }, [
-      el('b', { text: DAY_NAMES[i] + ' ' + day + (day === today ? ' (today)' : '') }),
-      el('ul', null, studyLis.concat(habitLis).concat(tasks.map(function (t) {
-        return el('li', null, el('label', { className: 'check' }, [
-          el('input', { type: 'checkbox', checked: !!t.done, onchange: function (ev) { t.done = ev.target.checked; commit(); } }),
-          String(t.text || ''), ' ',
-          el('button', { type: 'button', text: 'x', 'aria-label': 'Delete task', onclick: function () {
-            state.planner.tasks[day] = tasks.filter(function (x) { return x !== t; });
-            commit();
-          } })
-        ]));
-      }))),
-      el('form', { onsubmit: function (ev) {
-        ev.preventDefault();
-        var text = input.value.trim();
-        if (!text) return;
-        (state.planner.tasks[day] = tasks).push({ id: uid(), text: text, done: false });
-        commit();
-      } }, [input, el('button', { type: 'submit', text: 'Add' })])
-    ]);
-  }
-
   function viewLog(today) {
     var f = {
       date: el('input', { type: 'date', value: today, required: true }),
@@ -1153,13 +1213,13 @@
       lectures: el('input', { type: 'number', min: 0, step: 1 }),
       chapters: el('input', { type: 'number', min: 0, step: 'any' })
     };
-    var itemSel = el('select', { 'aria-label': 'Item studied' }, [el('option', { value: '', text: '(none: hours only)' })].concat(allBooks().map(function (b) {
+    var itemSel = el('select', { 'aria-label': 'Chapter studied' }, [el('option', { value: '', text: '(none: hours only)' })].concat(allBooks().map(function (b) {
       return el('optgroup', { label: b.title }, allRows().filter(function (i) { return i.book === b.id; }).map(function (i) { return el('option', { value: i.id, text: i.title }); }));
     })));
-    var unitHint = el('p', { className: 'muted', text: 'Pick an item and fill the unit that fits it (pages for page books, problems for CSES, lectures for courses). Rates and projections learn from these.' });
+    var unitHint = el('span', { className: 'sr' });
     itemSel.onchange = function () {
       var it = itemMeta[itemSel.value];
-      unitHint.textContent = it ? 'This item counts in ' + it.unit + '. Fill that field (pages also count for chapter items).' : 'Pick an item and fill the unit that fits it.';
+      unitHint.textContent = it ? 'This item counts in ' + it.unit + '.' : '';
       if (it && PC.LANE_OF[it.book]) f.lane.value = PC.LANE_OF[it.book];
     };
     var form = el('form', { onsubmit: function (ev) {
@@ -1178,10 +1238,10 @@
       state.logs.push(entry);
       commit('Log entry added.');
     } }, [
-      field('Date', f.date), field('Subject', f.lane), field('Subject / topic', f.topic), field('Total h', f.hours),
-      field('H-hours', f.hHours), field('Attempted', f.attempted), field('Solved unaided', f.solved),
-      field('Fatigue 1-5', f.fatigue), field('Sleep h', f.sleep),
-      field('Item studied', itemSel, true), unitHint,
+      field('Date', f.date), field('Subject', f.lane), field('Topic', f.topic), field('Hours', f.hours),
+      field('Hard hours', f.hHours), field('Tried', f.attempted), field('Solved alone', f.solved),
+      field('Tiredness 1-5', f.fatigue), field('Sleep h', f.sleep),
+      field('Chapter', itemSel, true), unitHint,
       field('Pages', f.pages), field('Exercises', f.exercises), field('Problems', f.problems), field('Lectures', f.lectures), field('Chapters', f.chapters),
       field('Notes', f.notes, true),
       el('button', { type: 'submit', text: 'Add entry' })
@@ -1202,16 +1262,15 @@
         blankOr(PC.averageOf(ls, 'fatigue')), blankOr(PC.averageOf(ls, 'sleep'))];
     });
 
-    return [el('h2', { text: 'Study log' })].concat(summarySection(today), [
-      el('h3', { text: 'Add an entry' }),
-      el('p', { className: 'muted', text: 'Use the Log session button for a quick entry. H-hours = time on problems you cannot yet solve easily, unaided, or under timed test conditions. Total hours are not H-hours.' }), form,
+    return [pagehead('Study log')].concat(summarySection(today), [
+      el('h3', null, ['Add an entry ', popover('Hard hours: time on problems you cannot yet solve easily, alone or under test conditions. Total hours are not hard hours.', 'About hard hours')]), form,
       el('h3', { text: 'Weekly totals' }),
-      weekRows.length ? table(['Week of', 'Maths h', 'Programming h', 'Other h', 'Total h', 'H-h', 'Attempted', 'Solved', 'Avg fatigue', 'Avg sleep'], weekRows) : empty('No entries yet.'),
+      weekRows.length ? table(['Week of', 'Maths h', 'Programming h', 'Other h', 'Total h', 'Hard h', 'Tried', 'Solved', 'Avg tired', 'Avg sleep'], weekRows) : empty('No entries yet.'),
       el('h3', { text: 'Entries' }),
-      logs.length ? table(['Date', 'Lane', 'Topic', 'Item', 'Units', 'h', 'H-h', 'Att', 'Solved', 'Fatigue', 'Sleep', 'Notes', ''], logs.map(function (l) {
+      logs.length ? table(['Date', 'Subject', 'Topic', 'Chapter', 'Amount', 'h', 'Hard h', 'Tried', 'Solved', 'Tired', 'Sleep', 'Notes', ''], logs.map(function (l) {
         var units = ['pages', 'exercises', 'problems', 'lectures', 'chapters'].filter(function (k) { return l[k] !== undefined; }).map(function (k) { return l[k] + ' ' + k; }).join(', ');
-        return [String(l.date), l.lane === 'other' ? 'Other' : l.lane ? PC.laneName(l.lane) : '', String(l.topic || ''), l.itemId && itemMeta[l.itemId] ? itemMeta[l.itemId].title : '', units, String(l.hours), String(l.hHours), String(l.attempted),
-          String(l.solved), String(l.fatigue), String(l.sleep === undefined ? '' : l.sleep), String(l.notes || ''),
+        return [String(l.date), l.lane === 'other' ? 'Other' : l.lane ? PC.laneName(l.lane) : '', String(l.topic || ''), l.itemId && itemMeta[l.itemId] ? itemMeta[l.itemId].title : '', units, String(l.hours), blankNum(l.hHours), blankNum(l.attempted),
+          blankNum(l.solved), blankNum(l.fatigue), String(l.sleep === undefined ? '' : l.sleep), String(l.notes || ''),
           el('button', { type: 'button', text: 'Delete', onclick: function () {
             if (!root.confirm('Delete this log entry?')) return;
             state.logs = state.logs.filter(function (x) { return x !== l; });
@@ -1219,67 +1278,6 @@
           } })];
       })) : empty('No entries yet.')]);
   }
-
-  function viewProblems(today) {
-    var f = {
-      date: el('input', { type: 'date', value: today, required: true }),
-      source: el('input', { type: 'text', maxlength: 200, placeholder: 'e.g. CSES 1633', required: true }),
-      technique: el('input', { type: 'text', maxlength: 200 }),
-      result: select(RESULTS, 'S'),
-      tag: select([{ value: '', text: '(none)' }].concat(D.mistakeTags), ''),
-      note: el('textarea', { maxlength: 1000, placeholder: 'For M: trigger missed, key idea, check next time' })
-    };
-    var form = el('form', { onsubmit: function (ev) {
-      ev.preventDefault();
-      if (!S.isISO(f.date.value)) { showMsg('Enter a valid date.'); return; }
-      state.problems.push({
-        id: uid(), date: f.date.value, source: f.source.value.trim(), technique: f.technique.value.trim(),
-        result: f.result.value, tags: f.tag.value ? [f.tag.value] : [], note: f.note.value.trim(),
-        resolveDone: [false, false]
-      });
-      commit(f.result.value === 'M' ? 'Problem added. Re-solves: ' + S.resolveDates(f.date.value, 'M').join(' and ') + '.' : 'Problem added.');
-    } }, [field('Date', f.date), field('Source', f.source), field('Technique', f.technique), field('Result', f.result),
-      field('Mistake tag', f.tag), field('Note', f.note, true), el('button', { type: 'submit', text: 'Add problem' })]);
-
-    var byId = {};
-    state.problems.forEach(function (p) { byId[p.id] = p; });
-    var due = S.dueOn(state.problems, today);
-    var top = S.topTags(state.problems, today);
-    var list = state.problems.slice().sort(byDate).reverse();
-
-    function resolveCell(p, i) {
-      var dates = S.resolveDates(p.date, p.result);
-      if (!dates.length) return '';
-      return el('label', { className: 'check' }, [
-        el('input', { type: 'checkbox', checked: !!p.resolveDone[i], 'aria-label': 'Re-solve ' + (i + 1) + ' done', onchange: function (ev) {
-          p.resolveDone[i] = ev.target.checked; commit();
-        } }), dates[i]]);
-    }
-
-    return [el('h2', { text: 'Problems' }),
-      el('p', { className: 'muted', text: 'S clean, S* slow/messy, M missed or needed help (re-solve at +3 and +14 days), T new technique.' }),
-      form,
-      el('h3', { text: 'Due today' }),
-      due.length ? table(['Due', 'Overdue', 'Problem', 'Which', ''], due.map(function (d) {
-        var p = byId[d.problemId];
-        return [d.due, d.daysOverdue ? [flag('OVERDUE'), ' ' + d.daysOverdue + ' d'] : 'today', String(p.source || '') + (p.technique ? ' (' + p.technique + ')' : ''),
-          d.index === 0 ? '+3 outline re-solve' : '+14 sibling problem',
-          el('button', { type: 'button', text: 'Mark done', onclick: function () { p.resolveDone[d.index] = true; commit('Re-solve marked done.'); } })];
-      })) : empty('Nothing due.'),
-      el('h3', { text: 'Top mistake tags, last 28 days' }),
-      top.length ? el('ul', { className: 'plain' }, top.map(function (t) { return el('li', { text: t.tag + ': ' + t.count }); })) : empty('No tagged problems in the last 28 days.'),
-      el('h3', { text: 'All problems' }),
-      list.length ? table(['Date', 'Source', 'Technique', 'Result', 'Tag', 'Note', 'Re-solve 1', 'Re-solve 2', ''], list.map(function (p) {
-        return [p.date, String(p.source || ''), String(p.technique || ''), String(p.result || ''), p.tags.join(', '), String(p.note || ''),
-          resolveCell(p, 0), resolveCell(p, 1),
-          el('button', { type: 'button', text: 'Delete', onclick: function () {
-            if (!root.confirm('Delete this problem?')) return;
-            state.problems = state.problems.filter(function (x) { return x !== p; });
-            commit('Problem deleted.');
-          } })];
-      })) : empty('No problems logged yet.')];
-  }
-
   function viewDeadlines(today) {
     var list = deadlines();
     function patch(d, k, v) {
@@ -1418,129 +1416,191 @@
     var m = Math.floor(s.length / 2);
     return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
   }
+  // ---------- Check-in ----------
 
-  function viewReview(today) {
-    var from = S.addDays(today, -90);
-    var logs = state.logs.filter(function (l) { return S.isISO(l.date) && l.date >= from && l.date <= today; });
-    var metric = function (k) {
-      return state.metrics.filter(function (x) { return x.kind === k && S.isISO(x.date); }).sort(byDate).slice(-10).map(function (x) { return Number(x.value); });
-    };
-    var cf = metric('cf');
-    var counts = {};
-    deadlines().forEach(function (d) { counts[d.status] = (counts[d.status] || 0) + 1; });
-    var scored = D.syllabus.filter(function (it) { var s = itemState(it.id); return s.mastery !== '' && s.mastery !== undefined; }).length;
-    var computed = [
-      ['Hours, last 91 days', String(round1(sum(logs, 'hours')))],
-      ['H-hours, last 91 days', String(round1(sum(logs, 'hHours')))],
-      ['Syllabus items with a mastery score', String(scored)],
-      ['CF rating, average of last 10', cf.length ? String(Math.round(cf.reduce(function (a, b) { return a + b; }, 0) / cf.length)) : ''],
-      ['Zetamac, median of last 10', String(median(metric('zetamac')))],
-      ['Deadlines by status', DL_STATUS.map(function (s) { return s + ' ' + (counts[s] || 0); }).join(', ')],
-      ['Avg fatigue / sleep, last 91 days', blankOr(PC.averageOf(logs, 'fatigue')) + ' / ' + blankOr(PC.averageOf(logs, 'sleep'))]
-    ];
+  function viewCheckin(today) {
+    var n = L.checkinNumbers(state, today), apps = n.applications;
+    var out = [pagehead('Check-in', 'Last 90 days')];
+    out.push(el('div', { className: 'card' }, [el('div', { className: 'cardhead' }, el('h4', { text: 'Your numbers' })), el('div', { className: 'tiles' }, [
+      tile(n.hours, 'Hours'), tile(n.hardHours, 'Hard hours'), tile(n.cfAverage === null ? '-' : n.cfAverage, 'Codeforces average'), tile(n.zetamacMedian === null ? '-' : round1(n.zetamacMedian), 'Zetamac median')]),
+      el('h4', { text: 'Applications' }), el('div', { className: 'tiles' }, L.DL_STATUS.map(function (s) { return tile(apps[s] || 0, s.charAt(0).toUpperCase() + s.slice(1)); }))]));
+    var date = el('input', { type: 'date', value: today, required: true }), fields = [['went', 'What went well'], ['focus', 'One focus next quarter'], ['drop', 'What to drop']];
+    var inputs = fields.map(function () { return el('textarea', { maxlength: 2000 }); });
+    out.push(el('div', { className: 'card' }, [el('div', { className: 'cardhead' }, el('h4', { text: 'New check-in' })), el('form', { onsubmit: function (ev) {
+      ev.preventDefault();
+      var input = { date: date.value };
+      fields.forEach(function (f, i) { input[f[0]] = inputs[i].value; });
+      var r = L.addCheckin(state, input, uid());
+      if (!r.ok) { showMsg(r.error); return; }
+      state = r.state; commit('Check-in saved');
+    } }, [field('Date', date)].concat(fields.map(function (f, i) { return field(f[1], inputs[i], true); }), [el('button', { type: 'submit', text: 'Save' })]))]));
+    var saved = state.checkins.slice().sort(byDate).reverse();
+    out.push(el('h3', { text: 'Saved' }));
+    out.push(saved.length ? saved.map(function (c) {
+      var rows = [];
+      fields.forEach(function (f) { if (c[f[0]]) rows.push([el('dt', { text: f[1] }), el('dd', { text: c[f[0]] })]); });
+      Object.keys(c.old || {}).forEach(function (k) { rows.push([el('dt', { text: k }), el('dd', { text: c.old[k] })]); });
+      return el('div', { className: 'card' }, [el('div', { className: 'cardhead' }, [el('h4', { text: (c.quarter || 'Check-in') + (c.date ? ' \u00b7 ' + c.date : '') }),
+        el('button', { type: 'button', className: 'small danger', text: 'Delete', 'aria-label': 'Delete check-in ' + (c.quarter || c.date), onclick: function () {
+          if (!root.confirm('Delete this check-in?')) return;
+          state = L.deleteCheckin(state, c.id); commit('Check-in deleted');
+        } })]), rows.length ? el('dl', { className: 'facts stack' }, rows) : el('p', { className: 'muted', text: 'Empty' })]);
+    }) : empty('No check-ins yet'));
+    return out;
+  }
 
-    var quarter = el('input', { type: 'text', maxlength: 40, placeholder: 'e.g. 2027 Q1', required: true });
-    var date = el('input', { type: 'date', value: today, required: true });
-    var inputs = D.reviewFields.map(function (rf) { return el('textarea', { maxlength: 2000, placeholder: rf.how }); });
+  // ---------- look: theme, mode, density ----------
+
+  var PREFS_KEY = 'artemis1.theme', ROUTE_KEY = 'artemis1.lastRoute';
+  var prefs = L.prefsFromText((function () { try { return root.localStorage.getItem(PREFS_KEY); } catch (e) { return null; } })());
+  function savePrefs() { try { root.localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch (e) { /* private mode: the look lasts until the tab closes */ } }
+  function applyPrefs() {
+    var h = document.documentElement, dark = root.matchMedia && root.matchMedia('(prefers-color-scheme: dark)').matches;
+    h.setAttribute('data-theme', prefs.theme);
+    h.setAttribute('data-mode', L.resolveMode(prefs.mode, dark));
+    h.setAttribute('data-density', prefs.density);
+    var meta = document.getElementById('themecolor'), v = root.getComputedStyle(h).getPropertyValue('--paper').trim();
+    if (meta && v) meta.setAttribute('content', v);
+  }
+  if (root.matchMedia) {
+    var mq = root.matchMedia('(prefers-color-scheme: dark)');
+    var onScheme = function () { if (prefs.mode === 'system') applyPrefs(); };
+    if (mq.addEventListener) mq.addEventListener('change', onScheme);
+  }
+  function setPref(k, v) { prefs[k] = v; savePrefs(); applyPrefs(); if (k === 'density') { state.settings.density = v; store.save(state); } }
+  var MODE_LABEL = [{ value: 'system', text: 'System' }, { value: 'light', text: 'Light' }, { value: 'dark', text: 'Dark' }];
+  function modeSeg(onpick) { return seg(MODE_LABEL, prefs.mode, function (v) { setPref('mode', v); onpick(); }, 'Light or dark', 'radio'); }
+  function openThemePicker(opener) {
+    openModal('Theme', function (body, api) {
+      var mode = L.resolveMode(prefs.mode, root.matchMedia && root.matchMedia('(prefers-color-scheme: dark)').matches);
+      append(body, modeSeg(function () { api.rebuild(); render(); }));
+      append(body, el('div', { className: 'themegrid' }, L.THEMES.map(function (t) {
+        return el('button', { type: 'button', className: 'tcard', 'aria-pressed': prefs.theme === t.id ? 'true' : 'false', onclick: function () { setPref('theme', t.id); api.rebuild(); render(); } }, [
+          el('span', { className: 'tprev', 'data-theme': t.id, 'data-mode': mode, style: 'background:var(--paper)' }, [el('i', { style: 'background:var(--panel)' }), el('i', { style: 'background:var(--accent)' }), el('b', { style: 'background:var(--grad)' })]),
+          el('span', { className: 'tn' }, [t.name, el('small', { text: prefs.theme === t.id ? 'In use' : '' })])]);
+      })));
+      append(body, el('div', { className: 'dactions' }, el('button', { type: 'button', className: 'primary', text: 'Done', onclick: api.close })));
+    }, { opener: opener, cls: 'themedlg', id: 'themedlg' });
+  }
+
+  // ---------- Settings ----------
+
+  var HIDE_LIST = [['targets', 'Targets'], ['timeline', 'Timeline'], ['syllabus', 'Syllabus'], ['projects', 'Projects'], ['milestones', 'Milestones'], ['risks', 'Risks'], ['deadlines', 'Deadlines'], ['log', 'Study log'], ['checkin', 'Check-in']];
+  function srow(label, control, tip, sub) {
+    return el('div', { className: 'setrow' }, [el('div', { className: 'lab' }, [label, tip ? [' ', tip] : '', sub ? el('small', { text: sub }) : '']), control]);
+  }
+  function numRow(label, value, min, max, step, onsave, tip, ph) {
+    var inp = el('input', { type: 'number', min: min, max: max, step: step, value: value === '' || value === null || value === undefined ? '' : value, 'aria-label': label, placeholder: ph || '' });
+    inp.addEventListener('change', function () { onsave(inp.value, inp); });
+    return srow(label, inp, tip);
+  }
+  function settingsPlan(today) {
+    var st = state.settings, cap = st.capacity;
+    var rows = [];
+    rows.push(numRow('Hours per week', cap.college, 1, 100, 0.5, function (v, inp) {
+      if (v === '') { cap.college = ''; commit('Cleared'); return; }
+      var n = L.parseHours(v) || (num(v, 0) > 0 && num(v, 0) <= 100 ? num(v, 0) : null);
+      if (n === null) { showMsg('Enter hours from 1 to 100.'); inp.value = cap.college; return; }
+      cap.college = n; commit('Saved');
+    }, popover('Your total study time. It sets every target and date. ' + hoursSplitText(PC.weeklyBase(st)) + '.', 'About hours per week'), 'e.g. 15'));
+    rows.push(numRow('Project hours per week', st.projectHours, 1, 40, 0.5, function (v, inp) {
+      var n = num(v, null); if (n === null || n < 1 || n > 40) { showMsg('Enter hours from 1 to 40.'); inp.value = st.projectHours; return; }
+      st.projectHours = n; commit('Saved');
+    }, popover('Extra to your study hours. Used only inside a project stage, so it never changes your study targets.', 'About project hours')));
+    var ps = el('input', { type: 'date', value: S.isISO(st.planStart) ? st.planStart : '', 'aria-label': 'Plan start' });
+    ps.addEventListener('change', function () { if (ps.value !== '' && !S.isISO(ps.value)) { showMsg('Enter a valid date.'); return; } st.planStart = ps.value; commit('Saved'); });
+    rows.push(srow('Plan start', ps, popover('Now: ' + PC.planStartOf(state, today) + (S.isISO(st.planStart) ? ' (set by you).' : ' (automatic: your first session, or today).') + ' Leave blank for automatic.', 'About plan start')));
+    var gateSel = select([{ value: '2030', text: '2030' }, { value: '2029', text: '2029' }], String(PC.gateTarget(st)), { 'aria-label': 'Main GATE attempt' });
+    gateSel.onchange = function () { st.gateTarget = Number(gateSel.value) === 2029 ? 2029 : 2030; commit('Saved'); };
+    rows.push(srow('Main GATE attempt', gateSel, popover(PC.gateTarget(st) === 2030 ? 'GATE 2030 is the main attempt. GATE 2029 is an optional practice try. Switch to 2029 only if a full mock in about Oct 2028 is strong.' : 'GATE 2029 is the main attempt. GATE 2030 is the second try.', 'About the main attempt')));
+    var scopeSel = select([{ value: 'essential', text: 'Must-do only' }, { value: 'core', text: 'Must-do + extra' }, { value: 'all', text: 'Everything' }], st.scope, { 'aria-label': 'How much to cover' });
+    scopeSel.onchange = function () { st.scope = scopeSel.value; commit('Saved'); };
+    rows.push(srow('How much to cover', scopeSel, popover('Must-do only: the chapters marked must-do. Must-do + extra adds the extra ones. Everything adds the optional ones.', 'About how much to cover')));
+    var rosen = select([{ value: '8', text: '8th' }, { value: '7', text: '7th' }, { value: 'unknown', text: 'Not sure' }], st.rosenEdition, { 'aria-label': 'Rosen edition' });
+    rosen.onchange = function () { st.rosenEdition = rosen.value; commit('Saved'); };
+    rows.push(srow('Rosen edition', rosen, popover('The chapters and pages in this app are checked for the 8th edition.', 'About the edition')));
+    rows.push(numRow('Start lower (optional)', st.startHours, 1, 80, 0.5, function (v) { st.startHours = v === '' ? '' : Math.max(1, Math.min(80, num(v, 1))); commit('Saved'); },
+      popover('Start below your weekly hours and rise 10% after each pair of good weeks.', 'About starting lower')));
+    var goals = el('div', { className: 'fieldrow' }, PC.GOAL_IDS.map(function (g) {
+      return el('label', { className: 'check' }, [el('input', { type: 'checkbox', className: 'switch', checked: PC.goalsOn(st)[g], 'aria-label': 'Goal ' + PC.GOAL_NAME[g], onchange: function (ev) {
+        if (!ev.target.checked && PC.GOAL_IDS.filter(function (x) { return x !== g && PC.goalsOn(st)[x]; }).length === 0) { showMsg('Keep at least one goal on.'); render(); return; }
+        st.goals[g] = ev.target.checked; st.setup.goals = true; commit('Saved');
+      } }), PC.GOAL_NAME[g]]);
+    }));
+    rows.push(srow('Goals', goals, popover('A chapter is left out when all its goals are off. Dates tied to a goal that is off are hidden. Nothing is deleted.', 'About goals')));
+    rows.push(srow('Decision rules', el('button', { type: 'button', className: 'small', text: 'Open', onclick: function (ev) { openRules(ev.currentTarget); } })));
+    return el('div', { className: 'card' }, rows);
+  }
+  function openRules(opener) {
+    openModal('Decision rules', function (body) { append(body, table(['When', 'Do this'], D.decisionRules.map(function (r) { return [r.trigger, plain(r.rule)]; }), null, true)); }, { opener: opener });
+  }
+  function settingsWeeks(today) {
+    var st = state.settings, items = [];
+    st.examWeeks.forEach(function (w) { items.push({ kind: 'Exam week', cls: 'medium', start: w.start, end: S.addDays(w.start, 6), extra: w.buffer ? '+7 days' : '', rm: function () { st.examWeeks = PC.removeExamWeek(st.examWeeks, w.start); commit('Removed'); } }); });
+    st.holidayWeeks.forEach(function (w) { items.push({ kind: 'Holiday', cls: 'ok', start: w.start, end: S.addDays(w.start, 6), extra: PC.holidayHours(st) + ' h', rm: function () { st.holidayWeeks = PC.removeHolidayWeek(st.holidayWeeks, w.start); commit('Removed'); } }); });
+    st.busyPeriods.forEach(function (p) { items.push({ kind: 'Busy', cls: 'low', start: p.start, end: p.end, extra: String(p.label || ''), rm: function () { st.busyPeriods = st.busyPeriods.filter(function (x) { return x !== p; }); commit('Removed'); } }); });
+    items.sort(function (a, b) { return a.start < b.start ? -1 : a.start > b.start ? 1 : 0; });
+    var list = items.length ? table(['Type', 'Dates', 'Note', ''], items.map(function (it) {
+      return [chipc(it.kind, it.cls), it.start + ' to ' + it.end, it.extra, el('button', { type: 'button', className: 'small', text: 'Remove', 'aria-label': 'Remove ' + it.kind + ' ' + it.start, onclick: it.rm })];
+    }), null, true) : empty('None yet');
+    var kind = select([{ value: 'exam', text: 'Exam week' }, { value: 'holiday', text: 'Holiday week' }, { value: 'busy', text: 'Busy period' }], 'exam', { 'aria-label': 'Type' });
+    var d1 = el('input', { type: 'date', value: today, required: true }), d2 = el('input', { type: 'date', value: today }), lab = el('input', { type: 'text', maxlength: 100, placeholder: 'e.g. Sem 2 exams' });
+    var buf = el('input', { type: 'checkbox' });
+    var f2 = field('End', d2), fl = field('Label', lab), fb = el('label', { className: 'check' }, [buf, '+7 buffer days']);
+    function sync() { f2.hidden = kind.value !== 'busy'; fl.hidden = kind.value !== 'busy'; fb.hidden = kind.value !== 'exam'; }
+    kind.addEventListener('change', sync); sync();
     var form = el('form', { onsubmit: function (ev) {
       ev.preventDefault();
-      if (!quarter.value.trim() || !S.isISO(date.value)) { showMsg('Enter a quarter label and a valid date.'); return; }
-      var fields = {};
-      D.reviewFields.forEach(function (rf, i) { fields[rf.field] = inputs[i].value.trim(); });
-      state.reviews.push({ id: uid(), quarter: quarter.value.trim(), date: date.value, fields: fields });
-      commit('Review saved.');
-    } }, [field('Quarter', quarter), field('Date', date)].concat(D.reviewFields.map(function (rf, i) {
-      return field(rf.field + ' (' + rf.how + ')', inputs[i], true);
-    })).concat([el('button', { type: 'submit', text: 'Save review' })]));
-
-    var saved = state.reviews.slice().sort(byDate).reverse().map(function (r) {
-      var fields = r.fields && typeof r.fields === 'object' ? r.fields : {};
-      return el('details', null, [el('summary', { text: String(r.quarter || '') + ' (' + String(r.date || '') + ')' }),
-        table(['Field', 'Entry'], Object.keys(fields).map(function (k) { return [k, String(fields[k])]; })),
-        el('button', { type: 'button', text: 'Delete', onclick: function () {
-          if (!root.confirm('Delete this review?')) return;
-          state.reviews = state.reviews.filter(function (x) { return x !== r; });
-          commit('Review deleted.');
-        } })]);
-    });
-
-    return [el('h2', { text: 'Quarterly review' }),
-      el('h3', { text: 'Computed from your data' }), table(['Item', 'Value'], computed),
-      el('h3', { text: 'New review' }), form,
-      el('h3', { text: 'Saved reviews' }), saved.length ? saved : empty('No reviews yet.'),
-      el('p', null, [el('a', { href: '#milestones', text: 'Milestones' }), ' (year goals and their status) have their own page.']),
-      el('h3', { text: 'Decision rules' }),
-      table(['Trigger', 'Rule'], D.decisionRules.map(function (r) { return [r.trigger, r.rule]; }))];
+      if (!S.isISO(d1.value)) { showMsg('Enter a valid date.'); return; }
+      if (kind.value === 'exam') st.examWeeks = PC.addExamWeek(st.examWeeks, d1.value, { buffer: buf.checked });
+      else if (kind.value === 'holiday') st.holidayWeeks = PC.addHolidayWeek(st.holidayWeeks, d1.value);
+      else {
+        if (!S.isISO(d2.value) || d1.value > d2.value) { showMsg('End must be on or after the start.'); return; }
+        st.busyPeriods.push({ start: d1.value, end: d2.value, label: lab.value.trim() });
+        st.busyPeriods.sort(function (a, b) { return a.start < b.start ? -1 : 1; });
+      }
+      commit('Added');
+    } }, [field('Type', kind), field('Date', d1), f2, fl, fb, el('button', { type: 'submit', text: 'Add' }), el('button', { type: 'button', text: 'Add current week', onclick: function () { addExamWeekAt(today, buf.checked); } })]);
+    return el('div', null, [el('div', { className: 'card' }, [list, form]),
+      el('div', { className: 'card' }, numRow('Hours per holiday week', st.capacity.holiday, 0, 100, 1, function (v) { st.capacity.holiday = num(v, st.capacity.holiday); commit('Saved'); },
+        popover('Holiday weeks use this figure instead of your weekly hours. Exam weeks are drills only.', 'About holiday hours')))]);
   }
-
-  // Settings > Install as an app. State comes from js/pwa.js; the block redraws itself when the browser reports a change.
-  function installSection() {
-    var P = root.ArtemisPWA || { listeners: [], subscribe: function () {} };
-    var box = el('div', { className: 'install' });
-    function fill() {
-      box.textContent = '';
-      var lines = [];
-      if (P.installed) lines.push(el('p', null, [el('b', { text: 'Installed. ' }), 'You are using the installed app.']));
-      if (P.offlineReady) lines.push(el('p', null, [el('b', { text: 'Offline ready. ' }), 'The app opens without a connection.']));
-      if (!P.secure) lines.push(el('p', { className: 'muted', text: 'Install and offline need the web address (https). This copy was opened from a file or an address without https, so it works as before and cannot install.' }));
-      if (!P.installed && P.ios) lines.push(el('p', { className: 'muted', text: 'On iPhone or iPad (Safari): tap Share, then Add to Home Screen.' }));
-      var btns = [];
-      if (P.canInstall && !P.installed) btns.push(el('button', { type: 'button', text: 'Install app', onclick: function () { P.install(); } }));
-      if (P.updateReady) btns.push(el('span', { text: 'Update available. ' }), el('button', { type: 'button', text: 'Update and reload', onclick: function () { P.applyUpdate(); } }));
-      append(box, lines);
-      if (btns.length) append(box, el('div', { className: 'row' }, btns));
-    }
-    fill();
-    if (P.subscribe) P.subscribe(function () { if (!box.isConnected) return false; fill(); });
-    return [el('h3', { text: 'Install as an app' }),
-      el('p', { className: 'muted', text: 'Install Artemis1 to open it in its own window or from your home screen. It keeps working offline.' }),
-      el('div', { role: 'status' }, box),
-      el('p', { className: 'muted', text: 'Data in the installed app is separate from the file copy and from the browser copy. Use Export JSON and Import JSON under Backup to move it.' })];
-  }
-
-  function viewSettings(today) {
+  var WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  function settingsHabits() {
     var st = state.settings;
-    var planStart = el('input', { type: 'date', value: S.isISO(st.planStart) ? st.planStart : '' });
-    var cap = {};
-    ['college', 'holiday', 'exam'].forEach(function (k) { cap[k] = el('input', { type: 'number', min: k === 'college' ? 1 : 0, max: 100, step: k === 'college' ? 0.5 : 1, value: st.capacity[k], placeholder: k === 'college' ? 'e.g. 15' : '' }); });
-    var projH = el('input', { type: 'number', min: 1, max: 40, step: 0.5, value: st.projectHours });
-    var general = el('form', { onsubmit: function (ev) {
-      ev.preventDefault();
-      if (planStart.value !== '' && !S.isISO(planStart.value)) { showMsg('Enter a valid plan start date, or clear it for automatic.'); return; }
-      st.planStart = planStart.value;
-      st.capacity.college = cap.college.value === '' ? '' : Math.max(1, Math.min(100, num(cap.college.value, 1)));
-      ['holiday', 'exam'].forEach(function (k) { st.capacity[k] = num(cap[k].value, st.capacity[k]); });
-      st.projectHours = Math.max(1, Math.min(40, num(projH.value, PRD0.hoursPerWeek)));
-      commit('Settings saved.');
-    } }, [field('Hours I can study per week', cap.college), field('Hours per week for projects', projH), field('Plan start (blank = automatic)', planStart), field('Hours per holiday week', cap.holiday),
-      field('Exam week h (shown only)', cap.exam), el('button', { type: 'submit', text: 'Save' })]);
-    var capNote = el('p', { className: 'muted', text: 'Plan start now: ' + PC.planStartOf(state, today) + (S.isISO(st.planStart) ? ' (set by you)' : ' (automatic: your first logged session, or today until you log one)') +
-      '. Your weekly hours are your total study time. They drive every target, projection and the GATE check. Fewer hours stretch every projected block. Add holiday weeks below: they use the holiday hours, so blocks move earlier. Exam weeks are drills only.' });
-    var splitNote = el('p', { className: 'muted split', id: 'hours-split' });
-    function showSplit() {
-      var h = cap.college.value === '' ? PC.weeklyBase(st) : num(cap.college.value, PC.weeklyBase(st));
-      splitNote.textContent = (cap.college.value === '' ? 'Reference week: ' : 'Your week: ') + hoursSplitText(h) + '. Drills are Zetamac and Anki, 25 min a day. Exam weeks are drills only.';
-    }
-    cap.college.addEventListener('input', showSplit);
-    showSplit();
-    var gateSel = select([{ value: '2030', text: '2030 (default)' }, { value: '2029', text: '2029' }], String(PC.gateTarget(st)));
-    gateSel.onchange = function () { st.gateTarget = Number(gateSel.value) === 2029 ? 2029 : 2030; commit('Main GATE attempt: ' + st.gateTarget + '. Dates and checks updated.'); };
-    var gateNote = el('p', { className: 'muted', text: PC.gateTarget(st) === 2030 ?
-      'GATE 2030 is the main attempt: a score from Feb 2030 is valid for 3 years and is in time for 2030 M.Tech admission. GATE 2029 is an optional practice attempt. Switch to 2029 only if a full-length mock in about Oct 2028 is strong.' :
-      'GATE 2029 is the main attempt. GATE 2030 is the second try if needed.' });
-
-    var projNote = el('p', { className: 'muted', text: 'Your study hours per week are for study only; project hours are extra. Project hours (default ' + PRD0.hoursPerWeek + ') are used only inside a project stage window, so they never change your study targets or the GATE check.' });
-    var bs = el('input', { type: 'date', required: true });
-    var be = el('input', { type: 'date', required: true });
-    var bl = el('input', { type: 'text', maxlength: 100, placeholder: 'e.g. Sem 2 end exams' });
-    var busyForm = el('form', { onsubmit: function (ev) {
-      ev.preventDefault();
-      if (!S.isISO(bs.value) || !S.isISO(be.value) || bs.value > be.value) { showMsg('Enter a valid start and end (start on or before end).'); return; }
-      st.busyPeriods.push({ start: bs.value, end: be.value, label: bl.value.trim() });
-      st.busyPeriods.sort(function (a, b) { return a.start < b.start ? -1 : 1; });
-      commit('Busy period added. Projected dates updated.');
-    } }, [field('Start', bs), field('End', be), field('Label', bl), el('button', { type: 'submit', text: 'Add busy period' })]);
-
+    return el('div', { className: 'card' }, L.HABITS.map(function (h) {
+      var on = st.habits[h.id] || [];
+      return srow(h.name, el('div', { className: 'chips wkchips', role: 'group', 'aria-label': h.name + ' days' }, WEEKDAYS.map(function (d, i) {
+        var yes = on.indexOf(i) >= 0;
+        return el('button', { type: 'button', className: 'chip' + (yes ? ' on' : ''), 'aria-pressed': yes ? 'true' : 'false', text: d, onclick: function () {
+          var list = yes ? on.filter(function (x) { return x !== i; }) : on.concat([i]).sort(function (a, b) { return a - b; });
+          st.habits[h.id] = list; commit();
+        } });
+      })), h.id === 'ga' ? popover('Runs only while GATE is on, from the start of the aptitude period until the exam.', 'About the aptitude set') : '');
+    }));
+  }
+  function settingsReminders(today) {
+    var list = L.reminders(state, today, derived(today).p);
+    return el('div', { className: 'card' }, list.length ? list.map(function (r) {
+      return el('div', { className: 'oneline' }, [el('span', { className: 'm', text: r.date }), el('span', { className: 't', text: plain(r.text) }), el('span', { className: 'm', text: r.daysLeft >= 0 ? days(r.daysLeft) : days(r.daysLeft) + ' ago' }), popover(plain(r.why), 'Why: ' + plain(r.text))]);
+    }) : empty('No reminders'));
+  }
+  function settingsLook() {
+    var st = state.settings, cur = L.THEMES.filter(function (t) { return t.id === prefs.theme; })[0];
+    var rows = [srow('Theme', el('button', { type: 'button', className: 'small', text: cur.name + ' \u00b7 Change', onclick: function (ev) { openThemePicker(ev.currentTarget); } })),
+      srow('Light or dark', modeSeg(function () { render(); })),
+      srow('Spacing', seg([{ value: 'comfortable', text: 'Comfortable' }, { value: 'compact', text: 'Compact' }], prefs.density, function (v) { setPref('density', v); render(); }, 'Spacing', 'radio'))];
+    var menu = el('div', { className: 'fieldrow' }, HIDE_LIST.map(function (it) {
+      return el('label', { className: 'check' }, [el('input', { type: 'checkbox', className: 'switch', checked: !isHidden(it[0]), 'aria-label': 'Show ' + it[1] + ' in the menu', onchange: function (ev) {
+        var list = (st.hiddenViews || []).filter(function (x) { return x !== it[0]; });
+        if (!ev.target.checked) list.push(it[0]);
+        st.hiddenViews = list; commit('Saved');
+      } }), it[1]]);
+    }));
+    rows.push(srow('Pages in the menu', menu, popover('Switch a page off to hide it from the menu. It still opens from its address and its data stays.', 'About the menu')));
+    return el('div', { className: 'card' }, rows);
+  }
+  function settingsData(today) {
     var file = el('input', { type: 'file', accept: '.json,application/json', 'aria-label': 'Import file', onchange: function (ev) {
       var fl = ev.target.files && ev.target.files[0];
       if (!fl) return;
@@ -1548,106 +1608,58 @@
       reader.onload = function () {
         var r = store.importText(String(reader.result));
         if (!r.ok) { showMsg(r.error); return; }
-        state = r.state;
-        commit('Import complete.');
+        state = r.state; commit('Import complete');
       };
       reader.onerror = function () { showMsg('Could not read the file.'); };
       reader.readAsText(fl);
     } });
+    var kids = [installSection(), el('div', { className: 'card' }, [el('div', { className: 'cardhead' }, [el('h4', { text: 'Backup' }), popover('Your data lives only in this browser. Export a backup every week.', 'About backups')])]
+      .concat(state.archived && state.archived.entries.length ? [el('p', { className: 'muted', text: state.archived.entries.length + ' archived entries are kept in your export.' })] : [],
+        store.hasRecovery() ? [el('div', { className: 'alert' }, [el('b', { text: 'Recovery copy. ' }), 'Unreadable saved data was kept (' + store.recoveryCopies().length + ', newest ' + String(store.recoveryCopies()[0].at || '').slice(0, 10) + '). ',
+          el('button', { type: 'button', text: 'Download', onclick: function () { if (!store.downloadRecovery(today)) showMsg('No recovery copy found.'); } }), ' ',
+          el('button', { type: 'button', className: 'small', text: 'Delete', onclick: function () {
+            if (!root.confirm('Delete the recovery copy? It cannot be brought back.')) return;
+            store.deleteRecovery(); commit('Deleted');
+          } })])] : [],
+        [el('div', { className: 'row' }, [el('button', { type: 'button', text: 'Export JSON', onclick: function () { store.exportFile(state, today); } }), field('Import JSON', file),
+          el('button', { type: 'button', className: 'danger', text: 'Reset all data', onclick: function () {
+            if (!root.confirm('Erase all planner data in this browser? Export first if unsure.')) return;
+            state = store.reset(); showMsg('All data reset.'); render();
+          } })])]))];
+    return el('div', null, kids);
+  }
+  // Install and offline state comes from js/pwa.js; the block redraws itself when the browser reports a change.
+  function installSection() {
+    var P = root.ArtemisPWA || { listeners: [], subscribe: function () {} };
+    var box = el('div', { className: 'install' });
+    function fill() {
+      box.textContent = '';
+      var lines = [];
+      if (P.installed) lines.push(el('p', null, [el('b', { text: 'Installed' })]));
+      if (P.offlineReady) lines.push(el('p', null, [el('b', { text: 'Works offline' })]));
+      if (!P.secure) lines.push(el('p', { className: 'muted', text: 'Install needs the https address. This copy still works.' }));
+      if (!P.installed && P.ios) lines.push(el('p', { className: 'muted', text: 'iPhone or iPad (Safari): Share, then Add to Home Screen.' }));
+      var btns = [];
+      if (P.canInstall && !P.installed) btns.push(el('button', { type: 'button', className: 'primary', text: 'Install app', onclick: function () { P.install(); } }));
+      if (P.updateReady) btns.push(el('span', { text: 'Update available. ' }), el('button', { type: 'button', className: 'primary', text: 'Update and reload', onclick: function () { P.applyUpdate(); } }));
+      append(box, lines);
+      if (btns.length) append(box, el('div', { className: 'row' }, btns));
+    }
+    fill();
+    if (P.subscribe) P.subscribe(function () { if (!box.isConnected) return false; fill(); });
+    return el('div', { className: 'card' }, [el('div', { className: 'cardhead' }, [el('h4', { text: 'Install as an app' }), popover('Open Artemis1 in its own window or from your home screen. It works offline. Data in the installed app is separate from the file copy and the browser copy: use Export and Import to move it.', 'About installing')]), el('div', { role: 'status' }, box)]);
+  }
 
-    var ew = el('input', { type: 'date', value: today, required: true });
-    var ewBuf = el('input', { type: 'checkbox' });
-    var examForm = el('form', { onsubmit: function (ev) {
-      ev.preventDefault();
-      if (!S.isISO(ew.value)) { showMsg('Enter a valid date.'); return; }
-      st.examWeeks = PC.addExamWeek(st.examWeeks, ew.value, { buffer: ewBuf.checked });
-      commit('Exam week added (Monday to Sunday). Projected dates updated.');
-    } }, [field('Any day in the exam week', ew), field('Add 7 buffer days after', ewBuf), el('button', { type: 'submit', text: 'Add exam week' }),
-      el('button', { type: 'button', text: 'Add holiday week', onclick: function () {
-        if (!S.isISO(ew.value)) { showMsg('Enter a valid date.'); return; }
-        st.holidayWeeks = PC.addHolidayWeek(st.holidayWeeks, ew.value);
-        commit('Holiday week added (Monday to Sunday, ' + PC.holidayHours(st) + ' h). Projected dates updated.');
-      } }),
-      el('button', { type: 'button', text: 'Add current week (one click)', onclick: function () { addExamWeekAt(today, ewBuf.checked); } })]);
-    var holList = st.holidayWeeks.length ? table(['Holiday week (Mon-Sun)', 'Hours', ''], st.holidayWeeks.map(function (w) {
-      return [w.start + ' to ' + S.addDays(w.start, 6) + (PC.weekIsExam(st, w.start) ? ' (also an exam week: drills only)' : ''), String(PC.holidayHours(st)), el('button', { type: 'button', text: 'Remove', onclick: function () {
-        st.holidayWeeks = PC.removeHolidayWeek(st.holidayWeeks, w.start);
-        commit('Holiday week removed.');
-      } })];
-    })) : empty('No holiday weeks yet.');
-    // My goals: switch off a goal you do not need. Chapters whose goal tags are all off leave the plan; the dates move.
-    var goalBox = el('div', { className: 'row goals' }, PC.GOAL_IDS.map(function (g) {
-      return el('label', { className: 'check' }, [el('input', { type: 'checkbox', checked: PC.goalsOn(st)[g], 'aria-label': 'Goal ' + PC.GOAL_NAME[g], onchange: function (ev) {
-        if (!ev.target.checked && PC.GOAL_IDS.filter(function (x) { return x !== g && PC.goalsOn(st)[x]; }).length === 0) { showMsg('Keep at least one goal switched on.'); render(); return; }
-        st.goals[g] = ev.target.checked;
-        commit('Goals updated. Hours and dates now follow your goals.');
-      } }), ' ' + PC.GOAL_NAME[g]]);
-    }));
-    var viewBox = el('div', { className: 'row goals' }, NAV.reduce(function (a, g) { return a.concat(g.items); }, []).filter(function (it) { return it[0] !== 'dashboard' && it[0] !== 'settings'; }).map(function (it) {
-      return el('label', { className: 'check' }, [el('input', { type: 'checkbox', checked: !isHidden(it[0]), 'aria-label': 'Show ' + it[1] + ' in the menu', onchange: function (ev) {
-        var list = (st.hiddenViews || []).filter(function (x) { return x !== it[0]; });
-        if (!ev.target.checked) list.push(it[0]);
-        st.hiddenViews = list;
-        commit('Menu updated. A hidden page still opens from its address, and its data stays.');
-      } }), ' ' + it[1]]);
-    }));
-    var examList = st.examWeeks.length ? table(['Week (Mon-Sun)', 'Buffer', ''], st.examWeeks.map(function (w) {
-      return [w.start + ' to ' + S.addDays(w.start, 6), w.buffer ? '+7 days' : 'no', el('button', { type: 'button', text: 'Remove', onclick: function () {
-        st.examWeeks = PC.removeExamWeek(st.examWeeks, w.start);
-        commit('Exam week removed.');
-      } })];
-    })) : empty('No exam weeks yet.');
-    var scopeSel = select([{ value: 'essential', text: 'Essential' }, { value: 'core', text: 'Standard' }, { value: 'all', text: 'All' }], st.scope);
-    scopeSel.onchange = function () { st.scope = scopeSel.value; commit('Plan size saved.'); };
-    var startH = el('input', { type: 'number', min: 1, max: 80, step: 0.5, value: st.startHours });
-    startH.onchange = function () { st.startHours = startH.value === '' ? '' : Math.max(1, Math.min(80, num(startH.value, 1))); commit('Ramp-up start saved.'); };
-    var rosen = select([{ value: '8', text: '8th (the app\'s data)' }, { value: '7', text: '7th' }, { value: 'unknown', text: 'Not sure' }], st.rosenEdition);
-    rosen.onchange = function () { st.rosenEdition = rosen.value; commit('Rosen edition saved.'); };
-
-    return [el('h2', { text: 'Settings' }), general, splitNote, capNote, projNote,
-      el('h3', { text: 'My goals' }),
-      el('p', { className: 'muted', text: 'Switch off a goal you do not need. A chapter is left out when all of its goal tags are off (a chapter shared with a goal that is still on stays). Hours and dates update. Fixed dates tied to a switched-off goal (GATE exam and registration, or Prosperity, QuantFest and the HFT postings) are hidden. Nothing is deleted: switch the goal on again and everything returns.' }), goalBox,
-      el('h3', { text: 'Pages in the menu' }),
-      el('p', { className: 'muted', text: 'Untick a page you do not use to hide it from the menu. Dashboard and Settings always stay. Your data is not touched.' }), viewBox,
-      el('div', { className: 'row' }, [field('Main GATE attempt', gateSel)]), gateNote,
-      el('h3', { text: 'Exam weeks and holiday weeks' }), examList, examForm,
-      el('h3', { text: 'Holiday weeks' }),
-      el('p', { className: 'muted', text: 'A holiday week (Monday to Sunday) uses the "Hours per holiday week" figure above instead of your term hours, so the plan, the weekly targets and the Dashboard chart use more time in it. Several are allowed. An exam week stays drills only.' }), holList,
-      el('div', { className: 'row' }, [field('Rosen edition', rosen), field('Plan size', scopeSel), field('Ramp-up: start lower than your weekly hours (optional)', startH)]),
-      el('h3', { text: 'Exam and busy periods' }),
-      el('p', { className: 'muted', text: 'Days inside these periods are not counted as study days. Blocks after them move later; deadlines do not. No exam weeks are set by default: add the real dates when your timetable is out.' }),
-      st.busyPeriods.length ? table(['Start', 'End', 'Label', ''], st.busyPeriods.map(function (p) {
-        return [p.start, p.end, [String(p.label || ''), p.estimate ? [' ', flag('ESTIMATE')] : ''], el('button', { type: 'button', text: 'Remove', onclick: function () {
-          st.busyPeriods = st.busyPeriods.filter(function (x) { return x !== p; });
-          commit('Busy period removed.');
-        } })];
-      })) : empty('None yet.'),
-      busyForm,
-      installSection(),
-      el('h3', { text: 'Backup' }),
-      el('p', { className: 'muted', text: 'Data lives only in this browser (localStorage). Export a backup every week.' }),
-      state.archived && state.archived.entries.length ? el('p', { className: 'muted', text: state.archived.entries.length + ' entries from removed books and blocks archived (kept in your export)' }) : '',
-      store.hasRecovery() ? el('div', { className: 'alert' }, [el('b', { text: 'Recovery copy. ' }), 'Saved data that could not be read was kept as text (' + store.recoveryCopies().length + ' copy' + (store.recoveryCopies().length === 1 ? '' : ' copies') + ', newest ' + String(store.recoveryCopies()[0].at || '').slice(0, 10) + '). Your next save does not touch it. ',
-        el('button', { type: 'button', text: 'Download recovery copy', onclick: function () { if (!store.downloadRecovery(today)) showMsg('No recovery copy found.'); } }), ' ',
-        el('button', { type: 'button', className: 'small', text: 'Delete recovery copy', onclick: function () {
-          if (!root.confirm('Delete the recovery copy? It cannot be brought back.')) return;
-          store.deleteRecovery(); commit('Recovery copy deleted.');
-        } })]) : '',
-      el('div', { className: 'row' }, [
-        el('button', { type: 'button', text: 'Export JSON', onclick: function () { store.exportFile(state, today); } }),
-        field('Import JSON', file),
-        el('button', { type: 'button', text: 'Reset all data', onclick: function () {
-          if (!root.confirm('Erase all planner data in this browser? Export first if unsure.')) return;
-          state = store.reset();
-          showMsg('All data reset.');
-          render();
-        } })
-      ])];
+  function viewSettings(today) {
+    var tabs = [{ value: 'plan', text: 'Plan' }, { value: 'weeks', text: 'Weeks' }, { value: 'habits', text: 'Habits' }, { value: 'reminders', text: 'Reminders' }, { value: 'look', text: 'Look' }, { value: 'data', text: 'Data' }];
+    if (!tabs.some(function (t) { return t.value === settingsTab; })) settingsTab = 'plan';
+    var body = settingsTab === 'plan' ? settingsPlan(today) : settingsTab === 'weeks' ? settingsWeeks(today) : settingsTab === 'habits' ? settingsHabits() : settingsTab === 'reminders' ? settingsReminders(today) : settingsTab === 'look' ? settingsLook() : settingsData(today);
+    return [pagehead('Settings'), seg(tabs, settingsTab, function (v) { settingsTab = v; render(); }, 'Settings sections', 'tab'), body];
   }
 
   // ---------- targets, risks, reports ----------
 
-  var targetWeek = 0, targetMonth = 0, reportMonth = 0;
+  var targetMonth = 0, reportMonth = 0, settingsTab = 'plan', syllabusTab = 'books';
 
   function monthOf(today, off) {
     var y = Number(today.slice(0, 4)), m = Number(today.slice(5, 7)) - 1 + off;
@@ -1659,37 +1671,241 @@
     return el('div', { className: 'row' }, [el('button', { type: 'button', className: 'small', text: 'Previous', disabled: !!prevDisabled, onclick: prev }),
       el('b', { className: 'mono', text: label }), el('button', { type: 'button', className: 'small', text: 'Next', onclick: next })]);
   }
+  // ---------- Targets: the week, day by day ----------
+
+  var targetWeek = 0, addDay = '';
+  function shortItem(id) {
+    var l = PC.itemLabel(id), m = /^(.+?) (Ch \d+\S*)/.exec(l);
+    return m ? m[1] + ' ' + m[2] : l.length > 20 ? l.slice(0, 19) + '...' : l;
+  }
+  // 'Rosen Ch 1 The Foundations: Logic and Proofs' -> 'Rosen \u00b7 Ch 1 Logic and Proofs'
+  function taskLine(t) {
+    var l = PC.itemLabel(t.itemId), m = /^(.+?) (Ch \d+\S*)\s*(.*)$/.exec(l);
+    if (m) { var title = m[3].split(':').pop().trim(); return m[1] + ' \u00b7 ' + m[2] + (title ? ' ' + title : ''); }
+    var i = l.indexOf(' ');
+    return i > 0 ? l.slice(0, i) + ' \u00b7 ' + l.slice(i + 1) : l;
+  }
+  function taskFacts(t) {
+    var s = targetShape(t), rows = [['Goal', s.goal + ' ' + s.unit], ['Done', s.done + ' ' + s.unit]];
+    if (t.exercises) rows.push(['Exercises', String(t.exercises)]);
+    rows.push(['Time', 'about ' + t.hours + ' h']);
+    var kids = [el('dl', null, rows.map(function (r) { return [el('dt', { text: r[0] }), el('dd', { text: r[1] })]; }))];
+    var pp = /pp\. [\d-]+/.exec(t.text); if (pp) kids.push(el('p', { className: 'muted', text: pp[0] }));
+    return kids;
+  }
+  // Which tasks sit on which day this week, before your changes: study tasks laid over the days, habits on their weekdays, tests on the day the block ends.
+  function weekModel(today, mon, wt) {
+    var plan = planWeek(wt, mon), seen = [], byKey = {}, natural = {}, busyBy = {}, projEnd = {};
+    derived(today).p.blocks.forEach(function (b) { projEnd[b.id] = b.likely.end; });
+    var gate = deadlines().filter(function (d) { return d.id === gateIds().main; })[0];
+    for (var i = 0; i < 7; i++) {
+      var day = S.addDays(mon, i), busy = busyOn(day) || (wt.exam ? { label: 'Exam week' } : null), keys = [];
+      if (!busy) D.lanes.forEach(function (l) {
+        var slot = plan[l.id][i];
+        if (slot) slot.targets.forEach(function (t) { if (seen.indexOf(t.key) < 0) { seen.push(t.key); byKey[t.key] = { kind: 'study', t: t }; keys.push(t.key); } });
+      });
+      L.habitsOn(state.settings, i).forEach(function (id) {
+        if (id === 'ga' && !(!busy && PC.gateOn(state.settings) && day >= D.gaFromFor(gateIds().mainYear) && gate && day < gate.date)) return;
+        var k = L.habitKey(id); byKey[k] = { kind: 'habit', id: id }; keys.push(k);
+      });
+      natural[day] = keys; busyBy[day] = busy;
+    }
+    wt.tests.forEach(function (t) {
+      var end = projEnd[t.blockId], d = end && end >= mon && end <= S.addDays(mon, 6) ? end : S.addDays(mon, 6), k = 'test:' + t.blockId;
+      byKey[k] = { kind: 'test', t: t }; natural[d].push(k);
+    });
+    return { natural: natural, byKey: byKey, busy: busyBy, naturalOf: function (d) { return natural[d] || []; } };
+  }
+
+  function tickOn(t, day, today) {
+    var pre = logPrefill(t), auto = day + '|' + t.key;
+    var r = L.tickLog(state, { key: t.key, itemId: t.itemId, unit: t.unit, count: pre.count, hours: pre.hours, exercises: pre.exercises }, day, today);
+    if (!r.ok) { showMsg(r.error); render(); return; }
+    state = r.state; commit();
+    toast(r.summary, [{ label: 'Edit', fn: function () { editAuto(auto, t); } }, { label: 'Undo', fn: function () { undoAuto(auto); } }]);
+  }
+  function undoAuto(auto) {
+    var r = L.undoTick(state, auto, todayISO());
+    if (r.ok) { state = r.state; commit(); }
+  }
+  function editAuto(auto, t) {
+    var e = L.autoLogs(state, auto)[0];
+    if (!e) return;
+    var f = L.unitField(itemMeta[e.itemId] ? itemMeta[e.itemId].unit : 'pages');
+    openLog(null, { itemId: e.itemId, count: e[f], hours: e.hours, exercises: e.exercises === undefined ? '' : e.exercises, date: e.date, replaceAuto: auto });
+  }
+
+  function tbtn(icon, label, fn) { return el('button', { type: 'button', className: 'tb', 'aria-label': label, onclick: fn }, CH.icon(icon)); }
+  function moveButton(model, day, mon, label, move) {
+    return el('button', { type: 'button', className: 'tb', 'aria-label': 'Move to another day: ' + label, 'aria-expanded': 'false', onclick: function (ev) {
+      var items = [];
+      for (var j = 0; j < 7; j++) (function (d, j) { if (d !== day) items.push({ label: DAY_NAMES[j] + ' ' + d.slice(8), fn: function () { move(d); } }); })(S.addDays(mon, j), j);
+      openMenu(ev.currentTarget, 'Move to...', items);
+    } }, CH.icon('vdots'));
+  }
+  function taskRow(model, day, key, mon, today) {
+    var info = model.byKey[key], doneAll = false, line, cb, extra = [], tt;
+    function remove() { state = L.removeTask(state, day, key, model.natural[day] || []); commit(); }
+    function move(to) { state = L.moveTask(state, key, day, to, model.naturalOf); commit(); }
+    if (info.kind === 'study') {
+      var t = info.t, auto = day + '|' + t.key, has = L.autoLogs(state, auto).length > 0;
+      doneAll = t.status === 'done' || has; line = taskLine(t);
+      cb = el('input', { type: 'checkbox', checked: doneAll, 'aria-label': 'Done: ' + line, onchange: function (ev) {
+        if (ev.target.checked) { tickOn(t, day, today); return; }
+        if (has) { undoAuto(auto); return; }
+        ev.target.checked = true;
+        toast('This comes from your logged sessions. Delete them in Study log to undo.');
+      } });
+      extra.push(popover(function () { return taskFacts(t); }, 'Amount for ' + line));
+    } else if (info.kind === 'habit') {
+      var h = L.HABITS.filter(function (x) { return x.id === info.id; })[0], ck = day + '|' + info.id; line = h.task; doneAll = !!state.planner.checks[ck];
+      cb = el('input', { type: 'checkbox', checked: doneAll, 'aria-label': line, onchange: function (ev) {
+        if (ev.target.checked) state.planner.checks[ck] = true; else delete state.planner.checks[ck];
+        commit();
+      } });
+    } else {
+      var te = info.t; doneAll = !!te.done; line = 'Test: ' + PC.blockName(te.blockId);
+      return el('div', { className: 'task' + (doneAll ? ' done' : '') }, [tick(te.key, 'Passed: ' + PC.blockName(te.blockId)), el('div', { className: 'testrow' }, [el('span', { className: 'chip tint', text: line }),
+        doneAll ? chipc(te.byScore ? 'Passed ' + te.score + '%' : 'Passed', 'done') : el('button', { type: 'button', className: 'small primary', text: '+ Score', 'aria-label': 'Add a score for ' + line, onclick: function (ev) { openLog(ev.currentTarget, { mode: 'test', blockId: te.blockId }); } })]),
+        moveButton(model, day, mon, line, move), tbtn('close', 'Remove for this day: ' + line, remove)]);
+    }
+    return el('div', { className: 'task' + (doneAll ? ' done' : '') }, [el('label', { className: 'check' }, [cb, el('span', { className: 'tt', text: line })])].concat(extra, [moveButton(model, day, mon, line, move), tbtn('close', 'Remove for this day: ' + line, remove)]));
+  }
+  function ownRow(model, day, task, mon) {
+    function move(to) { state = L.moveOwnTask(state, task.id, day, to); commit(); }
+    return el('div', { className: 'task' + (task.done ? ' done' : '') }, [el('label', { className: 'check' }, [
+      el('input', { type: 'checkbox', checked: !!task.done, 'aria-label': String(task.text || ''), onchange: function (ev) { task.done = ev.target.checked; commit(); } }), el('span', { className: 'tt', text: String(task.text || '') })]),
+      moveButton(model, day, mon, String(task.text || ''), move), tbtn('close', 'Delete task: ' + String(task.text || ''), function () { state = L.removeOwnTask(state, day, task.id); commit(); })]);
+  }
+  function dayCard(model, day, i, today, mon) {
+    var o = (state.planner.over || {})[day] || {}, rest = !!o.rest, busy = model.busy[day];
+    var keys = L.visibleKeys(state, day, model.natural[day] || []).filter(function (k) { return model.byKey[k]; });
+    var own = state.planner.tasks[day] || [], rows = [];
+    if (busy && !rest) rows.push(el('p', { className: 'muted mini', text: 'Busy: ' + (busy.label || 'exam or busy') }));
+    if (rest) rows.push(el('p', { className: 'muted mini', text: 'Rest day' }));
+    else keys.forEach(function (k) { rows.push(taskRow(model, day, k, mon, today)); });
+    own.forEach(function (t) { rows.push(ownRow(model, day, t, mon)); });
+    if (!rows.length) rows.push(el('p', { className: 'muted mini', text: 'Nothing planned' }));
+    var head = el('div', { className: 'dayhead' }, [el('b', null, [DAY_NAMES[i], el('span', { className: 'd', text: day.slice(5) + (day === today ? ' \u00b7 today' : '') })]),
+      el('span', { className: 'fieldrow' }, [
+        el('button', { type: 'button', className: 'chip' + (rest ? ' on' : ''), 'aria-pressed': rest ? 'true' : 'false', text: 'Rest day', onclick: function () { state = L.setRest(state, day, !rest); commit(); } }),
+        tbtn('plus', 'Add a task on ' + DAY_NAMES[i], function () { addDay = addDay === day ? '' : day; render(); })])]);
+    var kids = [head].concat(rows);
+    if (addDay === day) {
+      var input = el('input', { type: 'text', placeholder: 'Add task', 'aria-label': 'Task for ' + day, maxlength: 200 });
+      kids.push(el('form', { className: 'add', onsubmit: function (ev) {
+        ev.preventDefault();
+        var r = L.addOwnTask(state, day, input.value, uid());
+        if (!r.ok) { showMsg(r.error); return; }
+        state = r.state; addDay = ''; commit();
+      } }, [input, el('button', { type: 'submit', className: 'small', text: 'Add' })]));
+      root.setTimeout(function () { if (input.isConnected) input.focus(); }, 0);
+    }
+    return el('div', { className: 'day' + (day === today ? ' today' : '') + (rest ? ' rest' : '') }, kids);
+  }
+
+  // One row per book being studied: pages (or lectures, problems) left, chapters left, a thin bar.
+  function leftRows(today, wt) {
+    var p = derived(today).p, active = {}, from = S.addDays(today, -28);
+    wt.targets.forEach(function (t) { if (itemMeta[t.itemId]) active[itemMeta[t.itemId].book] = true; });
+    (state.logs || []).forEach(function (l) { if (l.itemId && itemMeta[l.itemId] && S.isISO(l.date) && l.date >= from && l.date <= today) active[itemMeta[l.itemId].book] = true; });
+    var rows = [];
+    BK.books.concat(PC.customBooks(state)).forEach(function (b) {
+      if (!active[b.id]) return;
+      var items = p.items.filter(function (i) { return i.book === b.id && i.included && i.total; });
+      if (!items.length) return;
+      var left = items.reduce(function (a, i) { return a + (i.remaining || 0); }, 0), total = items.reduce(function (a, i) { return a + i.total; }, 0);
+      var chapters = items.filter(function (i) { return !i.finished && (i.remaining || 0) > 0; }).length, unit = items[0].unit;
+      if (!(left > 0)) return;
+      var ppu = unit === 'chapters' ? (PC.RATES[b.id] && PC.RATES[b.id].pagesPerUnit || 50) : 1, shown = Math.round(left * ppu), word = unit === 'chapters' ? 'pages' : unit;
+      rows.push({ name: PC.itemLabel(items[0].id).split(' ')[0] === 'PW' ? 'PW lectures' : PC.itemLabel(items[0].id).replace(/ (Ch \d+|\d+).*$/, ''), text: shown + ' ' + word + ' left' + (items.length > 1 ? ' \u00b7 ' + chapters + (chapters === 1 ? ' chapter' : ' chapters') + ' left' : ''), pct: Math.round(100 * (1 - left / total)) });
+    });
+    return rows;
+  }
+
+  // Chapters scored below 10 out of 12, lowest first. A card that only exists when there is something in it.
+  function revisionBox(today) {
+    var m = masteryOf(today), q = m.queue;
+    if (!q.length) return '';
+    var rows = q.map(function (r) {
+      var btn = r.extra.state === 'adding' && r.status === 'low' ? el('button', { type: 'button', className: 'small', text: 'Revise later', 'aria-label': 'Revise later: ' + r.title, onclick: function () {
+        state.progress = PC.carryForward(state, r.id, today); commit('Moved to revise later');
+      } }) : '';
+      return [mChip(r.status, 1, r.score), [el('a', { href: '#syllabus', text: r.title }), el('span', { className: 'msub', text: r.blockName })], r.reason || '', extraText(r), btn];
+    });
+    return el('details', { className: 'revq' }, [el('summary', { text: 'Revise later (' + q.length + ')' }),
+      el('p', { className: 'mini' }, ['Chapters scored below 10 out of 12 ', popover('Lowest score first. Below 8 adds 25% of the chapter\'s time to the plan, up to 3 weeks per part. The extra time stops 3 weeks after the part ends, or when you press Revise later. A chapter stays here until it scores 8 or more.', 'About this list')]),
+      table(['Score', 'Chapter', 'Weak spot', 'Plan', ''], rows, null, true)]);
+  }
+  function extraText(q) {
+    if (q.extra.state === 'adding') return '+' + q.extra.hours + ' h';
+    if (q.extra.state === 'carried') return 'Revise later';
+    if (q.extra.state === 'ended') return 'Time ended';
+    return '';
+  }
 
   function viewTargets(today) {
     var minWeek = Math.round(S.diffDays(S.weekStart(PC.planStartOf(state, today)), S.weekStart(today)) / 7);
-    if (targetWeek < minWeek) targetWeek = minWeek; // never page to weeks before the plan start
+    if (targetWeek < minWeek) targetWeek = minWeek;
     var mon = S.addDays(S.weekStart(today), 7 * targetWeek), wt = PC.weeklyTargets(state, mon, today), wr = PC.weeklyReport(state, mon, today);
-    var out = [el('div', { className: 'pagehead' }, [el('h2', { text: 'Targets' }), el('p', { className: 'muted', text: 'Weekly goals, sized from your own pace' })]),
-      navRow(function () { if (targetWeek > minWeek) { targetWeek--; render(); } }, 'Week of ' + mon, function () { targetWeek++; render(); }, targetWeek <= minWeek)];
-
-    var rings = wt.beforeStart || wt.exam ? [] : weekRings(wt, wr, 12);
-    var ringBody = wt.beforeStart ? el('p', { className: 'muted', text: 'The plan starts ' + PC.planStartOf(state, today) + '. This week is not graded.' })
-      : wt.exam ? el('p', { className: 'muted', text: 'Exam week: rest and revise lightly. No study target.' })
-      : rings.length ? el('div', { className: 'rings' }, rings) : el('p', { className: 'muted', text: 'No open items to target. Enter missing totals in the Syllabus.' });
-    var loadNote = wt.beforeStart ? '' : !wt.load.ramp ? 'Your weekly hours: ' + wt.load.cap + ' h.' : wt.load.held ? (wt.load.reasons.length ? 'Ramp-up held: ' + wt.load.reasons.join('; ') + '.' : 'Ramp-up held until two passing weeks in a row (' + wt.load.streak + ' so far).') : 'Ramp-up x' + wt.load.factor + ' of ' + wt.load.base + ' h, toward your ' + wt.load.cap + ' h.';
-    out.push(el('div', { className: 'hero' }, [
-      card('', [el('h4', { text: 'This week: ' + wt.status }), ringBody, wt.exam || wt.beforeStart ? '' : el('p', { className: 'mini muted', text: 'Hours goal ' + wt.hours + ' h: Maths ' + wt.laneHours.M + ' h, Programming ' + wt.laneHours.P + ' h. ' }), loadNote ? why(loadNote) : '']),
-      card('', [el('h4', { text: 'Hours against target, last 8 weeks' }), weekBars(today, 8).length ? el('div', { className: 'chartwrap', style: 'border:0;padding:0;margin:0' }, CH.bars(weekBars(today, 8))) : el('p', { className: 'muted', text: 'Log a session to see weekly hours.' })])
-    ]));
-
-    // Table: unit targets, then the exit tests next to them with their own tick.
-    var rows = wt.targets.map(function (t) {
-      var s = targetShape(t);
-      return [chip(t.status), [targetLine(t), why('Rate: ' + (t.estimate ? 'a plan estimate until you log more sessions of this kind' : 'your own logged pace') + '.' + (s.chapters ? ' Chapters are shown as pages (' + s.ppu + ' pages per chapter assumed).' : ''))], s.done + ' ' + s.unit, s.goal + ' ' + s.unit];
-    }).concat(wt.tests.map(function (t) {
-      return [chip(t.done ? 'done' : 'open'), plain(t.text), [t.byScore ? 'Passed by your score of ' + t.score + '% (needs ' + t.min + '%). ' : '', tick(t.key, 'Passed: ' + plain(t.text)), t.byScore ? ' tick by hand to override ' : ' tick when passed ', el('button', { type: 'button', className: 'small', text: 'Log a score', onclick: function (ev) { openLog(ev.currentTarget, { mode: 'test', blockId: t.blockId }); } })], 'tick'];
-    }));
-    out.push(wt.beforeStart ? empty('Before the plan starts: nothing to do or grade this week.') : rows.length ? table(['Status', 'Target', 'Done', 'Goal'], rows, null, true) : empty(wt.exam ? 'Exam week: no unit targets.' : 'No open items to target.'));
-    weekPlanSection(today, mon, wt).forEach(function (n) { out.push(n); });
-    out.push(revisionBox(today));
-    out.push(el('p', { className: 'muted' }, ['Month goals and year goals are on the ', el('a', { href: '#milestones', text: 'Milestones' }), ' page. Log what you did with the Log session button.']));
-    out.push(aboutGoal(el('p', { text: 'Weekly targets tick themselves from your study log; a test ticks itself when you log a score at or above its pass mark (Log session, Test score), or you can tick it by hand. The weekly hours are the ones you set in Settings (with an optional ramp-up that rises 10% after two good weeks). Weeks are graded only after the plan starts: the current week is "in progress" for its first days, and only finished weeks can be "behind".' })));
+    var out = [pagehead('Targets', targetWeek === 0 ? 'This week' : ''),
+      el('div', { className: 'weeknav' }, [el('button', { type: 'button', className: 'roundbtn plain', 'aria-label': 'Previous week', disabled: targetWeek <= minWeek, onclick: function () { if (targetWeek > minWeek) { targetWeek--; render(); } } }, CH.icon('chevl')),
+        el('b', { text: 'Week of ' + mon }), el('button', { type: 'button', className: 'roundbtn plain', 'aria-label': 'Next week', onclick: function () { targetWeek++; render(); } }, CH.icon('chevr')),
+        wt.beforeStart ? '' : chip(wt.status)])];
+    var rings = wt.beforeStart || wt.exam ? [] : weekRings(wt, wr, 3);
+    var ringBody = wt.beforeStart ? el('p', { className: 'muted', text: 'Plan starts ' + PC.planStartOf(state, today) })
+      : wt.exam ? el('p', { className: 'muted', text: 'Exam week. Rest and revise.' })
+      : rings.length ? el('div', { className: 'rings big' }, rings) : el('p', { className: 'muted', text: 'Add chapter totals in the Syllabus.' });
+    var loadNote = wt.beforeStart ? '' : !wt.load.ramp ? 'Your weekly hours: ' + wt.load.cap + ' h.' : wt.load.held ? (wt.load.reasons.length ? 'Ramp-up held: ' + wt.load.reasons.join('; ') + '.' : 'Ramp-up held until two good weeks in a row (' + wt.load.streak + ' so far).') : 'Ramp-up x' + wt.load.factor + ' of ' + wt.load.base + ' h, toward your ' + wt.load.cap + ' h.';
+    var weeks = L.weekBars(state, today, 8);
+    out.push(el('div', { className: 'cards' }, [
+      cardOf('Hours', ringBody, '', wt.beforeStart || wt.exam ? '' : popover('Hours goal ' + wt.hours + ' h: Maths ' + wt.laneHours.M + ' h, Programming ' + wt.laneHours.P + ' h. ' + loadNote, 'About the hours goal')),
+      cardOf('Hours, last 8 weeks', weeks.length ? el('div', null, CH.bars(weeks, { onPick: function (w, b) { openWeekHours(w.mon, b); } })) : el('p', { className: 'muted', text: 'Log a session to see hours.' }),
+        '', popover('The dashed line is your target. A bar above the line is extra time. Tap a bar to edit or add sessions for that week.', 'About the hours chart'))]));
+    if (wt.beforeStart) out.push(empty('Nothing to do before the plan starts.'));
+    else {
+      var model = weekModel(today, mon, wt), cards = [];
+      for (var i = 0; i < 7; i++) cards.push(dayCard(model, S.addDays(mon, i), i, today, mon));
+      out.push(el('h3', { text: mon === S.weekStart(today) ? 'This week' : 'Week of ' + mon }), el('div', { className: 'days' }, cards));
+    }
+    var lr = wt.beforeStart ? [] : leftRows(today, wt);
+    if (lr.length) out.push(el('div', { className: 'cards' }, [el('div', { className: 'card span2' }, [el('div', { className: 'cardhead' }, el('h4', { text: "What's left" })),
+      lr.map(function (r) { return el('div', { className: 'leftrow' }, [el('div', null, [el('span', { className: 't', text: r.name }), el('span', { className: 'm', text: ' \u00b7 ' + r.text })]), meter(r.pct, 'thin')]); })])]));
+    var rq = revisionBox(today);
+    if (rq) out.push(rq);
     return out;
+  }
+
+  // The popup behind a bar: the week's sessions with edit hours, delete, and add hours.
+  function openWeekHours(mon, opener) {
+    openModal('Week of ' + mon, function (body, api) {
+      var today = todayISO(), list = L.weekSessions(state, mon), rep = PC.weeklyReport(state, mon, today);
+      append(body, el('p', { className: 'muted', text: rep.hours + ' of ' + (rep.exam ? 'no target (exam week)' : rep.targetHours + ' h') }));
+      if (!list.length) append(body, empty('No sessions this week'));
+      else append(body, el('ul', { className: 'sesslist' }, list.map(function (s) {
+        var h = el('input', { type: 'number', min: 0.25, max: 24, step: 0.25, value: s.hours, 'aria-label': 'Hours on ' + s.date + ': ' + s.subject });
+        function save() {
+          var r = L.setSessionHours(state, s.id, h.value);
+          if (!r.ok) { showMsg(r.error); h.value = s.hours; return; }
+          state = r.state; commit('Hours saved'); api.rebuild();
+        }
+        h.addEventListener('change', save);
+        return el('li', null, [el('span', { className: 'sd', text: s.date.slice(5) }), el('span', { className: 'ss', text: s.subject }), h, el('span', { className: 'muted', text: 'h' }),
+          el('button', { type: 'button', className: 'small danger', text: 'Delete', 'aria-label': 'Delete session on ' + s.date, onclick: function () {
+            if (!root.confirm('Delete this session?')) return;
+            var r = L.deleteSession(state, s.id);
+            if (r.ok) { state = r.state; commit('Session deleted'); api.rebuild(); }
+          } })]);
+      })));
+      var f = { date: el('input', { type: 'date', value: today >= mon && today <= S.addDays(mon, 6) ? today : mon, min: mon, max: S.addDays(mon, 6), required: true }),
+        lane: select([{ value: 'M', text: 'Maths' }, { value: 'P', text: 'Programming' }, { value: 'other', text: 'Other' }], 'M'), hours: el('input', { type: 'number', min: 0.25, max: 24, step: 0.25, required: true, placeholder: 'e.g. 1.5' }) };
+      append(body, [el('h3', { text: 'Add hours' }), el('form', { onsubmit: function (ev) {
+        ev.preventDefault();
+        var r = L.addSession(state, { date: f.date.value, lane: f.lane.value, hours: f.hours.value });
+        if (!r.ok) { showMsg(r.error); return; }
+        state = r.state; commit('Hours added'); api.rebuild();
+      } }, [field('Date', f.date), field('Subject', f.lane), field('Hours', f.hours), el('button', { type: 'submit', text: 'Add hours' })])]);
+    }, { opener: opener });
   }
 
   var msMonth = 0;
@@ -1748,7 +1964,7 @@
     var minMonth = (Number(planStart.slice(0, 4)) - Number(today.slice(0, 4))) * 12 + Number(planStart.slice(5, 7)) - Number(today.slice(5, 7));
     if (msMonth < minMonth) msMonth = minMonth;
     var month = monthOf(today, msMonth), ms = PC.monthlyMilestones(state, month, today);
-    var out = [el('div', { className: 'pagehead' }, [el('h2', { text: 'Milestones' }), el('p', { className: 'muted', text: 'Month goals and year goals, each with a minimum, ambitious and exceptional level' })])];
+    var out = [pagehead('Milestones')];
 
     // Visuals: month rings and the next year-end levels for the metrics the app can read.
     var rings = ms.map(function (m) {
@@ -1758,7 +1974,7 @@
     }).slice(0, 5);
     var numeric = D.milestones.filter(function (m) { return m.period === near && PC.milestoneLevels(m, null).numeric && PC.milestoneCurrent(state, today, m.metric) !== null; });
     var lvl = D.milestones.filter(function (m) { return m.period === near && ['Codeforces rating', 'CSES solved'].indexOf(m.metric) >= 0; }).slice(0, 2);
-    out.push(el('div', { className: 'hero' }, [
+    out.push(el('div', { className: 'cards' }, [
       card('', [el('h4', { text: 'This month' }), rings.length ? el('div', { className: 'rings month' }, rings) : el('p', { className: 'muted', text: 'No month goal falls in this month yet.' })]),
       card('', [el('h4', { text: periodName(near) + ': where you are' }), lvl.map(function (m) {
         var cur = PC.milestoneCurrent(state, today, m.metric), info = PC.milestoneLevels(m, cur);
@@ -1781,57 +1997,30 @@
       out.push(el('details', { open: per === near, className: 'tablebox' }, [el('summary', { text: periodName(per) }),
         D.milestones.filter(function (m) { return m.period === per; }).map(function (m) { return yearRow(m, today); })]));
     });
-    out.push(aboutGoal(el('p', { text: 'Each year goal has three levels. Minimum is the level the plan needs to stay on track, ambitious is a stretch, exceptional is the top end. The bar fills toward exceptional and the ticks mark the three levels (min, amb. for ambitious, exc. for exceptional). Numbers (Codeforces, Zetamac, CSES and the two test percentages) come from Log a score, Log session and your study log, and the status follows them unless you pick one; for the rest, set the status yourself.' })));
+
     return out;
   }
-
-  function viewRisks(today) {
-    var rs = mergedRisks(today), p = derived(today).p, rc = PC.riskCounts(riskList(today));
-    var out = [el('div', { className: 'pagehead' }, [el('h2', { text: 'Risks' }),
-      el('p', { className: 'muted', text: rc.open + ' open' + (rc.high ? ', ' + rc.high + ' high' : '') + '. Tap a row for the numbers behind it.' })])];
-    var open = rs.filter(function (r) { return r.severity !== 'info'; }), notes = rs.filter(function (r) { return r.severity === 'info'; });
-    out.push(open.length ? el('div', null, open.map(riskRow)) : empty('No risks found.'));
-    if (notes.length) { out.push(el('h3', { text: 'Notes (not counted as risks)' })); out.push(el('div', null, notes.map(riskRow))); }
-    var fb = PC.gateOn(state.settings) ? PC.fitBoth(state, today, {}) : null;
-    function fitTable(rows, year, role) {
-      out.push(el('h3', { text: 'Does it fit GATE ' + year + '? (' + role + ')' }));
-      out.push(table(['Plan size', 'Fits', 'Margin', 'Best case', 'Worst case'].concat(year === 2029 && gateIds().mainYear === 2029 ? ['Checkpoint'] : []), rows.map(function (r) {
-        return [PC.scopeName(r.scope), chip(r.fits ? 'fits' : 'late'), marginLabel(r.marginDays), marginLabel(r.optimistic), marginLabel(r.pessimistic)]
-          .concat(year === 2029 && gateIds().mainYear === 2029 ? [r.checkpointTripped ? chipc('Missed', 'high') : marginLabel(r.checkpointMargin)] : []);
-      }), null, true));
-    }
-    if (fb) { fitTable(fb.main, fb.mainYear, 'main attempt'); fitTable(fb.practice, fb.practiceYear, fb.mainYear === 2030 ? 'practice attempt' : 'second attempt'); }
-    out.push(why('Plan size Essential means must-do items only, Standard adds stretch items, All adds optional ones. Change it in Settings. Margin is days before the deadline; "late" means after it.'));
-    if (p.notices.length) {
-      out.push(el('details', { className: 'tablebox' }, [el('summary', { text: 'Assumptions behind the numbers' }),
-        el('ul', { className: 'plain' }, p.notices.map(function (n) { return el('li', { text: plain(n) }); }))]));
-    }
-    out.push(el('p', { className: 'muted', text: 'Found by arithmetic on your hours, units, sleep, retests and exam weeks. A slow chapter lowers your rate and moves the dates; it is not hidden.' }));
-    return out;
-  }
-
   // The old Reports page, now the top of the Study log.
   function summarySection(today) {
     var cur = S.weekStart(today), rows = [], i;
     for (i = 0; i < 8; i++) rows.push(PC.weeklyReport(state, S.addDays(cur, -7 * i), today));
-    var out = [el('h3', { text: 'Weekly and monthly summary' }),
-      el('p', { className: 'muted', text: 'What you did against what the plan asked for.' }), el('h4', { text: 'Weekly, last 8 weeks' })];
-    out.push(table(['Week', 'Hours', 'Target', '%', 'H-hours', 'Sleep', 'Fatigue', 'Status'], rows.map(function (r) {
+    var out = [el('h3', { text: 'Weekly summary' }), el('h4', { text: 'Last 8 weeks' })];
+    out.push(table(['Week', 'Hours', 'Target', '%', 'Hard h', 'Sleep', 'Tired', 'Status'], rows.map(function (r) {
       return [r.week, String(r.hours), r.exam ? 'exam' : String(r.targetHours), r.hoursPct === null ? '' : r.hoursPct + '%', String(r.hHours),
         r.sleep === null ? '' : String(round1(r.sleep)), r.fatigue === null ? '' : String(round1(r.fatigue)), chip(r.status)];
     }), null, true));
     var cw = rows[0], by = {};
     Object.keys(cw.units).forEach(function (id) { var it = itemMeta[id]; if (it) (by[it.book] = by[it.book] || []).push(it.title + ': ' + round1(cw.units[id]) + ' ' + it.unit); });
-    out.push(el('h4', { text: 'Units this week by subject' }));
-    out.push(Object.keys(by).length ? el('ul', { className: 'clean' }, Object.keys(by).map(function (b) { return el('li', null, [el('b', { text: bookById[b].title + ': ' }), by[b].join('; ')]); })) : empty('No units logged this week. Add item and units in the Study log.'));
+    out.push(el('h4', { text: 'This week by book' }));
+    out.push(Object.keys(by).length ? el('ul', { className: 'clean' }, Object.keys(by).map(function (b) { return el('li', null, [el('b', { text: bookById[b].title + ': ' }), by[b].join('; ')]); })) : empty('Nothing logged this week'));
 
     var month = monthOf(today, reportMonth), mr = PC.monthlyReport(state, month, today);
     out.push(el('h4', { text: 'Monthly' }));
     out.push(navRow(function () { reportMonth--; render(); }, month, function () { reportMonth++; render(); }));
-    out.push(el('div', { className: 'grid' }, [kpi('Hours', mr.hours, 'h', 'Target ' + mr.targetHours + ' h'), kpi('H-hours', mr.hHours, 'h', 'Weeks counted: ' + mr.weeks.length)]));
+    out.push(el('div', { className: 'grid' }, [kpi('Hours', mr.hours, 'h', 'Target ' + mr.targetHours + ' h'), kpi('Hard hours', mr.hHours, 'h', 'Weeks counted: ' + mr.weeks.length)]));
     out.push(table(['Milestone', 'Status', 'Actual', 'Target'], mr.milestones.map(function (m) { return [m.text, chip(m.status), m.manual ? (state.ticks[m.key] ? 'ticked' : 'not ticked') : String(m.actual), m.manual ? '' : String(m.target)]; })));
 
-    out.push(el('h4', { text: 'Rate against plan' }));
+    out.push(el('h4', null, ['Speed against plan ', popover('Pages per hour for page books, otherwise the chapter unit per hour. Your own speed takes over from the plan figure over 6 sessions per book.', 'About speed')]));
     var rateRows = [];
     allBooks().forEach(function (b) {
       var r = PC.rateFor(state, b.id, today);
@@ -1841,8 +2030,7 @@
       var trend = dates.filter(function (d, j) { return dates.indexOf(d) === j; }).map(function (d) { return PC.rateFor(state, b.id, d).perHour * k; });
       rateRows.push([b.title, String(round1(r.defaultRate * k)), r.logRate === null ? '' : String(round1(r.logRate * k)), String(round1(r.perHour * k)), String(r.sessions), CH.sparkline(trend, { label: 'Blended rate for ' + b.title })]);
     });
-    out.push(rateRows.length ? table(['Book', 'Plan /h', 'Yours /h', 'Blended /h', 'Sessions', 'Trend'], rateRows) : empty('No rates yet. Log pages, problems or lectures with hours and they will show here.'));
-    out.push(el('p', { className: 'muted', text: 'Units per hour: pages for page books and Rosen, otherwise the item unit. Blended = your rate takes over from the plan default over 6 sessions per book.' }));
+    out.push(rateRows.length ? table(['Book', 'Plan /h', 'Yours /h', 'Used /h', 'Sessions', 'Trend'], rateRows) : empty('Nothing yet'));
     return out;
   }
 
@@ -1884,7 +2072,7 @@
     refreshCustom();
     var today = todayISO(), mon = S.weekStart(today), wt = PC.weeklyTargets(state, mon, today);
     var f = {
-      date: el('input', { type: 'date', value: today, required: true }),
+      date: el('input', { type: 'date', value: pre && S.isISO(pre.date) ? pre.date : today, required: true }),
       hours: el('input', { type: 'number', min: 0.25, max: 24, step: 0.25, required: true, placeholder: 'e.g. 2' }),
       count: el('input', { type: 'number', min: 0, step: 'any' }),
       exercises: el('input', { type: 'number', min: 0, step: 1 }),
@@ -1898,28 +2086,28 @@
     var topicDone = el('input', { type: 'checkbox', id: 'logtopicdone' });
     var thisWeek = wt.targets.map(function (t) { return t.itemId; });
     var groups = [];
-    if (thisWeek.length) groups.push(el('optgroup', { label: 'This week\'s targets' }, thisWeek.map(function (id) { return el('option', { value: id, text: PC.itemLabel(id) }); })));
+    if (thisWeek.length) groups.push(el('optgroup', { label: 'This week' }, thisWeek.map(function (id) { return el('option', { value: id, text: PC.itemLabel(id) }); })));
     allBooks().forEach(function (b) {
       groups.push(el('optgroup', { label: PC.laneName(PC.LANE_OF[b.id]) + ': ' + b.title }, allRows().filter(function (i) { return i.book === b.id; }).map(function (i) { return el('option', { value: i.id, text: i.title }); })));
     });
-    var itemSel = el('select', { id: 'logitem' }, [el('option', { value: '', text: 'Hours only (no chapter)' })].concat(groups));
-    var topicField = el('label', { className: 'wide' }, ['Topic (optional)', topicSel]), topicDoneField = el('label', { className: 'check wide' }, [topicDone, ' Mark this topic done']);
+    var itemSel = el('select', { id: 'logitem' }, [el('option', { value: '', text: 'Hours only' })].concat(groups));
+    var topicField = el('label', { className: 'wide' }, ['Topic', topicSel]), topicDoneField = el('label', { className: 'check wide' }, [topicDone, ' Mark this topic done']);
     var countLabel = el('span', { text: 'Pages read' }), exLabel = el('span', { text: 'Exercises done' });
     var countField = el('label', null, [countLabel, f.count]), exField = el('label', null, [exLabel, f.exercises]), laneField = el('label', null, ['Subject', f.lane]);
-    var hint = el('p', { className: 'muted wide', style: 'flex:1 1 100%;margin:0' });
+    var hint = el('span', { className: 'sr', 'aria-live': 'polite' });
     // Test score: an exit test of a block (pass mark from the plan) or a mock. A score at or above the pass mark ticks the exit test.
     f.score = el('input', { type: 'number', min: 0, max: 100, step: 'any', placeholder: 'e.g. 72' });
     f.tnote = el('input', { type: 'text', maxlength: 200 });
     f.mockName = el('input', { type: 'text', maxlength: 80, placeholder: 'e.g. GATE full mock 1' });
     var testSel = el('select', { id: 'logtest', 'aria-label': 'Test' }, blocksNow().filter(function (b) { return typeof b.exitMin === 'number'; }).map(function (b) {
-      return el('option', { value: b.id, text: PC.blockName(b.id) + ' exit test (pass at ' + b.exitMin + '%)' });
-    }).concat([el('option', { value: 'mock', text: 'Mock or other test (shows in the mock % chart)' })]));
+      return el('option', { value: b.id, text: PC.blockName(b.id) + ' test (pass at ' + b.exitMin + '%)' });
+    }).concat([el('option', { value: 'mock', text: 'Mock or other test' })]));
     var modeSel = select([{ value: 'study', text: 'Study session' }, { value: 'test', text: 'Test score' }], 'study', { id: 'logmode', 'aria-label': 'What to log' });
-    var hoursLabel = el('label', null, ['Hours studied', f.hours]), studyLabel = el('label', { className: 'wide' }, ['What did you study?', itemSel]);
-    var moreBox = el('details', null, [el('summary', { text: 'More (optional)' }), el('div', null, [
-      el('label', null, ['H-hours (hard, unaided)', f.hHours]), el('label', null, ['Fatigue 1-5', f.fatigue]), el('label', null, ['Sleep last night (h)', f.sleep]), el('label', { className: 'wide' }, ['Notes', f.notes])])]);
-    var testLabel = el('label', { className: 'wide' }, ['Which test?', testSel]), mockLabel = el('label', { className: 'wide' }, ['Name of the test', f.mockName]);
-    var scoreLabel = el('label', null, ['Score (%)', f.score]), tnoteLabel = el('label', { className: 'wide' }, ['Note (optional)', f.tnote]);
+    var hoursLabel = el('label', null, ['Hours', f.hours]), studyLabel = el('label', { className: 'wide' }, ['Chapter', itemSel]);
+    var moreBox = el('details', null, [el('summary', { text: 'More' }), el('div', null, [
+      el('label', null, ['Hard hours', f.hHours]), el('label', null, ['Tiredness 1-5', f.fatigue]), el('label', null, ['Sleep (h)', f.sleep]), el('label', { className: 'wide' }, ['Notes', f.notes]), el('span', { className: 'muted mini' }, ['About hard hours ', popover('Time on problems you cannot yet solve easily, alone or under test conditions.', 'About hard hours')])])]);
+    var testLabel = el('label', { className: 'wide' }, ['Test', testSel]), mockLabel = el('label', { className: 'wide' }, ['Name', f.mockName]);
+    var scoreLabel = el('label', null, ['Score (%)', f.score]), tnoteLabel = el('label', { className: 'wide' }, ['Note', f.tnote]);
     var studyEls = [hoursLabel, studyLabel, topicField, topicDoneField, laneField, countField, exField, hint, moreBox], testEls = [testLabel, mockLabel, scoreLabel, tnoteLabel];
     function setMode() {
       var test = modeSel.value === 'test';
@@ -1938,11 +2126,11 @@
       topicSel.textContent = '';
       append(topicSel, [el('option', { value: '', text: 'Whole chapter' })].concat(tl.map(function (t) { return el('option', { value: t.id, text: (t.key ? t.key + ' ' : '') + t.title }); })));
       topicField.hidden = !tl.length; topicDoneField.hidden = !tl.length || !topicSel.value;
-      hint.textContent = it ? (it.unit === 'chapters' ? 'Pages count toward the chapter; the plan converts them.' : 'Counts toward this item, this week\'s target and its block.') : 'Hours still count toward this week\'s hours target.';
+      hint.textContent = '';
     }
     itemSel.addEventListener('change', sync);
     topicSel.addEventListener('change', function () { topicDoneField.hidden = !topicSel.value; if (!topicSel.value) topicDone.checked = false; });
-    var dlg = el('dialog', { className: 'logdlg', id: 'logdlg', 'aria-labelledby': 'logdlg-t' });
+    var dlg = el('dialog', { className: 'dlg logdlg', id: 'logdlg', 'aria-labelledby': 'logdlg-t' });
     function close() { if (dlg.close) dlg.close(); else dlg.removeAttribute('open'); }
     var form = el('form', { onsubmit: function (ev) {
       ev.preventDefault();
@@ -1952,7 +2140,7 @@
         if (!tr.ok) { err.textContent = tr.error; err.hidden = false; return; }
         state = tr.state;
         close();
-        commit('Score saved' + (mock ? '.' : tr.passed ? '. The ' + PC.blockName(tr.entry.blockId) + ' exit test is ticked (' + tr.entry.score + '% is at or above ' + PC.exitMinOf(tr.entry.blockId) + '%).' : '. It is below the pass mark of ' + PC.exitMinOf(tr.entry.blockId) + '%, so the exit test stays open.'));
+        commit('Score saved' + (mock ? '' : tr.passed ? '. Test passed.' : '. Below the pass mark of ' + PC.exitMinOf(tr.entry.blockId) + '%.'));
         return;
       }
       var it = itemMeta[itemSel.value], uf = it ? UNIT_FIELD[it.unit] : null;
@@ -1960,19 +2148,22 @@
       if (topicSel.value) { input.topicId = topicSel.value; input.topicDone = topicDone.checked; }
       if (uf && f.count.value !== '') input[uf[0]] = f.count.value;
       if (it && it.unit !== 'exercises' && f.exercises.value !== '') input.exercises = f.exercises.value;
-      var r = PC.logSession(state, input, today);
+      var base = state;
+      if (pre && pre.replaceAuto) { var u = L.undoTick(state, pre.replaceAuto, today); if (u.ok) base = u.state; }
+      var r = PC.logSession(base, input, today);
       if (!r.ok) { err.textContent = r.error; err.hidden = false; return; }
+      if (pre && pre.replaceAuto) r.entry.auto = pre.replaceAuto;
       state = r.state;
       close();
-      commit('Session logged' + (r.newlyDone.length ? '. Finished: ' + r.newlyDone.map(PC.blockName).join(', ') + '.' : '.'));
+      commit('Session logged' + (r.newlyDone.length ? '. Finished: ' + r.newlyDone.map(PC.blockName).join(', ') + '.' : ''));
     } }, [
-      el('label', { className: 'wide' }, ['What do you want to log?', modeSel]), el('label', null, ['Date', f.date]), hoursLabel,
+      el('label', { className: 'wide' }, ['Log', modeSel]), el('label', null, ['Date', f.date]), hoursLabel,
       studyLabel, topicField, topicDoneField, laneField, countField, exField, hint, moreBox,
       testLabel, mockLabel, scoreLabel, tnoteLabel,
       err,
-      el('div', { className: 'actions' }, [el('button', { type: 'button', text: 'Cancel', onclick: close }), el('button', { type: 'submit', className: 'primary', text: 'Save session' })])
+      el('div', { className: 'dactions' }, [el('button', { type: 'button', text: 'Cancel', onclick: close }), el('button', { type: 'submit', className: 'primary', text: 'Save' })])
     ]);
-    append(dlg, [el('h2', { id: 'logdlg-t', text: 'Log session' }), el('p', { className: 'muted', text: 'Updates this week\'s targets, chapter progress and block status. A test score at or above its pass mark ticks the exit test.' }), form]);
+    append(dlg, [el('div', { className: 'dhead' }, [el('h2', { id: 'logdlg-t', text: 'Log session' }), el('button', { type: 'button', className: 'roundbtn plain', 'aria-label': 'Close', onclick: close }, CH.icon('close'))]), form]);
     dlg.addEventListener('close', function () { if (dlg.parentNode) dlg.parentNode.removeChild(dlg); if (opener && opener.focus) opener.focus(); });
     dlg.addEventListener('click', function (ev) { if (ev.target === dlg) close(); });
     document.body.appendChild(dlg);
@@ -2025,10 +2216,10 @@
       (meta.topics || []).forEach(function (t) { if (t.judgment) stretch.push(el('li', null, [el('b', { text: t.key + ' ' + t.title + ': ' }), t.judgment])); });
     });
     return el('details', { className: 'tablebox' }, [el('summary', { 'data-key': 'pj-reading', text: 'Reading: learncpp chapters 9-18, ' + rd.remaining + ' h left of ' + rd.hours + ' h' }),
-      el('p', { className: 'muted', text: 'Reading is part of Stage 1, on top of the building hours. It is counted by lessons you finish in the Syllabus (about 50 minutes a lesson, your own pace once you log). ' + rd.needed + ' of ' + rd.lessons + ' lessons are in the budget.' }),
-      table(['Chapter', 'Lessons in budget', 'Hours', 'Marked stretch'], rows, null, true),
-      el('p', { className: 'muted', text: rd.stretchLessons + ' lessons are marked Stretch (' + rd.stretchHours + ' h) and the optional constexpr chapter F is left out (' + rd.optionalLessons + ' lessons, ' + rd.optionalHours + ' h). The Stretch marks are my judgment from the lesson titles, not learncpp\'s. Read any of them and the chapter progress counts it.' }),
-      el('details', { className: 'tablebox' }, [el('summary', { text: 'Lessons marked Stretch, and why (' + stretch.length + ')' }), el('ul', { className: 'plain' }, stretch)])]);
+      el('p', { className: 'mini', text: rd.needed + ' of ' + rd.lessons + ' lessons are in the budget.' }),
+      table(['Chapter', 'Lessons in budget', 'Hours', 'Marked extra'], rows, null, true),
+      el('p', { className: 'mini', text: rd.stretchLessons + ' extra lessons (' + rd.stretchHours + ' h) and ' + rd.optionalLessons + ' optional lessons (' + rd.optionalHours + ' h) are left out.' }),
+      el('details', { className: 'tablebox' }, [el('summary', { text: 'Extra lessons, and why (' + stretch.length + ')' }), el('ul', { className: 'plain' }, stretch)])]);
   }
 
   function stageCard(r, today, firstOpen) {
@@ -2042,7 +2233,7 @@
       return el('li', null, el('label', { className: 'check' }, [
         el('input', { type: 'checkbox', checked: i.ticked, onchange: function (ev) { state.projects = PJ.tickItem(state, id, i.key, ev.target.checked); commit(); } }), ' ', i.text]));
     }));
-    var proj = r.done ? 'Done ' + r.done : 'Projected end ' + r.projected.likely.end + (late ? ' (' + r.lateDays + ' days after plan)' : '');
+    var proj = r.done ? 'Done ' + r.done : 'Expected end ' + r.projected.likely.end + (late ? ' (' + r.lateDays + ' days after plan)' : '');
     function notes(title, arr) { return el('div', null, [el('h5', { text: title }), el('ul', { className: 'plain' }, arr.map(function (t) { return el('li', { text: t }); }))]); }
     return el('section', { className: 'card pstage ' + r.status + (late ? ' late' : '') }, [
       el('div', { className: 'phead' }, [el('h4', { text: s.name }), pStatusChip(r.status), box]),
@@ -2058,20 +2249,19 @@
 
   function viewProjects(today) {
     var p = PJ.project(state, today), prog = p.progress, h = PJ.hft(state, today, p);
-    var out = [el('div', { className: 'pagehead' }, [el('h2', { text: 'Projects' }),
-      el('p', { className: 'muted', text: PRD.title + ': one staged project, tracked on its own. It is not part of the study lanes, syllabus, targets or study log.' })])];
+    var out = [pagehead('Projects', PRD.title)];
 
     // Visuals first: overall progress, hours against budget, stage timeline.
     var pct = Math.round(prog.frac * 100);
     var first = PRD.stages[0].start, last = PRD.stages[PRD.stages.length - 1].end;
     var from = S.addDays(today < first ? today : first, -14), to = S.addDays(last > today ? last : today, 21);
     var budget = CH.budget(p.stages.map(function (r) { return { label: r.stage.short, used: r.used, min: r.budgetMin, max: r.budgetMax }; }), { width: chartW(0.5), label: 'Project hours used against budget' });
-    out.push(el('div', { className: 'hero' }, [
+    out.push(el('div', { className: 'cards' }, [
       card('', [el('h4', { text: 'Overall progress' }),
         el('div', { className: 'rings' }, ringBox(prog.frac, pct + '%', 'Project', prog.stagesDone + ' of ' + PRD.stages.length + ' stages done')),
         el('p', { className: 'mini', text: prog.itemsDone + ' of ' + prog.itemsTotal + ' checklist items ticked. ' + prog.hoursLogged + ' h logged' + (prog.reading ? ' (plus ' + prog.reading.done + ' h of reading done)' : '') + ' of about ' + prog.hoursPlannedMin + '-' + prog.hoursPlannedMax + ' h, learncpp reading included.' })]),
       card('', [el('h4', { text: 'Hours used against budget' }), el('div', { className: 'chartwrap' }, budget),
-        el('p', { className: 'legend', text: 'Outline = planned range, tick = lower end, filled bar = hours you logged.' })])
+        popover('Outline = planned range, tick = lower end, filled bar = hours you logged.', 'About this chart')])
     ]));
     var rows = p.stages.map(function (r) {
       return { label: r.stage.short, full: r.stage.name, start: r.stage.start, end: r.stage.end, cls: (r.lateDays > 0 && !r.done ? 'late' : r.done ? 'done' : 'p') };
@@ -2079,8 +2269,7 @@
     var flags = h ? [{ date: h.deadline.date, label: 'HFT28 applications' }] : [];
     var marks = [{ date: today, label: 'Today' }];
     out.push(el('div', { className: 'chartwrap' }, CH.gantt(rows, { from: from, to: to, width: chartW(1), flags: flags, marks: marks, rowH: 18, groupH: 0, label: 'Project stages' })));
-    out.push(el('p', { className: 'legend' }, ['Bars are the planned windows. Red = projected to end after its window. Green = done. ',
-      'Stage 0 and Stage 1 share one window: Stage 0 is a small first step inside it.']));
+    out.push(el('p', { className: 'mini' }, ['Red: ends after its window. Green: done. ', popover('Bars are the planned windows. Stage 0 and Stage 1 share one window: Stage 0 is a small first step inside it.', 'About these bars')]));
 
     // HFT28 link.
     if (h) {
@@ -2088,7 +2277,7 @@
       out.push(el('div', { className: 'alert' + cls }, [chipc(h.done ? 'Done' : h.late ? 'Late' : 'On plan', h.done ? 'done' : h.late ? (h.pastDeadline ? 'high' : 'medium') : 'ok'),
         ' Internship applications (HFT28, about ' + h.deadline.date + '): Stage 2 is planned to end ' + h.plannedEnd + '. ' +
         (h.done ? 'It is done.' : 'At your project pace it ends ' + h.projectedEnd + ' (' + marginLabel(h.marginDays) + ' before the postings date).') + ' ',
-        why('Stage 2 is the replay and benchmark. Finish it before the postings so the repo has real numbers. If it is projected after its planned end, it shows in Risks. ' + PRD.honestNote)]));
+        why('Stage 2 is the replay and benchmark. Finish it before the postings so the repo has real numbers. If it ends after its planned end, it shows in Risks. ' + PRD.honestNote)]));
     }
 
     // Pace.
@@ -2121,63 +2310,53 @@
     if (logs.length > 30) out.push(el('p', { className: 'muted mini', text: 'Showing the latest 30 of ' + logs.length + '. All are kept and exported.' }));
 
     // About.
-    out.push(el('section', { className: 'about' }, [el('h3', { text: 'About this project' }),
-      el('p', { text: 'Build a C++ order book, replay free real market data through it, measure it honestly, then add features, a baseline-to-gradient-boosting model and a backtester, and write up what you found. It is built in six stages so each one ships something you can show.' }),
-      el('p', { text: PRD.honestNote }),
-      el('p', { text: 'It does not claim a profitable trading strategy. Free sample data is for learning and for showing method, not for proving returns.' }),
-      el('h4', { text: 'Mistakes to avoid' }),
+    out.push(el('details', { className: 'tablebox' }, [el('summary', { text: 'Mistakes to avoid, data and tools' }),
       el('ul', { className: 'plain' }, PRD.mistakes.map(function (m) { return el('li', null, [el('b', { text: m.tag }), ' (' + m.stages.map(function (id) { return PJ.stageById(id).short; }).join(', ') + ')']); })),
-      el('h4', { text: 'Data and tools (all free)' }),
-      el('ul', { className: 'plain' }, PRD.sources.map(function (x) { return el('li', null, [x.url ? link(x.name, x.url) : x.name, ' (' + x.cost + '). ' + x.note + '.']); })),
-      el('p', null, [el('a', { href: '#timeline', text: 'Timeline' }), ' | ', el('a', { href: '#risks', text: 'Risks' }), ' | ', el('a', { href: '#settings', text: 'Settings' })])]));
+      el('ul', { className: 'plain' }, PRD.sources.map(function (x) { return el('li', null, [x.url ? link(x.name, x.url) : x.name, ' (' + x.cost + '). ' + x.note + '.']); }))]));
     return out;
   }
 
   // ---------- navigation ----------
 
-  var NAV = [
-    { group: 'Overview', items: [['dashboard', 'Dashboard'], ['targets', 'Targets'], ['milestones', 'Milestones'], ['risks', 'Risks']] },
-    { group: 'Plan', items: [['timeline', 'Timeline'], ['projects', 'Projects'], ['syllabus', 'Syllabus'], ['deadlines', 'Deadlines']] },
-    { group: 'Record', items: [['log', 'Study log'], ['problems', 'Mistakes'], ['review', 'Review']] },
-    { group: 'App', items: [['settings', 'Settings']] }
-  ];
-  var TABS = ['dashboard', 'targets', 'risks'];
-  // Navigation entries the user switched off in Settings. Dashboard and Settings are always shown. The page itself still opens from its address.
-  function isHidden(id) { return id !== 'dashboard' && id !== 'settings' && (state.settings.hiddenViews || []).indexOf(id) >= 0; }
+  var NAV_MAIN = [['dashboard', 'Home', 'home'], ['targets', 'Targets', 'targets'], ['timeline', 'Timeline', 'timeline'], ['syllabus', 'Syllabus', 'syllabus']];
+  var NAV_MORE = [['projects', 'Projects'], ['milestones', 'Milestones'], ['risks', 'Risks'], ['deadlines', 'Deadlines'], ['log', 'Study log'], ['checkin', 'Check-in'], ['settings', 'Settings']];
+  // Pages the user switched off in Settings. Home and Settings are always shown. A hidden page still opens from its address.
+  function isHidden(id) {
+    var list = state.settings.hiddenViews || [];
+    return id !== 'dashboard' && id !== 'settings' && (list.indexOf(id) >= 0 || (id === 'checkin' && list.indexOf('review') >= 0));
+  }
   var sheetOpen = false;
 
-  function navLink(id, label, route, cls, badge) {
-    return el('a', { href: '#' + id, className: cls, 'aria-current': id === route ? 'page' : false }, [CH.icon(id), label, badge ? el('span', { className: 'badge', text: String(badge), title: badge + ' high-severity risk(s)', 'aria-label': badge + ' high-severity risk(s)' }) : '']);
-  }
   function buildNav(route) {
-    var high = 0;
-    try { high = PC.riskCounts(riskList(todayISO())).high; } catch (e) { high = 0; }
-    var rail = document.getElementById('rail'), tab = document.getElementById('tabbar'), sheet = document.getElementById('sheet');
-    rail.textContent = ''; tab.textContent = ''; sheet.textContent = '';
-    append(rail, el('div', { className: 'brand' }, [el('span', { className: 'mark' }), el('span', null, ['ARTEMIS1', el('small', { text: 'Study and quant-prep cockpit' })])]));
-    append(rail, el('button', { type: 'button', className: 'logbtn primary', onclick: function (ev) { openLog(ev.currentTarget); } }, [CH.icon('plus'), 'Log session']));
-    NAV.forEach(function (g) {
-      append(rail, el('div', { className: 'navgroup', text: g.group }));
-      var shown = g.items.filter(function (it) { return !isHidden(it[0]) || it[0] === route; });
-      if (!shown.length) { rail.removeChild(rail.lastChild); return; }
-      shown.forEach(function (it) { append(rail, navLink(it[0], it[1], route, 'nav', it[0] === 'risks' ? high : 0)); });
+    var nav = document.getElementById('fnav'), sheet = document.getElementById('sheet');
+    nav.textContent = ''; sheet.textContent = '';
+    NAV_MAIN.filter(function (it) { return !isHidden(it[0]) || it[0] === route; }).forEach(function (it) {
+      append(nav, el('a', { href: '#' + it[0], 'aria-current': it[0] === route ? 'page' : false }, [CH.icon(it[2]), el('span', { text: it[1] })]));
     });
-    var labels = {};
-    NAV.forEach(function (g) { g.items.forEach(function (it) { labels[it[0]] = it[1]; }); });
-    TABS.slice(0, 2).filter(function (id) { return !isHidden(id); }).forEach(function (id) { append(tab, el('a', { href: '#' + id, 'aria-current': id === route ? 'page' : false }, [CH.icon(id), labels[id]])); });
-    append(tab, el('button', { type: 'button', className: 'tablog', 'aria-label': 'Log session', onclick: function (ev) { openLog(ev.currentTarget); } }, [el('span', { className: 'pill' }, CH.icon('plus')), 'Log session']));
-    if (!isHidden('risks')) append(tab, el('a', { href: '#risks', 'aria-current': route === 'risks' ? 'page' : false }, [CH.icon('risks'), 'Risks', high ? el('span', { className: 'sr', text: ' (' + high + ' high)' }) : '']));
-    append(tab, el('button', { type: 'button', 'aria-expanded': sheetOpen ? 'true' : 'false', 'aria-controls': 'sheet', onclick: function () { sheetOpen = !sheetOpen; buildNav(route); } }, [CH.icon('more'), 'More']));
+    var inMore = NAV_MORE.some(function (it) { return it[0] === route; });
+    append(nav, el('button', { type: 'button', id: 'morebtn', 'aria-expanded': sheetOpen ? 'true' : 'false', 'aria-controls': 'sheet', 'aria-current': inMore && !sheetOpen ? 'page' : false, onclick: function (ev) {
+      ev.stopPropagation(); sheetOpen = !sheetOpen; buildNav(route);
+      if (sheetOpen) { var f = document.querySelector('#sheet a'); if (f) f.focus(); }
+    } }, [CH.icon('more'), el('span', { text: 'More' })]));
     sheet.hidden = !sheetOpen;
-    Object.keys(labels).filter(function (id) { return TABS.indexOf(id) < 0 && (!isHidden(id) || id === route); }).forEach(function (id) { append(sheet, navLink(id, labels[id], route, '')); });
+    NAV_MORE.filter(function (it) { return !isHidden(it[0]) || it[0] === route; }).forEach(function (it) {
+      append(sheet, el('a', { href: '#' + it[0], 'aria-current': it[0] === route ? 'page' : false }, [iconBadge(it[0]), it[1]]));
+    });
   }
+  function closeSheet() { if (sheetOpen) { sheetOpen = false; buildNav(lastRoute); } }
+  root.document.addEventListener('click', function (ev) {
+    if (sheetOpen && !ev.target.closest('#sheet') && !ev.target.closest('#morebtn')) closeSheet();
+  });
+  root.document.addEventListener('keydown', function (ev) {
+    if (ev.key === 'Escape' && sheetOpen) { sheetOpen = false; buildNav(lastRoute); var m = document.getElementById('morebtn'); if (m) m.focus(); }
+  });
 
   // ---------- router ----------
 
   var VIEWS = {
     dashboard: viewDashboard, timeline: viewTimeline, syllabus: viewSyllabus,
-    log: viewLog, problems: viewProblems, deadlines: viewDeadlines,
-    projects: viewProjects, review: viewReview, settings: viewSettings, targets: viewTargets, milestones: viewMilestones, risks: viewRisks
+    log: viewLog, deadlines: viewDeadlines,
+    projects: viewProjects, checkin: viewCheckin, settings: viewSettings, targets: viewTargets, milestones: viewMilestones, risks: viewRisks
   };
 
   // Visible notice while a recovery copy of unreadable saved data exists (store.js keeps it apart from normal saves).
@@ -2193,11 +2372,13 @@
   }
 
   function render() {
+    closePop();
     showRecovery();
     var route = (root.location.hash || '').slice(1);
-    if (ALIAS[route]) { root.location.replace('#' + ALIAS[route]); return; }   // Planner, Reports and Metrics moved into other pages
+    if (ALIAS[route]) { root.location.replace('#' + ALIAS[route]); return; }   // pages folded into others or removed: old links still open something
     refreshCustom();
     if (!VIEWS[route]) route = 'dashboard';
+    try { root.localStorage.setItem(ROUTE_KEY, route); } catch (e) { /* the last page is not remembered in private mode */ }
     var y = route === lastRoute ? root.scrollY : 0;
     lastRoute = route;
     var main = document.getElementById('main');
@@ -2236,7 +2417,7 @@
     }
   }
 
-  root.addEventListener('hashchange', function () { showMsg(''); sheetOpen = false; render(); document.getElementById('main').focus(); });
+  root.addEventListener('hashchange', function () { showMsg(''); sheetOpen = false; clearToast(); render(); document.getElementById('main').focus(); });
   // Charts size to the screen: redraw when the width crosses a layout breakpoint.
   var lastBand = '';
   root.addEventListener('resize', function () {
@@ -2246,5 +2427,20 @@
   });
   lastBand = root.innerWidth < 600 ? 's' : root.innerWidth < 900 ? 'm' : 'l';
   if (store.lastError) showMsg(store.lastError);
+  // The round Log button.
+  (function () {
+    var fab = document.getElementById('fab');
+    fab.appendChild(CH.icon('plus'));
+    fab.addEventListener('click', function () { openLog(fab); });
+  })();
+  // Open on the page you had last, unless the address names one (a link or an installed-app shortcut).
+  (function () {
+    var stored = null;
+    try { stored = root.localStorage.getItem(ROUTE_KEY); } catch (e) { stored = null; }
+    var start = L.resolveRoute(root.location.hash, stored, Object.keys(VIEWS));
+    if (!root.location.hash && start !== 'dashboard' && root.history && root.history.replaceState) root.history.replaceState(null, '', '#' + start);
+  })();
+  prefs.density = state.settings.density === 'compact' ? 'compact' : 'comfortable';
+  applyPrefs();
   render();
 })(window);

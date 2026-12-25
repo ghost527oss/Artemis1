@@ -138,14 +138,13 @@ test('data and docs name Ross and Strang LAIA; B&H and Stat 110 are only optiona
 
 test('the Targets week section (the old Planner) builds its week from PC.weeklyTargets, not its own suggestions', () => {
   const app = fs.readFileSync(path.join(__dirname, '..', 'app', 'js', 'app.js'), 'utf8');
-  const view = app.slice(app.indexOf('function logPrefill'), app.indexOf('function viewLog'));
+  const view = app.slice(app.indexOf('function weekModel'), app.indexOf('function leftRows')) + app.slice(app.indexOf('function logPrefill'), app.indexOf('function viewLog'));
   assert.match(app.slice(app.indexOf('function viewTargets'), app.indexOf('function viewTargets') + 600), /PC\.weeklyTargets\(state, mon, today\)/);
-  assert.match(view, /weekPlanSection\(today, mon, wt\)/);
+  assert.match(app, /weekModel\(today, mon, wt\)/);
   assert.ok(!/nextItems/.test(app), 'the separate syllabus-based suggestions are gone');
-  assert.match(view, /GATE General Aptitude/);
-  assert.match(view, /Sunday review/);
-  assert.match(view, /Drills: Zetamac/);
+  assert.match(view, /id === 'ga'/);
   assert.match(view, /Busy: /);
+  assert.match(fs.readFileSync(path.join(__dirname, '..', 'app', 'js', 'logic.js'), 'utf8'), /Sunday review/);
 });
 
 /* ---------- 5. learncpp reading in Stage 1 ---------- */
@@ -280,15 +279,15 @@ test('unscored chapters add no time; finished ones without a score are only coun
   assert.equal(P.risks(st, TODAY).some((r) => r.id === 'low-mastery'), false);
 });
 
-test('risks: "Low mastery in N chapters" (medium) for scores below 8 only', () => {
+test('risks: "Low score in N chapters" (medium) for scores below 8 only', () => {
   const none = P.risks(mk({ progress: { 'rosen-2': score('x', 9) } }), TODAY);
   assert.equal(none.some((r) => r.id === 'low-mastery'), false, '8-9 is a revision item, not a risk');
   const r = P.risks(mk({ progress: { 'rosen-2': score('x', 7), 'ross-1': score('x', 3), 'rosen-3': score('x', 9) } }), TODAY).find((x) => x.id === 'low-mastery');
   assert.equal(r.severity, 'medium');
-  assert.equal(r.title, 'Low mastery in 2 chapters');
+  assert.equal(r.title, 'Low score in 2 chapters');
   assert.equal(r.href, '#targets');
   assert.match(r.fix, /3 extra weeks/);
-  assert.match(P.risks(mk({ progress: { 'rosen-2': score('x', 7) } }), TODAY).find((x) => x.id === 'low-mastery').title, /^Low mastery in 1 chapter$/);
+  assert.match(P.risks(mk({ progress: { 'rosen-2': score('x', 7) } }), TODAY).find((x) => x.id === 'low-mastery').title, /^Low score in 1 chapter$/);
 });
 
 test('exit test pending: a current or done content block whose exit test is not ticked; never blocks anything', () => {
@@ -311,7 +310,7 @@ require('../app/js/store.js');
 const store = globalThis.A1.store;
 
 test('store version 9: weak and carry are kept and cleaned; version 8 saves load unchanged', () => {
-  assert.equal(store.VERSION, 10);
+  assert.equal(store.VERSION, 11);
   const raw = JSON.parse(JSON.stringify(store.defaults()));
   raw.progress = {
     'rosen-1': Object.assign({}, pr0, { pagesRead: 5, mastery: 6, weak: 'timed', carry: '2027-02-01' }),
@@ -331,7 +330,7 @@ test('store version 9: weak and carry are kept and cleaned; version 8 saves load
   old.logs = [{ id: 'a', date: '2027-01-05', lane: 'M', topic: 't', hours: 2, hHours: 1, itemId: 'rosen-1', pages: 9 }];
   old.blocksDone = { M1: '2027-02-01' }; old.ticks = { k: true }; old.settings.gateTarget = 2029;
   const m = store.normalize(old);
-  assert.equal(m.version, 10);
+  assert.equal(m.version, 11);
   assert.deepEqual(m.progress['rosen-1'], Object.assign({}, pr0, { pagesRead: 30, mastery: 7, notes: 'n' }));
   assert.equal(m.logs.length, 1); assert.equal(m.blocksDone.M1, '2027-02-01'); assert.equal(m.ticks.k, true); assert.equal(m.settings.gateTarget, 2029);
   assert.equal(P.masteryReport(m, '2027-03-01').byItem['rosen-1'].status, 'low', 'an old score is read as a score');

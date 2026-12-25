@@ -218,8 +218,8 @@ test('switching to GATE 2029 restores the earlier behaviour; both years are repo
 test('the app code splits weekly hours in Settings and offers the main GATE attempt', () => {
   const app = fs.readFileSync(path.join(__dirname, '..', 'app', 'js', 'app.js'), 'utf8');
   assert.ok(app.includes("'Main GATE attempt'"));
-  assert.ok(app.includes("' h for lanes + '") && app.includes("' h drills + '") && app.includes("' h review'"));
-  assert.ok(app.includes('practiceLine'));
+  assert.ok(app.includes("' h for study + '") && app.includes("' h drills + '") && app.includes("' h review'"));
+  assert.ok(app.includes('L.gateChips'));
   const html = fs.readFileSync(path.join(__dirname, '..', 'app', 'index.html'), 'utf8');
   assert.ok(html.includes('id="recovery"'));
 });
