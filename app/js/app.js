@@ -1473,6 +1473,31 @@
       table(['Trigger', 'Rule'], D.decisionRules.map(function (r) { return [r.trigger, r.rule]; }))];
   }
 
+  // Settings > Install as an app. State comes from js/pwa.js; the block redraws itself when the browser reports a change.
+  function installSection() {
+    var P = root.ArtemisPWA || { listeners: [], subscribe: function () {} };
+    var box = el('div', { className: 'install' });
+    function fill() {
+      box.textContent = '';
+      var lines = [];
+      if (P.installed) lines.push(el('p', null, [el('b', { text: 'Installed. ' }), 'You are using the installed app.']));
+      if (P.offlineReady) lines.push(el('p', null, [el('b', { text: 'Offline ready. ' }), 'The app opens without a connection.']));
+      if (!P.secure) lines.push(el('p', { className: 'muted', text: 'Install and offline need the web address (https). This copy was opened from a file or an address without https, so it works as before and cannot install.' }));
+      if (!P.installed && P.ios) lines.push(el('p', { className: 'muted', text: 'On iPhone or iPad (Safari): tap Share, then Add to Home Screen.' }));
+      var btns = [];
+      if (P.canInstall && !P.installed) btns.push(el('button', { type: 'button', text: 'Install app', onclick: function () { P.install(); } }));
+      if (P.updateReady) btns.push(el('span', { text: 'Update available. ' }), el('button', { type: 'button', text: 'Update and reload', onclick: function () { P.applyUpdate(); } }));
+      append(box, lines);
+      if (btns.length) append(box, el('div', { className: 'row' }, btns));
+    }
+    fill();
+    if (P.subscribe) P.subscribe(function () { if (!box.isConnected) return false; fill(); });
+    return [el('h3', { text: 'Install as an app' }),
+      el('p', { className: 'muted', text: 'Install Artemis1 to open it in its own window or from your home screen. It keeps working offline.' }),
+      el('div', { role: 'status' }, box),
+      el('p', { className: 'muted', text: 'Data in the installed app is separate from the file copy and from the browser copy. Use Export JSON and Import JSON under Backup to move it.' })];
+  }
+
   function viewSettings(today) {
     var st = state.settings;
     var planStart = el('input', { type: 'date', value: S.isISO(st.planStart) ? st.planStart : '' });
@@ -1598,6 +1623,7 @@
         } })];
       })) : empty('None yet.'),
       busyForm,
+      installSection(),
       el('h3', { text: 'Backup' }),
       el('p', { className: 'muted', text: 'Data lives only in this browser (localStorage). Export a backup every week.' }),
       state.archived && state.archived.entries.length ? el('p', { className: 'muted', text: state.archived.entries.length + ' entries from removed books and blocks archived (kept in your export)' }) : '',
