@@ -2,7 +2,7 @@
 // Artemis1 service worker. Makes the app work offline and installable.
 // Network first (fresh when online), cache fallback (works offline). Same-origin only; no analytics.
 // To ship an update: change CACHE_VERSION. The page then offers "Update and reload".
-var CACHE_VERSION = 'v4';
+var CACHE_VERSION = 'v5';
 var CACHE = 'artemis1-' + CACHE_VERSION;
 // Every path is relative to this file, so the app works under a sub-path such as /Artemis1/.
 var PRECACHE = [
@@ -18,11 +18,13 @@ var PRECACHE = [
   './js/data.js',
   './js/gate.js',
   './js/logic.js',
+  './js/notes.js',
   './js/outline.js',
   './js/pace.js',
   './js/plan.js',
   './js/projects.js',
   './js/pwa.js',
+  './js/qparse.js',
   './js/schedule.js',
   './js/store.js',
   './js/toc.js',

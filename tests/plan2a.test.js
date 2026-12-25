@@ -279,7 +279,7 @@ test('the overlay survives save, export and import, and cleans bad input', () =>
   const text = JSON.stringify(st), back = store.importText(text);
   assert.equal(back.ok, true);
   assert.deepEqual(back.state.plan, st.plan);
-  assert.equal(store.normalize(JSON.parse(text)).version, 13);
+  assert.equal(store.normalize(JSON.parse(text)).version, 14);
   const bad = JSON.parse(text);
   bad.plan.items.push({ id: '<b>', book: 'x', title: 't' }); bad.plan.shiftWeeks = 'many'; bad.plan.deleted.push({ kind: 'nope', id: 'a' });
   const clean = store.normalize(bad).plan;
@@ -297,7 +297,7 @@ test('version 12 saves migrate to 13 with every field kept and an empty overlay'
   [1, 5, 9, 10, 11, 12].forEach((v) => {
     const r = JSON.parse(JSON.stringify(raw)); r.version = v;
     const st = store.normalize(r);
-    assert.equal(st.version, 13, 'v' + v);
+    assert.equal(st.version, 14, 'v' + v);
     assert.equal(PL.isEmpty(st.plan), true, 'v' + v);
     assert.equal(st.logs[0].hours, 2); assert.equal(st.blocksDone.M1, '2027-01-30');
   });
