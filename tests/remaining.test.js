@@ -310,7 +310,7 @@ require('../app/js/store.js');
 const store = globalThis.A1.store;
 
 test('store version 9: weak and carry are kept and cleaned; version 8 saves load unchanged', () => {
-  assert.equal(store.VERSION, 12);
+  assert.equal(store.VERSION, 13);
   const raw = JSON.parse(JSON.stringify(store.defaults()));
   raw.progress = {
     'rosen-1': Object.assign({}, pr0, { pagesRead: 5, mastery: 6, weak: 'timed', carry: '2027-02-01' }),
@@ -330,7 +330,7 @@ test('store version 9: weak and carry are kept and cleaned; version 8 saves load
   old.logs = [{ id: 'a', date: '2027-01-05', lane: 'M', topic: 't', hours: 2, hHours: 1, itemId: 'rosen-1', pages: 9 }];
   old.blocksDone = { M1: '2027-02-01' }; old.ticks = { k: true }; old.settings.gateTarget = 2029;
   const m = store.normalize(old);
-  assert.equal(m.version, 12);
+  assert.equal(m.version, 13);
   assert.deepEqual(m.progress['rosen-1'], Object.assign({}, pr0, { pagesRead: 30, mastery: 7, notes: 'n' }));
   assert.equal(m.logs.length, 1); assert.equal(m.blocksDone.M1, '2027-02-01'); assert.equal(m.ticks.k, true); assert.equal(m.settings.gateTarget, 2029);
   assert.equal(P.masteryReport(m, '2027-03-01').byItem['rosen-1'].status, 'low', 'an old score is read as a score');

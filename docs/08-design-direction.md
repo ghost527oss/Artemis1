@@ -40,3 +40,7 @@ Study log, Syllabus, Projects and Deadlines keep their structure and are restyle
 ## Step 1b
 
 Planner, Reports and Metrics are pages again (Mistakes stays removed). Log session is one popup with a single row of number fields. Study log shows the month as a ring with day dots, speed as sparklines and units this week; entries sit in a collapsed list. Syllabus opens with one ring card per subject. Projects shows summary rows (a row opens its stage in a popup) and a calendar of project hours. Weekly targets are spread over the study days, at most 4 hours a task.
+
+## Step 2a
+
+Editors are popups with plain labels and the same wireframe-free Guide look (no new colours). Row tools are small round buttons and text buttons. Delete asks twice in the same popup. The paste preview is a short scrolling tree. Screenshots: `desktop-syllabus-edit`, `desktop-paste-syllabus`.

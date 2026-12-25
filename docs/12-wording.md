@@ -30,3 +30,7 @@ Internal ids and saved field names do not change (for example `scope`, `lane`, `
 
 Explanations that used to be sentences under headings now open from an (i) button: hard hours, weekly hours, how much to cover,
 the hours chart, score trends, the status chips and the Timeline key.
+
+## Step 2a
+
+Chapter name, How many pages / lectures / exercises, Part, Work left, Use calculated, Shift plan (+2 weeks), Moves with the plan, Paste syllabus, Check these, Restore deleted. The explanations sit behind (i): work left, shifting, Check these, restoring.

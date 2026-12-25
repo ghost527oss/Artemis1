@@ -5,7 +5,9 @@
  * State is one JSON object under KEY. load() never throws: missing or corrupt
  * data falls back to defaults (and reports it via lastError).
  *
- * State shape (version 12; version 1 to 11 files and the artemis1.v1 key migrate on load, keeping blocksDone, ticks, progress and logs)
+ * State shape (version 13; version 1 to 11 files and the artemis1.v1 key migrate on load, keeping blocksDone, ticks, progress and logs)
+ *   Version 13 added: plan (the overlay of plan.js: your own books, chapters, parts, edits, soft deletes, order, shiftWeeks) and customDeadlines[].moves (the deadline moves
+ *   with Shift plan). Saves from before version 13 get the empty overlay; every other field, including customItems and customTopics, is kept as it was.
  *   Version 12 added: settings.studyDays [weekday 0-6, Monday = 0] (the days weekly targets are spread over, default Mon to Sat), settings.units [name] (your own
  *   units for Log session, for example 'Whole exercise sets'; at most 8, default two) and logs[].counts {unit name: number} (the amounts logged in those units).
  *   Saves from before version 12 get the defaults; nothing else changes. Project hour entries (projects.logs) already carry date, stage, hours and note, so the project calendar needs no new field.
@@ -74,7 +76,7 @@
   var S = A1.schedule;
   var KEY = 'artemis1.v2';
   var LEGACY_KEY = 'artemis1.v1';
-  var VERSION = 12;
+  var VERSION = 13;
   var RECOVERY_KEY = 'artemis1.v2.recovery';   // raw copies of saved data that could not be read (at most RECOVERY_MAX); save() never writes it
   var RECOVERY_MAX = 2;
   var OLD_DEFAULT_START = '2026-12-21';
@@ -158,6 +160,7 @@
       customTopics: {},
       priorities: {},
       customItems: [],
+      plan: A1.plan.emptyOverlay(),
       testScores: [],
       projects: { done: {}, ticks: {}, ext: {}, logs: [] },
       archived: { entries: [], moved: [] }
@@ -167,7 +170,7 @@
   // Coerce any parsed object into a safe state. Throws on wrong top-level shape.
   function normalize(raw) {
     if (!isObj(raw)) throw new Error('File is not a JSON object.');
-    if ([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].indexOf(raw.version) < 0) throw new Error('Unsupported version: ' + raw.version + ' (expected ' + VERSION + ').');
+    if ([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13].indexOf(raw.version) < 0) throw new Error('Unsupported version: ' + raw.version + ' (expected ' + VERSION + ').');
     var st = defaults();
     var rs = isObj(raw.settings) ? raw.settings : {};
     // '' = automatic. Earlier versions stored the hard-coded default 2026-12-21; it was never a user choice, so it becomes automatic.
@@ -294,6 +297,8 @@
     }
     readV11(st, raw);
     readV10(st, raw);
+    // Version 13: your plan overlay (plan.js). Older saves have none and get the empty one, so nothing changes for them.
+    if (raw.version >= 13) st.plan = A1.plan.cleanOverlay(raw.plan);
     if (raw.version < 4) moveToChapters(st);
     if (raw.version < 5) { st.settings.rosenEdition = '8'; moveRosenTo8(st); }
     dropEmptyProgress(st);
